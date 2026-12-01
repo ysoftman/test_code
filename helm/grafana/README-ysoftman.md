@@ -26,6 +26,7 @@ admin:
 ```
 
 ```bash
+# kiri 클러스터면 --context kiri 로 바꿔 실행한다
 kubectl --context colima create namespace grafana
 NEW_PASSWORD='원하는비밀번호'
 kubectl --context colima -n grafana create secret generic grafana-admin \

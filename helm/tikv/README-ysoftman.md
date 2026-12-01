@@ -24,6 +24,7 @@ helm upgrade --install tikv tidb-operator \
 
 # CRD + pd/tikv 클러스터
 # 처음에는 CRD 가 등록되기 전이라 TidbCluster 가 "no matches for kind" 로 실패하므로 CRD 등록을 기다렸다가 한번 더 적용한다.
+# kiri 클러스터면 --context kiri 로 바꿔 실행한다
 kubectl --context colima -n tikv apply --server-side -k .
 kubectl --context colima wait --for=condition=Established crd/tidbclusters.pingcap.com
 kubectl --context colima -n tikv apply --server-side -k .
@@ -37,6 +38,7 @@ kubectl --context colima -n tikv apply --server-side -k .
 - 동작 확인
 
 ```bash
+# kiri 클러스터면 --context kiri 로 바꿔 실행한다
 kubectl --context colima -n tikv get tidbcluster,pods,pvc
 # pd api 로 tikv store 상태(Up) 확인
 kubectl --context colima -n tikv port-forward svc/tikv-pd 2379:2379

@@ -4,7 +4,7 @@ metadata:
   name: tekton-dashboard
   namespace: tekton-pipelines
 spec:
-  # colima k3s 기본 내장 traefik ingress controller 사용
+  # colima k3s 기본 내장 traefik ingress controller 사용(kiri k3s 는 traefik 이 꺼져 있어 따로 설치 필요)
   ingressClassName: traefik
   rules:
     - host: tekton-dashboard.ysoftman

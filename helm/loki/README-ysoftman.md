@@ -23,6 +23,7 @@ helm upgrade --install loki loki \
 - 동작 확인
 
 ```bash
+# kiri 클러스터면 --context kiri 로 바꿔 실행한다
 kubectl --context colima -n loki port-forward svc/loki 3100:3100
 curl -s localhost:3100/ready
 curl -s localhost:3100/loki/api/v1/labels

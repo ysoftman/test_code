@@ -102,7 +102,7 @@ configs:
 server:
   ingress:
     enabled: true
-    # colima k3s 기본 내장 traefik ingress controller 사용
+    # colima k3s 기본 내장 traefik ingress controller 사용(kiri k3s 는 traefik 이 꺼져 있어 따로 설치 필요)
     # (nginx 의 rewrite-target annotation 은 traefik 미지원이며 root path 라 불필요)
     ingressClassName: "traefik"
     hostname: argocd.ysoftman

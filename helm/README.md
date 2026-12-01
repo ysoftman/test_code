@@ -24,14 +24,30 @@ colima k8s reset
 kubectx colima
 ```
 
-- colima k8s 는 k3s 기반으로 traefik ingress controller 가 기본 내장되어 있어
-  별도의 ingress controller 설치가 필요 없다.
+- kiri k8s(k3s) 환경 사용시
+
+```bash
+# kiri k8s 시작(kiri VM 안의 kiri-k8s 컨테이너 하나로 k3s 를 띄우고 kubeconfig 에 kiri context 를 쓴다)
+kiri k8s start
+# 상태 확인
+kiri k8s status
+# 클러스터 삭제(필요시, 리소스를 모두 지우고 다음 start 때 빈 클러스터를 새로 만든다)
+kiri k8s delete
+# kiri 선택
+kubectx kiri
+```
+
+- colima k8s 는 k3s 기반으로 traefik ingress controller 가 기본 내장되어 있어 별도의 ingress controller 설치가 필요 없다.
   각 chart 의 values-ysoftman.yaml 에서 `ingressClassName: traefik` 을 사용한다.
+- kiri k8s 도 k3s 기반이지만 k3s 를 `--disable traefik` 으로 띄워 traefik 이 없고, 호스트에는 API 서버 포트(127.0.0.1:6443)만 열려 있다.
+  kiri 에서 각 chart 의 ingress 를 쓰려면 traefik 을 따로 설치하고 80/443 접근 경로도 따로 열어야 한다.
 
 ```bash
 # traefik 동작 확인 (kube-system 네임스페이스)
 kubectl get pods -n kube-system -l app.kubernetes.io/name=traefik
 kubectl get ingressclass
+# kiri k3s 실행 인자 확인(--disable traefik)
+docker --context kiri inspect kiri-k8s --format '{{json .Args}}'
 ```
 
 ## colima k8s 버전 업그레이드
@@ -67,3 +83,19 @@ colima stop && colima start
 - 프로비저닝
   - ./argo-cd 에서 argocd-cd 설치
   - ./argocd-apps 에서 argocd applications(app)들을 관리하는 app 설치
+
+## kiri k8s 버전 변경
+
+- k3s 버전은 `kiri k8s set --version <태그>` 로 정한다. 태그는 rancher/k3s 이미지 태그 형식이다
+  (예: `v1.37.1-k3s1`, kiri 기본값으로 되돌릴 때는 `default`).
+- kiri 안내상 바꾼 버전은 노드(kiri-k8s 컨테이너)를 다시 만들 때 적용된다.
+  `kiri k8s stop` 은 상태를 유지하지만 `kiri k8s delete` 는 클러스터 리소스를 모두 지운다.
+- 클러스터 데이터(`/var/lib/rancher/k3s`)는 kiri 엔진의 `kiri-k8s` docker volume 에 있다.
+
+```bash
+# 현재 버전 확인
+kiri k8s status
+kubectl --context kiri get nodes
+# 버전 지정
+kiri k8s set --version v1.37.1-k3s1
+```

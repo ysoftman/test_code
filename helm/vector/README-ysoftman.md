@@ -62,10 +62,11 @@ vector (kubernetes_logs 원본)
 - 확인
 
 ```bash
+# kiri 클러스터면 --context kiri 로 바꿔 실행한다
 # vector 가 노출하는 메트릭
 kubectl --context colima -n vector port-forward ds/vector 9598:9598
 curl -s localhost:9598/metrics | rg "ysoftman_log_lines_total|vector_component_received_events_total" | head
-# prometheus 쿼리
+# prometheus 쿼리(colima 의 traefik ingress 경유)
 curl -s -H "Host: prometheus.ysoftman" "http://127.0.0.1/api/v1/query?query=sum(rate(ysoftman_log_lines_total[5m]))"
 # loki 에 로그가 들어오는지
 kubectl --context colima -n loki port-forward svc/loki 3100:3100
