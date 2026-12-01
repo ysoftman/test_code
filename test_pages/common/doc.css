@@ -1,4 +1,4 @@
-/* test_pages 비교·벤치마크 문서 공용 스타일. 정본은 server-framework-comparison 이고 페이지 고유 컴포넌트는 각 페이지의 <style> 에 둔다 */
+/* test_pages 비교·벤치마크 문서 공용 스타일. 정본은 js-server-framework-comparison 이고 페이지 고유 컴포넌트는 각 페이지의 <style> 에 둔다 */
 /* 넓은 창에서 한 줄에 들어갈 내용이 접히지 않도록 컨테이너는 1776px 까지 넓어지고 문단 폭은 제한하지 않는다 */
 :root {
   --bg: #f4f5f7;

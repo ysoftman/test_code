@@ -210,10 +210,10 @@ jobs:
           mkdir -p "$OUT/animejs"
           cp "$SRC/animejs/index.html" "$OUT/animejs/"
 
-          # server-framework-comparison: 단일 정적 페이지 + 실측 결과 JSON
-          mkdir -p "$OUT/server-framework-comparison"
-          cp "$SRC/server-framework-comparison/index.html" "$OUT/server-framework-comparison/"
-          cp "$SRC/server-framework-comparison/results.json" "$OUT/server-framework-comparison/"
+          # js-server-framework-comparison: 단일 정적 페이지 + 실측 결과 JSON
+          mkdir -p "$OUT/js-server-framework-comparison"
+          cp "$SRC/js-server-framework-comparison/index.html" "$OUT/js-server-framework-comparison/"
+          cp "$SRC/js-server-framework-comparison/results.json" "$OUT/js-server-framework-comparison/"
 
           # container-runtime-comparison: 정적 페이지 + 실측 결과 JSON + bench.sh/README (페이지에서 링크)
           cp -r "$SRC/container-runtime-comparison" "$OUT/"

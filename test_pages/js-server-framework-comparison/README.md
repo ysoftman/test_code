@@ -1,4 +1,4 @@
-# Server Framework Comparison
+# JS Server Framework Comparison
 
 Express · Fastify · Hono · Koa · Elysia · NestJS 의 특징·장단점 비교와, 이 머신에서 실측한 HTTP 벤치마크 결과를 보여 주는 단일 정적 페이지.
 
@@ -32,5 +32,5 @@ HTTP_SECS=30 CONNS=128 bun run bench
 ```bash
 cd test_pages
 python3 -m http.server 8000
-# http://localhost:8000/server-framework-comparison/
+# http://localhost:8000/js-server-framework-comparison/
 ```
