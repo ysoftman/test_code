@@ -215,6 +215,9 @@ jobs:
           cp "$SRC/server-framework-comparison/index.html" "$OUT/server-framework-comparison/"
           cp "$SRC/server-framework-comparison/results.json" "$OUT/server-framework-comparison/"
 
+          # container-runtime-comparison: 정적 페이지 + 실측 결과 JSON + bench.sh/README (페이지에서 링크)
+          cp -r "$SRC/container-runtime-comparison" "$OUT/"
+
           # inkworks: 런처 + inkworks-skill kit 원본 사본 (빌드 없음, three.js vendored)
           cp -r "$SRC/inkworks" "$OUT/"
 
