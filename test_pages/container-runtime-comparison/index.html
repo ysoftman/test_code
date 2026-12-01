@@ -1,0 +1,1613 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Container Runtime Comparison</title>
+    <script>
+      (() => {
+        let saved = null;
+        try {
+          saved = localStorage.getItem("theme");
+        } catch {}
+        const os = matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.dataset.theme =
+          saved || (os ? "dark" : "light");
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;800&display=swap"
+    />
+    <link rel="stylesheet" href="../common/doc.css" />
+    <style>
+      :root {
+        --s-docker-desktop: #2a78d6;
+        --s-podman: #8a4fc7;
+        --s-colima: #13866f;
+        --s-kiri: #d4561f;
+        --layer-host: #eef1f6;
+        --layer-vm: #e8f0fb;
+        --layer-guest: #f3eefb;
+        --layer-engine: #e9f5f1;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          --s-docker-desktop: #4b93ea;
+          --s-podman: #a77ae0;
+          --s-colima: #2fae92;
+          --s-kiri: #ec7440;
+          --layer-host: #1f232a;
+          --layer-vm: #1a2433;
+          --layer-guest: #241f31;
+          --layer-engine: #18282a;
+        }
+      }
+      :root[data-theme="dark"] {
+        --s-docker-desktop: #4b93ea;
+        --s-podman: #a77ae0;
+        --s-colima: #2fae92;
+        --s-kiri: #ec7440;
+        --layer-host: #1f232a;
+        --layer-vm: #1a2433;
+        --layer-guest: #241f31;
+        --layer-engine: #18282a;
+      }
+      .s-docker-desktop {
+        --s: var(--s-docker-desktop);
+      }
+      .s-podman {
+        --s: var(--s-podman);
+      }
+      .s-colima {
+        --s: var(--s-colima);
+      }
+      .s-kiri {
+        --s: var(--s-kiri);
+      }
+
+      /* overview matrix */
+      .matrix {
+        min-width: 1080px;
+        font-size: 13.5px;
+      }
+      .matrix col:first-child {
+        width: 9.5rem;
+      }
+      .matrix thead th:not(:first-child) {
+        font-family: var(--f-display);
+        font-size: 14px;
+        font-weight: 800;
+        letter-spacing: 0;
+        color: var(--ink);
+        box-shadow: inset 0 3px 0 var(--s);
+      }
+      .matrix tbody th {
+        white-space: nowrap;
+      }
+      .matrix td small,
+      .src {
+        display: block;
+        font-size: 12px;
+        color: var(--muted);
+        line-height: 1.5;
+      }
+      .yes,
+      .no,
+      .part {
+        font-weight: 600;
+      }
+      .yes {
+        color: var(--pro);
+      }
+      .no {
+        color: var(--con);
+      }
+      .part {
+        color: var(--ink-2);
+      }
+
+      /* architecture stacks */
+      .stacks {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 20px;
+        padding: 0;
+        list-style: none;
+      }
+      .stack {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-top: 4px solid var(--s);
+        border-radius: 12px;
+        padding: 18px;
+        display: grid;
+        gap: 8px;
+        align-content: start;
+        min-width: 0;
+      }
+      .stack h3 {
+        font-family: var(--f-display);
+        font-weight: 800;
+        margin-bottom: 4px;
+      }
+      .layer {
+        border-radius: 8px;
+        padding: 8px 12px;
+        font-size: 13.5px;
+        line-height: 1.5;
+        color: var(--ink);
+        border: 1px solid var(--line);
+      }
+      .layer b {
+        display: block;
+        font-family: var(--f-mono);
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+      .layer.host {
+        background: var(--layer-host);
+      }
+      .layer.vm {
+        background: var(--layer-vm);
+        border-style: dashed;
+      }
+      .layer.guest {
+        background: var(--layer-guest);
+      }
+      .layer.engine {
+        background: var(--layer-engine);
+      }
+      .layer.none {
+        background: transparent;
+        border-style: dashed;
+        color: var(--muted);
+      }
+      .arrow {
+        text-align: center;
+        font-family: var(--f-mono);
+        font-size: 12px;
+        color: var(--muted);
+        line-height: 1;
+      }
+
+      /* bench */
+      .env {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 1px;
+        background: var(--line);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        overflow: hidden;
+      }
+      .env > div {
+        background: var(--surface);
+        padding: 10px 14px;
+        display: grid;
+        gap: 2px;
+      }
+      .env dt {
+        font-size: 11.5px;
+        color: var(--muted);
+      }
+      .env dd {
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .metrics {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 20px;
+      }
+      .metric {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 20px;
+        display: grid;
+        gap: 12px;
+        align-content: start;
+        min-width: 0;
+      }
+      .metric h3 {
+        font-size: 15px;
+      }
+      .metric h3 code {
+        font-size: 0.82em;
+        white-space: normal;
+      }
+      .mhint {
+        font-family: var(--f-mono);
+        font-size: 11.5px;
+        color: var(--muted);
+      }
+      .mrows {
+        display: grid;
+        gap: 6px;
+      }
+      .mrow {
+        display: grid;
+        grid-template-columns: 6.5rem minmax(0, 1fr) 6.2rem;
+        align-items: center;
+        gap: 10px;
+      }
+      .mrow .who {
+        font-size: 13px;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .mrow .who::before {
+        content: "";
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        border-radius: 2px;
+        background: var(--s);
+        margin-right: 6px;
+        vertical-align: 1px;
+      }
+      .btrack {
+        display: block;
+        height: 12px;
+        box-shadow: inset 1px 0 0 var(--axis);
+      }
+      .bar {
+        display: block;
+        height: 12px;
+        min-width: 2px;
+        border-radius: 0 4px 4px 0;
+        background: var(--s);
+      }
+      .val {
+        font-family: var(--f-mono);
+        font-size: 12.5px;
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+        white-space: nowrap;
+      }
+      .val small {
+        color: var(--muted);
+        font-size: 11px;
+      }
+      .best .val {
+        font-weight: 800;
+      }
+      .res {
+        min-width: 860px;
+      }
+      .res td small {
+        display: block;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .vendor {
+        min-width: 720px;
+      }
+      .vendor td.k {
+        font-weight: 800;
+      }
+
+      /* tool cards */
+      .tools {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 20px;
+      }
+      .tool {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-left: 4px solid var(--s);
+        border-radius: 12px;
+        padding: 20px;
+        display: grid;
+        gap: 14px;
+        align-content: start;
+        min-width: 0;
+      }
+      .tool-name {
+        font-family: var(--f-display);
+        font-weight: 800;
+        font-size: 24px;
+        line-height: 1.2;
+      }
+      .tool-sum {
+        color: var(--ink-2);
+        font-size: 15px;
+      }
+      .tool ul {
+        padding-left: 1.1em;
+        font-size: 14.5px;
+        line-height: 1.6;
+        color: var(--ink-2);
+        display: grid;
+        gap: 6px;
+      }
+      .pc {
+        display: grid;
+        gap: 14px;
+      }
+      .pros h4,
+      .cons h4 {
+        margin-bottom: 6px;
+      }
+      .pros h4 {
+        color: var(--pro);
+      }
+      .cons h4 {
+        color: var(--con);
+      }
+      .cmd {
+        font-family: var(--f-mono);
+        font-size: 12.5px;
+        background: var(--code-bg);
+        border-radius: 8px;
+        padding: 10px 12px;
+        overflow-x: auto;
+        white-space: pre;
+        line-height: 1.6;
+      }
+
+      /* guide */
+      .guide {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 16px;
+        padding: 0;
+        list-style: none;
+      }
+      .guide > li {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 18px 20px;
+        display: grid;
+        gap: 6px;
+        align-content: start;
+      }
+      .guide .when {
+        font-size: 14px;
+        color: var(--muted);
+      }
+      .guide h3 {
+        font-family: var(--f-display);
+        font-weight: 800;
+        color: var(--s);
+      }
+      .guide p {
+        font-size: 14.5px;
+        color: var(--ink-2);
+      }
+
+      @media (min-width: 768px) {
+        .stacks,
+        .metrics,
+        .guide {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .pc {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      @media (min-width: 1100px) {
+        .stacks {
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
+        .metrics,
+        .guide {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        .tools {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      @media (max-width: 480px) {
+        .mrow {
+          grid-template-columns: 5.6rem minmax(0, 1fr) 5.4rem;
+          gap: 8px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <a class="skip" href="#main">본문으로 건너뛰기</a>
+    <header class="navbar">
+      <div class="nav-inner">
+        <div class="nav-brand">
+          <a class="nav-back" href="../">← test_pages</a>
+          <span class="nav-sep">/</span>
+          <span class="nav-title">container-runtime-comparison</span>
+        </div>
+        <div class="nav-actions">
+          <nav class="section-nav" aria-label="절 이동">
+            <a href="#matrix">Overview</a>
+            <a href="#arch">구조</a>
+            <a href="#bench">리소스 · 성능</a>
+            <a href="#tools">도구별</a>
+            <a href="#guide">선택 가이드</a>
+            <a href="#refs">출처</a>
+          </nav>
+          <button
+            class="theme-btn"
+            id="theme-btn"
+            type="button"
+            aria-label="Toggle theme"
+          >
+            <span id="theme-icon" aria-hidden="true"></span>
+            <span id="theme-text">Dark</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="page" id="main">
+      <header>
+        <div class="eyebrow">Docker Desktop · Podman · Colima · Kiri</div>
+        <h1>Container Runtime Comparison</h1>
+        <p class="lede">
+          macOS 와 Windows 에서 Linux 컨테이너를 돌리려면 결국
+          <strong>Linux VM 하나</strong>가 필요합니다. 네 도구는 그 VM 을
+          <strong>어떤 하이퍼바이저로 띄우고</strong>, 안에서
+          <strong>어떤 엔진을 돌리고</strong>, 호스트에
+          <strong>무엇을 얹느냐</strong>가 다릅니다. 지원 환경 · 만든 언어 ·
+          라이선스 · 구조를 비교하고, 이 Mac 에서 같은 docker CLI 로 직접 잰
+          리소스 · 성능 값을 함께 보여 줍니다.
+        </p>
+        <div class="meta">
+          <span><b>기준일</b> 2026-12-01</span>
+          <span><b>Docker Desktop</b> 4.101.0</span>
+          <span><b>Podman</b> 6.2.1</span>
+          <span><b>Colima</b> 0.10.3 (Lima 2.x)</span>
+          <span><b>Kiri</b> 0.3.0</span>
+        </div>
+      </header>
+
+      <section id="matrix">
+        <h2><small>01 · 한눈에</small>Overview</h2>
+        <div
+          class="scroll"
+          tabindex="0"
+          role="region"
+          aria-label="컨테이너 런타임 비교표"
+        >
+          <table class="matrix pin">
+            <colgroup>
+              <col />
+              <col />
+              <col />
+              <col />
+              <col />
+            </colgroup>
+            <thead>
+              <tr>
+                <th scope="col">항목</th>
+                <th scope="col" class="s-docker-desktop">Docker Desktop</th>
+                <th scope="col" class="s-podman">Podman</th>
+                <th scope="col" class="s-colima">Colima</th>
+                <th scope="col" class="s-kiri">Kiri</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">한 줄 정의</th>
+                <td>
+                  Docker 공식 데스크톱 앱. Engine · GUI · Kubernetes · 확장을 한
+                  번에 설치
+                </td>
+                <td>
+                  데몬 없는 OCI 엔진. macOS · Windows 에서는
+                  <code>podman machine</code> 이 VM 을 관리
+                </td>
+                <td>
+                  Lima VM 위에 Docker · containerd 를 올려 주는 CLI. "Containers
+                  on Lima"
+                </td>
+                <td>
+                  Rust 로 새로 쓴 경량 VM + Docker Engine API 호환 엔진. Docker
+                  Desktop · OrbStack 대체를 표방
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">최신 버전</th>
+                <td>
+                  <span class="num">4.101.0</span>
+                  <small>2026-11-30 · Docker VMM GA</small>
+                </td>
+                <td>
+                  <span class="num">6.2.1</span>
+                  <small>2026-11-24 · 6.0.0 은 2026-06-24</small>
+                </td>
+                <td>
+                  <span class="num">0.10.3</span>
+                  <small>2026-06-04 · k3s 회귀 hotfix</small>
+                </td>
+                <td>
+                  <span class="num">0.3.0</span>
+                  <small>0.x 단계 · 0.2.2 는 보안 수정 릴리스</small>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">만든 언어</th>
+                <td>
+                  Go (백엔드 · Engine) + TypeScript (Electron GUI)
+                  <small>Engine(Moby)은 Go</small>
+                </td>
+                <td>
+                  Go
+                  <small
+                    >gvproxy · vfkit 도 Go, libkrun 은 Rust · Podman Desktop 은
+                    TypeScript(Electron)</small
+                  >
+                </td>
+                <td>
+                  Go
+                  <small>기반인 Lima 도 Go</small>
+                </td>
+                <td>
+                  Rust
+                  <small
+                    >게스트 PID 1 에이전트까지 Rust · GUI 는 macOS AppKit /
+                    Win32 네이티브</small
+                  >
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">라이선스</th>
+                <td>
+                  <span class="part">상용 (조건부 무료)</span>
+                  <small
+                    >직원 250명 미만 <b>그리고</b> 연매출 $10M 미만, 개인 · 교육
+                    · 비상업 OSS 는 무료. 그 외 Pro $9 · Team $15 · Business $24
+                    (사용자/월, 연간)</small
+                  >
+                </td>
+                <td>
+                  <span class="yes">Apache-2.0</span>
+                  <small>CNCF 프로젝트 · Podman Desktop 도 Apache-2.0</small>
+                </td>
+                <td>
+                  <span class="yes">MIT</span>
+                  <small>Lima 는 Apache-2.0 (CNCF)</small>
+                </td>
+                <td>
+                  <span class="yes">Apache-2.0</span>
+                  <small>게스트 커널은 GPL-2.0</small>
+                </td>
+              </tr>
+              <tr class="rg">
+                <th scope="rowgroup" colspan="5">지원 환경</th>
+              </tr>
+              <tr>
+                <th scope="row">macOS</th>
+                <td>
+                  <span class="yes">Apple silicon · Intel</span>
+                  <small>현재 + 직전 2개 메이저 macOS</small>
+                </td>
+                <td>
+                  <span class="part">Apple silicon 만</span>
+                  <small>6.0 에서 Intel Mac 지원 제거</small>
+                </td>
+                <td>
+                  <span class="yes">Apple silicon · Intel</span>
+                  <small>krunkit · Rosetta 는 Apple silicon + macOS 13+</small>
+                </td>
+                <td>
+                  <span class="yes">Apple silicon · Intel</span>
+                  <small>macOS 14+</small>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Windows</th>
+                <td>
+                  <span class="yes">WSL 2 · Hyper-V</span>
+                  <small
+                    >Win10 22H2 · Win11 23H2+ · Windows 컨테이너도 지원</small
+                  >
+                </td>
+                <td>
+                  <span class="yes">WSL 2 · Hyper-V</span>
+                  <small>6.0 에서 Windows 10 지원 제거 · WSL 2.5.1+</small>
+                </td>
+                <td><span class="no">미지원</span></td>
+                <td>
+                  <span class="yes">WSL 2</span>
+                  <small>Windows 10/11 · x86-64 · Arm</small>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Linux</th>
+                <td>
+                  <span class="part">지원 (VM 안에서)</span>
+                  <small
+                    >KVM + QEMU 5.2+ · x86_64 .deb/.rpm · 보통은 Docker Engine
+                    직접 설치를 씀</small
+                  >
+                </td>
+                <td>
+                  <span class="yes">네이티브</span>
+                  <small>VM 없음 · rootless 기본 · pasta 네트워킹</small>
+                </td>
+                <td>
+                  <span class="part">지원 (Lima VM 안에서)</span>
+                  <small>QEMU 기반</small>
+                </td>
+                <td>
+                  <span class="yes">네이티브</span>
+                  <small>VM 없이 호스트 커널에서 데몬 실행</small>
+                </td>
+              </tr>
+              <tr class="rg">
+                <th scope="rowgroup" colspan="5">구조</th>
+              </tr>
+              <tr>
+                <th scope="row">macOS 하이퍼바이저</th>
+                <td>
+                  Docker VMM (Apple silicon, 기본) 또는 Apple Virtualization
+                  framework
+                  <small>4.86 부터 자체 VMM (그 전엔 libkrun)</small>
+                </td>
+                <td>
+                  libkrun (krunkit, 6.0 기본) 또는 applehv (vfkit)
+                  <small>둘 다 Hypervisor / Virtualization framework 위</small>
+                </td>
+                <td>
+                  vz (Virtualization framework, 기본) · krunkit · qemu
+                  <small>krunkit 은 0.10.0+, GPU 가속</small>
+                </td>
+                <td>
+                  Virtualization framework 위 단일 경량 VM
+                  <small>60초 유휴 시 VM 을 재우고 약 150ms 에 깨움</small>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">게스트 OS</th>
+                <td>LinuxKit 기반 전용 VM</td>
+                <td>Fedora 기반 Podman machine OS</td>
+                <td>Ubuntu (Lima 이미지)</td>
+                <td>
+                  자체 10MB 커널 (allnoconfig) + 약 900KB Rust PID 1
+                  <small
+                    >runc · shim · dockerd 없이 clone3 로 컨테이너 생성</small
+                  >
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">컨테이너 엔진</th>
+                <td>dockerd (Moby) + containerd</td>
+                <td>
+                  podman (conmon + crun), 데몬 없음
+                  <small
+                    >Docker 호환 API 를 소켓으로 제공 (6.0: API v1.44)</small
+                  >
+                </td>
+                <td>dockerd (기본) · containerd + nerdctl · Incus 중 선택</td>
+                <td>
+                  자체 엔진이 Docker Engine API 구현
+                  <small>이 Mac 에서 API 1.47 로 응답</small>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">docker CLI · Compose</th>
+                <td><span class="yes">원본</span></td>
+                <td>
+                  <span class="part">호환 API</span>
+                  <small
+                    ><code>podman compose</code> 또는 docker-compose 를 소켓에
+                    연결</small
+                  >
+                </td>
+                <td>
+                  <span class="yes">원본 dockerd</span>
+                  <small><code>colima</code> docker context 자동 생성</small>
+                </td>
+                <td>
+                  <span class="yes">호환 (CLI · Compose · buildx)</span>
+                  <small><code>kiri</code> docker context 자동 생성</small>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">이미지 빌드</th>
+                <td>BuildKit (buildx)</td>
+                <td>Buildah</td>
+                <td>BuildKit (dockerd 내장)</td>
+                <td>BuildKit 컨테이너 (유휴 시 정지) 또는 자체 Forge 빌더</td>
+              </tr>
+              <tr>
+                <th scope="row">파일 공유</th>
+                <td>VirtioFS (기본) · gRPC FUSE</td>
+                <td>virtiofs</td>
+                <td>virtiofs (vz) · sshfs · 9p (qemu)</td>
+                <td>
+                  virtiofs
+                  <small>호스트 ↔ 게스트 제어는 vsock</small>
+                </td>
+              </tr>
+              <tr class="rg">
+                <th scope="rowgroup" colspan="5">기능</th>
+              </tr>
+              <tr>
+                <th scope="row">GUI</th>
+                <td><span class="yes">내장 (Electron)</span></td>
+                <td>
+                  <span class="part">별도 앱</span>
+                  <small>Podman Desktop</small>
+                </td>
+                <td><span class="no">없음 (CLI 전용)</span></td>
+                <td>
+                  <span class="yes">내장 (네이티브)</span>
+                  <small>메뉴바 항목 포함</small>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Kubernetes</th>
+                <td>kubeadm 단일 노드 또는 kind 멀티 노드</td>
+                <td>
+                  내장 클러스터 없음
+                  <small
+                    ><code>podman kube play</code> 로 YAML 실행 · kind/minikube
+                    연동</small
+                  >
+                </td>
+                <td>k3s (<code>--kubernetes</code>)</td>
+                <td>k3s (<code>kiri k8s start</code>, 약 20초)</td>
+              </tr>
+              <tr>
+                <th scope="row">x86 이미지 (Apple silicon)</th>
+                <td>
+                  Rosetta (Virtualization framework 모드)
+                  <small>Docker VMM 은 아직 Rosetta 미지원</small>
+                </td>
+                <td>Rosetta (applehv) · QEMU 에뮬레이션</td>
+                <td>Rosetta (<code>--vz-rosetta</code>) · QEMU</td>
+                <td>Rosetta</td>
+              </tr>
+              <tr>
+                <th scope="row">GPU</th>
+                <td>
+                  Windows NVIDIA (WSL 2)
+                  <small>macOS 는 Model Runner 로 호스트 GPU 추론</small>
+                </td>
+                <td>
+                  macOS libkrun Vulkan(Venus) · Linux NVIDIA/AMD
+                  <small><code>--gpus</code> AMD 지원은 6.0</small>
+                </td>
+                <td>krunkit VM 타입 (Apple silicon)</td>
+                <td>
+                  <span class="part">공식 언급 없음</span>
+                  <small>USB 패스스루는 beta</small>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">대표 기능</th>
+                <td>
+                  Extensions · Scout · Model Runner · Enhanced Container
+                  Isolation(Business)
+                </td>
+                <td>rootless · pod · Quadlet(systemd) · kube play/generate</td>
+                <td>멀티 프로필 · 런타임 교체 · Incus VM · 설정 파일 하나</td>
+                <td>
+                  <code>*.kiri.local</code> 도메인 + HTTPS ·
+                  <code>kiri share</code> · OrbStack/Docker Desktop 가져오기 ·
+                  Grype 스캔
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">유휴 리소스 정책</th>
+                <td>
+                  Resource Saver: 유휴 시 VM 정지, 재시작 3–10초
+                  <small
+                    >메모리 기본 = 호스트의 50% · Docker VMM 은 유휴 메모리
+                    반환</small
+                  >
+                </td>
+                <td>
+                  <code>machine init</code> 때 CPU · 메모리 고정 할당
+                  <small>유휴 자동 정지 없음</small>
+                </td>
+                <td>
+                  기본 2 CPU · 2GiB · 100GiB 고정 할당
+                  <small>유휴 자동 정지 없음</small>
+                </td>
+                <td>
+                  메모리 balloon 으로 반환 · 60초 유휴 시 VM sleep
+                  <small>VM 이 자는 동안 데몬 약 15MB (README)</small>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note">
+          버전 · 날짜 · 라이선스 · 요구 사항은 각 프로젝트의 릴리스 노트와 공식
+          문서(2026-12-01 확인) 기준입니다. Kiri 의 GUI 구현 언어는 2차
+          자료(addrom) 기준이고, 나머지 Kiri 항목은 저장소 README 와 이 Mac 의
+          <code>kiri</code> 0.3.0 CLI 에서 확인했습니다. 파일 공유 방식은 이 Mac
+          에서 Podman · Colima · Kiri 컨테이너의 <code>/proc/mounts</code> 로
+          직접 확인했습니다 (셋 다 virtiofs).
+        </p>
+      </section>
+
+      <section id="arch">
+        <h2><small>02 · 구조</small>docker 명령 하나가 컨테이너까지 가는 길</h2>
+        <p>
+          macOS 기준입니다. 넷 다 Apple 의 Hypervisor / Virtualization framework
+          위에 Linux VM 을 띄우지만, VM 을 띄우는 주체와 VM 안의 무게가
+          다릅니다. Docker Desktop · Colima 는 범용 Linux 배포판 위에 dockerd 를
+          그대로 올리고, Kiri 는 커널부터 PID 1 까지 컨테이너만을 위해 잘라
+          냈습니다.
+        </p>
+        <ul class="stacks">
+          <li class="stack s-docker-desktop">
+            <h3>Docker Desktop</h3>
+            <div class="layer host">
+              <b>host</b>Docker Desktop.app (Electron GUI) · com.docker.backend
+              (Go)
+            </div>
+            <div class="arrow" aria-hidden="true">↓ docker.sock</div>
+            <div class="layer vm">
+              <b>vmm</b>Docker VMM 또는 Virtualization framework
+            </div>
+            <div class="layer guest"><b>guest</b>LinuxKit VM</div>
+            <div class="layer engine">
+              <b>engine</b>dockerd → containerd → runc
+            </div>
+          </li>
+          <li class="stack s-podman">
+            <h3>Podman</h3>
+            <div class="layer host">
+              <b>host</b>podman CLI · gvproxy (네트워크 · API 포워딩) · krunkit
+              또는 vfkit
+            </div>
+            <div class="arrow" aria-hidden="true">
+              ↓ podman API 소켓 (Docker 호환)
+            </div>
+            <div class="layer vm"><b>vmm</b>libkrun (기본) 또는 applehv</div>
+            <div class="layer guest"><b>guest</b>Fedora 기반 machine OS</div>
+            <div class="layer engine">
+              <b>engine</b>podman 서비스 → conmon → crun
+            </div>
+          </li>
+          <li class="stack s-colima">
+            <h3>Colima</h3>
+            <div class="layer host">
+              <b>host</b>colima daemon · limactl hostagent · limactl usernet
+            </div>
+            <div class="arrow" aria-hidden="true">
+              ↓ docker.sock (ssh 포워딩)
+            </div>
+            <div class="layer vm"><b>vmm</b>Lima → vz / krunkit / qemu</div>
+            <div class="layer guest"><b>guest</b>Ubuntu</div>
+            <div class="layer engine">
+              <b>engine</b>dockerd → containerd → runc (또는 containerd · Incus)
+            </div>
+          </li>
+          <li class="stack s-kiri">
+            <h3>Kiri</h3>
+            <div class="layer host">
+              <b>host</b>kiri daemon (Rust, Docker API 서버) · Kiri.app
+              (네이티브 GUI)
+            </div>
+            <div class="arrow" aria-hidden="true">↓ vsock</div>
+            <div class="layer vm">
+              <b>vmm</b>Virtualization framework · 유휴 시 sleep
+            </div>
+            <div class="layer guest">
+              <b>guest</b>10MB 커널 + Rust PID 1 에이전트
+            </div>
+            <div class="layer engine">
+              <b>engine</b>에이전트가 clone3 로 직접 생성 (runc · shim 없음)
+            </div>
+          </li>
+        </ul>
+        <p class="callout">
+          <strong>Linux 에서는</strong>Podman 과 Kiri 는 VM 없이 호스트 커널에서
+          바로 돌고, Docker Desktop 과 Colima 는 Linux 에서도 VM 을 띄웁니다.
+          Linux 에서 VM 이 필요 없다면 Docker Engine 이나 Podman 을 직접
+          설치하는 편이 가장 가볍습니다.
+        </p>
+      </section>
+
+      <section id="bench">
+        <h2>
+          <small>03 · 리소스 · 성능</small>이 Mac 에서 같은 docker CLI 로 잰 값
+        </h2>
+        <p>
+          <code>bench.sh</code> 가 각 엔진의 Docker API 소켓에 같은 docker CLI ·
+          같은 <code>alpine:3</code> 이미지로 명령을 보내 측정합니다. 엔진은
+          켜거나 설정을 바꾸지 않고 측정 시점 그대로 썼습니다. Docker Desktop 은
+          이 Mac 에 설치돼 있지 않아 측정하지 못했고, 아래
+          <a href="#vendor">공개 벤치마크</a>로 대신 비교합니다.
+        </p>
+        <dl class="env" id="bench-env"></dl>
+        <div class="metrics" id="metrics"></div>
+
+        <div class="block">
+          <h3>리소스 (측정 시점)</h3>
+          <div
+            class="scroll"
+            tabindex="0"
+            role="region"
+            aria-label="엔진별 리소스 사용량"
+          >
+            <table class="res pin" id="res">
+              <thead>
+                <tr>
+                  <th scope="col">엔진</th>
+                  <th scope="col">VM 할당</th>
+                  <th scope="col" class="num">VM 프로세스 메모리</th>
+                  <th scope="col" class="num">VM CPU</th>
+                  <th scope="col" class="num">엔진 호스트 프로세스</th>
+                  <th scope="col">실행 중 컨테이너</th>
+                  <th scope="col">게스트</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <p class="note">
+            VM 프로세스 메모리는 Virtualization framework 의 VM 프로세스를
+            <code>footprint</code> 로 잰 물리 메모리 사용량이고, 엔진 호스트
+            프로세스는 GUI 를 뺀 데몬 · 헬퍼 프로세스의 합계입니다. VM CPU 는
+            3초 간격 <code>top</code> 샘플입니다.
+            <strong
+              >측정 시점에 Colima 는 k3s + Argo CD, Kiri 는 k3s 를 띄워 둔
+              상태</strong
+            >라 메모리 · CPU 는 엔진 자체 비용이 아니라 그 워크로드까지 포함한
+            값입니다. 엔진 간 우열보다 "엔진 바깥 호스트 프로세스가 얼마나
+            가벼운가" 를 보는 용도로 읽어 주세요.
+          </p>
+        </div>
+
+        <div class="callout" id="bench-caveat">
+          <strong>읽는 법</strong>VM 할당(CPU · 메모리)이 엔진마다 다르고 측정은
+          한 세션입니다. 지연 시간처럼 VM 크기에 덜 민감한 지표는 비교할
+          만하지만, 처리량은 같은 조건에서 다시 재 보는 편이 안전합니다. 이 Mac
+          의 Podman 은 예전에 만든 <code>applehv</code> machine 이라 VM 안
+          엔진이 5.7.0 이고, 6.x 의 기본 provider 인 libkrun 과는 다릅니다.
+          <a href="./README.md">README.md</a> 의 재측정 방법을 참고하세요.
+        </div>
+
+        <div class="block" id="vendor">
+          <h3>공개 벤치마크 (Kiri 저장소 측정치)</h3>
+          <p class="note">
+            Docker Desktop 이 포함된 비교는 Kiri 저장소 README 의 표가 유일해서
+            옮겨 둡니다. <strong>벤더가 직접 잰 값</strong>이고 우리가 재현하지
+            않았습니다. 같은 docker CLI · 이미지로 한 세션씩 잰 중앙값이며,
+            원본은 저장소의 <code>bench/</code> 디렉터리에 있습니다.
+          </p>
+          <div
+            class="scroll"
+            tabindex="0"
+            role="region"
+            aria-label="Kiri 저장소 공개 벤치마크"
+          >
+            <table class="vendor pin">
+              <thead>
+                <tr>
+                  <th scope="col">환경 · 지표</th>
+                  <th scope="col" class="num">Kiri</th>
+                  <th scope="col" class="num">Docker Desktop</th>
+                  <th scope="col" class="num">Colima</th>
+                  <th scope="col" class="num">Podman</th>
+                  <th scope="col" class="num">기타</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="rg">
+                  <th scope="rowgroup" colspan="6">
+                    macOS · Apple silicon · <code>alpine true</code> 30회
+                  </th>
+                </tr>
+                <tr>
+                  <th scope="row">Engine API p50 / p99</th>
+                  <td class="num k">2.55 / 4.72 ms</td>
+                  <td class="num">213 / 774 ms</td>
+                  <td class="num">—</td>
+                  <td class="num">—</td>
+                  <td class="num">OrbStack 380 / 829 ms</td>
+                </tr>
+                <tr>
+                  <th scope="row">docker CLI p50 / p99</th>
+                  <td class="num k">14.2 / 17.4 ms</td>
+                  <td class="num">243 / 351 ms</td>
+                  <td class="num">—</td>
+                  <td class="num">—</td>
+                  <td class="num">OrbStack 442 / 2383 ms</td>
+                </tr>
+                <tr class="rg">
+                  <th scope="rowgroup" colspan="6">
+                    Linux · 16코어 x86-64 · Ubuntu 24.04
+                  </th>
+                </tr>
+                <tr>
+                  <th scope="row"><code>run --rm alpine true</code></th>
+                  <td class="num k">188 ms</td>
+                  <td class="num">714 ms</td>
+                  <td class="num">635 ms</td>
+                  <td class="num">1105 ms</td>
+                  <td class="num">Docker Engine 697 · nerdctl 631 ms</td>
+                </tr>
+                <tr>
+                  <th scope="row">200MB 컨테이너 → 호스트</th>
+                  <td class="num k">209 MB/s</td>
+                  <td class="num">114 MB/s</td>
+                  <td class="num">20 MB/s</td>
+                  <td class="num">—</td>
+                  <td class="num">Docker Engine 56 MB/s</td>
+                </tr>
+                <tr>
+                  <th scope="row">published 포트 처리량</th>
+                  <td class="num">10.3 Gbit/s</td>
+                  <td class="num k">87.8 Gbit/s</td>
+                  <td class="num">—</td>
+                  <td class="num">—</td>
+                  <td class="num">Docker Engine 100.7 Gbit/s</td>
+                </tr>
+                <tr class="rg">
+                  <th scope="rowgroup" colspan="6">
+                    Windows 11 · 16코어 x86-64 · 둘 다 WSL 2
+                  </th>
+                </tr>
+                <tr>
+                  <th scope="row"><code>run --rm alpine true</code></th>
+                  <td class="num k">78 ms</td>
+                  <td class="num">491 ms</td>
+                  <td class="num">—</td>
+                  <td class="num">—</td>
+                  <td class="num">—</td>
+                </tr>
+                <tr>
+                  <th scope="row"><code>exec true</code></th>
+                  <td class="num k">57 ms</td>
+                  <td class="num">89 ms</td>
+                  <td class="num">—</td>
+                  <td class="num">—</td>
+                  <td class="num">—</td>
+                </tr>
+                <tr>
+                  <th scope="row">200MB 컨테이너 → 호스트</th>
+                  <td class="num k">255 MB/s</td>
+                  <td class="num">40 MB/s</td>
+                  <td class="num">—</td>
+                  <td class="num">—</td>
+                  <td class="num">—</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="note">
+            Kiri 는 published 포트를 사용자 공간에서 중계해서 대용량 포트
+            트래픽은 Docker Engine 의 10분의 1 수준이라고 README 가 직접 밝히고
+            있습니다. Better Stack 의 검토 글은 같은 공개 측정에서 바인드 마운트
+            읽기는 Colima, 초당 새 HTTP 연결 수는 OrbStack 이 앞섰다고 짚습니다.
+          </p>
+        </div>
+      </section>
+
+      <section id="tools">
+        <h2><small>04 · 도구별</small>장단점과 시작 명령</h2>
+        <div class="tools">
+          <article class="tool s-docker-desktop">
+            <div class="tool-name">Docker Desktop</div>
+            <p class="tool-sum">
+              "그냥 되는" 기본값. GUI · Kubernetes · 확장 · 보안 기능까지 공식
+              지원으로 묶여 있고, 대신 무겁고 회사 규모에 따라 유료입니다.
+            </p>
+            <div class="pc">
+              <div class="pros">
+                <h4>장점</h4>
+                <ul>
+                  <li>Docker 원본 · 공식 지원 · 문서와 예제가 가장 많음</li>
+                  <li>
+                    macOS · Windows · Linux 와 Windows 컨테이너까지 한 제품
+                  </li>
+                  <li>
+                    kind 멀티 노드 Kubernetes, Scout, Model Runner, Extensions
+                  </li>
+                  <li>Business 플랜의 SSO · 설정 잠금 · ECI 로 조직 관리</li>
+                </ul>
+              </div>
+              <div class="cons">
+                <h4>단점</h4>
+                <ul>
+                  <li>250명 이상 또는 매출 $10M 이상 조직은 유료</li>
+                  <li>기본 메모리가 호스트의 50%, Electron GUI 상주</li>
+                  <li>Resource Saver 에서 깨어나는 데 3–10초</li>
+                  <li>Docker VMM 은 아직 Rosetta 미지원</li>
+                </ul>
+              </div>
+            </div>
+            <pre class="cmd">
+brew install --cask docker-desktop
+docker context use desktop-linux</pre>
+          </article>
+
+          <article class="tool s-podman">
+            <div class="tool-name">Podman</div>
+            <p class="tool-sum">
+              데몬 없는 rootless 엔진. Linux 서버와 같은 도구를 로컬에서도 쓰고
+              싶을 때, 그리고 Docker 라이선스를 피하고 싶을 때의 표준
+              대안입니다.
+            </p>
+            <div class="pc">
+              <div class="pros">
+                <h4>장점</h4>
+                <ul>
+                  <li>Apache-2.0 · CNCF · Red Hat 주도로 장기 유지 기대</li>
+                  <li>Linux 에서는 VM 없이 rootless 로 바로 실행</li>
+                  <li>
+                    pod · Quadlet(systemd) · kube play 로 운영 환경과 연결
+                  </li>
+                  <li>macOS libkrun 으로 GPU(Vulkan) 가속 컨테이너</li>
+                </ul>
+              </div>
+              <div class="cons">
+                <h4>단점</h4>
+                <ul>
+                  <li>6.0 부터 Intel Mac · Windows 10 미지원</li>
+                  <li>
+                    Docker 호환 API 라 Compose · Testcontainers 등에서 가끔 차이
+                  </li>
+                  <li>
+                    6.0 의 네트워킹 · 볼륨 변경으로 기존 machine 재생성 필요
+                  </li>
+                  <li>GUI 는 Podman Desktop 을 따로 설치</li>
+                </ul>
+              </div>
+            </div>
+            <pre class="cmd">
+brew install podman
+podman machine init --cpus 4 --memory 4096
+podman machine start</pre>
+          </article>
+
+          <article class="tool s-colima">
+            <div class="tool-name">Colima</div>
+            <p class="tool-sum">
+              Lima 위의 얇은 CLI. 안에서 진짜 dockerd 가 돌기 때문에 호환성
+              걱정이 거의 없고, 설정 파일 하나로 런타임 · VM 타입 · 리소스를
+              바꿉니다.
+            </p>
+            <div class="pc">
+              <div class="pros">
+                <h4>장점</h4>
+                <ul>
+                  <li>MIT · 무료 · 원본 dockerd 라 Docker 와 동작이 같음</li>
+                  <li>docker / containerd / Incus, vz / krunkit / qemu 선택</li>
+                  <li>프로필로 VM 여러 개 (아키텍처 · 리소스별)</li>
+                  <li>k3s 내장, Intel Mac 도 지원</li>
+                </ul>
+              </div>
+              <div class="cons">
+                <h4>단점</h4>
+                <ul>
+                  <li>Windows 미지원, GUI 없음</li>
+                  <li>리소스를 고정 할당하고 유휴 시 반환 · 정지하지 않음</li>
+                  <li>범용 Ubuntu VM 이라 기동이 느리고 무거움</li>
+                  <li>
+                    개인 주도 프로젝트라 릴리스 간격이 김 (0.10.3 이후 반년)
+                  </li>
+                </ul>
+              </div>
+            </div>
+            <pre class="cmd">
+brew install colima docker
+colima start --cpu 4 --memory 8 --vm-type vz --vz-rosetta
+colima start --kubernetes   # k3s</pre>
+          </article>
+
+          <article class="tool s-kiri">
+            <div class="tool-name">Kiri</div>
+            <p class="tool-sum">
+              커널부터 다시 짠 Rust 런타임. 컨테이너 기동 지연이 압도적으로 짧고
+              유휴 비용이 거의 없지만, 아직 0.x 라 운영 이력은 짧습니다.
+            </p>
+            <div class="pc">
+              <div class="pros">
+                <h4>장점</h4>
+                <ul>
+                  <li>Apache-2.0 · 무료 · macOS · Windows · Linux 모두 지원</li>
+                  <li>run · exec · API 지연이 수 ms~수십 ms 수준</li>
+                  <li>유휴 VM sleep + balloon 으로 메모리 반환</li>
+                  <li>
+                    <code>*.kiri.local</code> HTTPS 도메인, k3s, OrbStack ·
+                    Docker Desktop 에서 가져오기
+                  </li>
+                </ul>
+              </div>
+              <div class="cons">
+                <h4>단점</h4>
+                <ul>
+                  <li>0.x 단계, 0.2.2 에서 다수 보안 이슈 수정 이력</li>
+                  <li>
+                    published 포트 대용량 처리량이 Docker Engine 대비 낮음
+                  </li>
+                  <li>
+                    자체 엔진이 Docker API 를 재구현해 드문 API 에서 차이 가능
+                  </li>
+                  <li>
+                    <code>kiri share</code> 는 Kiri Cloud 계정 필요 (Better
+                    Stack)
+                  </li>
+                </ul>
+              </div>
+            </div>
+            <pre class="cmd">
+brew install --cask libracoder/kiri/kiri
+docker --context kiri run --rm alpine echo hello
+kiri k8s start   # k3s</pre>
+          </article>
+        </div>
+      </section>
+
+      <section id="guide">
+        <h2><small>05 · 선택 가이드</small>상황별로 고르기</h2>
+        <ul class="guide">
+          <li class="s-docker-desktop">
+            <span class="when"
+              >회사 표준 · 관리 기능이 필요하고 라이선스 비용을 낼 수 있다</span
+            >
+            <h3>Docker Desktop</h3>
+            <p>
+              SSO · 설정 잠금 · 보안 스캔 · 공식 지원이 값을 합니다. Windows
+              컨테이너가 필요해도 사실상 유일한 선택입니다.
+            </p>
+          </li>
+          <li class="s-podman">
+            <span class="when"
+              >운영 환경이 RHEL · Fedora 이거나 rootless 가 중요하다</span
+            >
+            <h3>Podman</h3>
+            <p>
+              서버와 같은 도구 · 같은 Quadlet 유닛을 로컬에서 씁니다. Linux
+              데스크톱이면 VM 없이 가장 가볍습니다.
+            </p>
+          </li>
+          <li class="s-colima">
+            <span class="when"
+              >무료이면서 Docker 와 동작이 100% 같아야 한다</span
+            >
+            <h3>Colima</h3>
+            <p>
+              안에서 원본 dockerd 가 돌아 호환성 문제가 가장 적습니다. Intel Mac
+              이거나 VM 을 프로필별로 나눠 쓰고 싶을 때도 좋습니다.
+            </p>
+          </li>
+          <li class="s-kiri">
+            <span class="when"
+              >컨테이너를 자주 띄우고 지우는 개발 · 테스트 루프가 길다</span
+            >
+            <h3>Kiri</h3>
+            <p>
+              Testcontainers · CI 스타일 반복 실행에서 기동 지연 차이가 그대로
+              시간 절약입니다. 단 0.x 이므로 팀 표준으로 쓰기 전에 기존 Compose
+              · 빌드가 그대로 도는지 확인하세요.
+            </p>
+          </li>
+          <li class="s-colima">
+            <span class="when">GPU 가속 로컬 AI 워크로드 (Apple silicon)</span>
+            <h3>Colima · Podman</h3>
+            <p>
+              둘 다 libkrun 계열(krunkit)로 컨테이너 안에서 Vulkan GPU 가속을
+              씁니다. 모델 추론만이면 Docker Desktop Model Runner 도 후보입니다.
+            </p>
+          </li>
+          <li class="s-podman">
+            <span class="when">Linux 데스크톱 · 서버</span>
+            <h3>Docker Engine · Podman · Kiri</h3>
+            <p>
+              Linux 에서는 VM 이 필요 없습니다. Docker Desktop · Colima 는 VM 을
+              하나 더 얹으므로 GUI 가 꼭 필요할 때가 아니면 직접 설치형을
+              씁니다.
+            </p>
+          </li>
+        </ul>
+      </section>
+
+      <section id="refs">
+        <h2><small>06 · 출처</small>참고한 문서</h2>
+        <ul class="links">
+          <li>
+            Docker Desktop —
+            <a href="https://docs.docker.com/desktop/release-notes/"
+              >Release notes</a
+            >
+            ·
+            <a href="https://docs.docker.com/subscription/desktop-license/"
+              >License agreement</a
+            >
+            · <a href="https://www.docker.com/pricing/">Pricing</a> ·
+            <a href="https://docs.docker.com/desktop/features/vmm/"
+              >Virtual Machine Manager</a
+            >
+            ·
+            <a
+              href="https://docs.docker.com/desktop/settings-and-maintenance/settings/"
+              >Settings</a
+            >
+          </li>
+          <li>
+            Podman —
+            <a href="https://github.com/podman-container-tools/podman/releases"
+              >GitHub releases</a
+            >
+            ·
+            <a
+              href="https://linuxiac.com/podman-6-0-lands-with-breaking-changes-amd-gpus-support/"
+              >Podman 6.0 breaking changes (linuxiac)</a
+            >
+            · <a href="https://podman-desktop.io/">Podman Desktop</a>
+          </li>
+          <li>
+            Colima —
+            <a href="https://github.com/abiosoft/colima">GitHub README</a> ·
+            <a href="https://github.com/abiosoft/colima/releases">Releases</a> ·
+            <a href="https://github.com/abiosoft/colima/blob/main/docs/FAQ.md"
+              >FAQ</a
+            >
+            · <a href="https://lima-vm.io/">Lima</a>
+          </li>
+          <li>
+            Kiri —
+            <a href="https://github.com/libracoder/kiri">GitHub README</a> ·
+            <a href="https://runkiri.com/">runkiri.com</a> ·
+            <a
+              href="https://betterstack.com/community/guides/scaling-docker/kiri-container-runtime/"
+              >Better Stack 가이드</a
+            >
+            ·
+            <a
+              href="https://addrom.com/kiri-the-ultra-fast-rust-container-runtime-replacing-docker-desktop-and-orbstack/"
+              >addrom 소개 글</a
+            >
+          </li>
+        </ul>
+      </section>
+
+      <footer>
+        측정 스크립트 · 원자료:
+        <a href="./bench.sh">bench.sh</a> ·
+        <a href="./results.json">results.json</a> · Source:
+        <a
+          href="https://github.com/ysoftman/test_code/tree/main/test_pages/container-runtime-comparison"
+          >github.com/ysoftman/test_code</a
+        >
+      </footer>
+    </main>
+
+    <script>
+      (() => {
+        const root = document.documentElement;
+        const icon = document.getElementById("theme-icon");
+        const text = document.getElementById("theme-text");
+        const apply = (theme) => {
+          root.dataset.theme = theme;
+          icon.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="${theme === "dark" ? "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" : "M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"}"/></svg>`;
+          text.textContent = theme === "dark" ? "Light" : "Dark";
+        };
+        apply(root.dataset.theme);
+        document.getElementById("theme-btn").addEventListener("click", () => {
+          const next = root.dataset.theme === "dark" ? "light" : "dark";
+          apply(next);
+          try {
+            localStorage.setItem("theme", next);
+          } catch {}
+        });
+
+        // 지금 읽는 절을 navbar 에 표시
+        const nav = document.querySelector(".section-nav");
+        const links = new Map(
+          [...nav.querySelectorAll("a")].map((a) => [
+            a.getAttribute("href").slice(1),
+            a,
+          ]),
+        );
+        const spy = new IntersectionObserver(
+          (entries) => {
+            for (const e of entries) {
+              if (!e.isIntersecting) continue;
+              for (const a of links.values()) a.removeAttribute("aria-current");
+              const a = links.get(e.target.id);
+              a.setAttribute("aria-current", "true");
+              nav.scrollLeft = a.offsetLeft - nav.offsetLeft - 16;
+            }
+          },
+          { rootMargin: "-25% 0px -70% 0px" },
+        );
+        for (const id of links.keys()) spy.observe(document.getElementById(id));
+      })();
+    </script>
+    <script>
+      const ORDER = ["docker-desktop", "podman", "colima", "kiri"];
+      const METRICS = [
+        {
+          key: "run_ms",
+          title: "<code>docker run --rm alpine true</code>",
+          hint: "ms · 낮을수록 좋음 · 생성 → 실행 → 삭제 왕복",
+          better: "low",
+        },
+        {
+          key: "exec_ms",
+          title: "<code>docker exec</code> (실행 중 컨테이너)",
+          hint: "ms · 낮을수록 좋음",
+          better: "low",
+        },
+        {
+          key: "ping_ms",
+          title: "Engine API <code>/_ping</code> 왕복",
+          hint: "ms · 낮을수록 좋음 · curl → 유닉스 소켓",
+          better: "low",
+        },
+        {
+          key: "build_ms",
+          title: "<code>docker build</code> 3 레이어 <code>--no-cache</code>",
+          hint: "ms · 낮을수록 좋음",
+          better: "low",
+        },
+        {
+          key: "bind_write_mbps",
+          title: "바인드 마운트 쓰기 (dd, fsync)",
+          hint: "MB/s · 높을수록 좋음 · 컨테이너 → 호스트 디렉터리",
+          better: "high",
+          fileSize: true,
+        },
+        {
+          key: "bind_read_mbps",
+          title: "바인드 마운트 읽기 (새 파일)",
+          hint: "MB/s · 높을수록 좋음 · 호스트 파일 → 컨테이너",
+          better: "high",
+          fileSize: true,
+        },
+        {
+          key: "small_files_ms",
+          title: "바인드 마운트에 작은 파일 생성",
+          hint: "ms · 낮을수록 좋음 · 파일마다 open · write · close",
+          better: "low",
+          smallFiles: true,
+        },
+      ];
+
+      const byId = (id) => document.getElementById(id);
+      const isNum = (v) => typeof v === "number" && Number.isFinite(v);
+      const med = (v) => (isNum(v) ? v : v?.median);
+      const fmt = (v) =>
+        !isNum(v)
+          ? "—"
+          : v >= 100
+            ? Math.round(v).toLocaleString("ko-KR")
+            : v >= 10
+              ? v.toFixed(1)
+              : v.toFixed(2);
+
+      function el(tag, cls, text) {
+        const e = document.createElement(tag);
+        if (cls) e.className = cls;
+        if (text != null) e.textContent = text;
+        return e;
+      }
+
+      function renderEnv(data, engines) {
+        const box = byId("bench-env");
+        const add = (label, value) => {
+          const item = el("div");
+          item.append(el("dt", null, label), el("dd", null, value));
+          box.append(item);
+        };
+        const h = data.host ?? {};
+        add("측정 일시", `${data.measured_at} KST`);
+        add("호스트", `${h.cpu ?? "?"} · ${h.mem_gib ?? "?"} GiB`);
+        add("OS · docker CLI", `${h.os ?? "?"} · ${h.docker_cli ?? "?"}`);
+        const c = data.config ?? {};
+        add(
+          "반복",
+          `run · exec ${c.runs}회, ping ${c.pings}회, 파일 I/O ${c.reps}회 중앙값`,
+        );
+        for (const e of engines)
+          add(
+            e.name,
+            `서버 ${e.server} · API ${e.api} · ${e.cpus} CPU · ${(e.mem_mib / 1024).toFixed(1)} GiB`,
+          );
+      }
+
+      function renderMetrics(data, engines) {
+        const wrap = byId("metrics");
+        const c = data.config ?? {};
+        for (const m of METRICS) {
+          const card = el("figure", "metric");
+          const h = el("h3");
+          let title = m.title;
+          if (m.fileSize) title += ` ${c.file_mib}MiB`;
+          if (m.smallFiles)
+            title += ` ${Number(c.small_files).toLocaleString("ko-KR")}개`;
+          h.innerHTML = title;
+          card.append(h, el("div", "mhint", m.hint));
+          const vals = engines.map((e) => med(e[m.key]));
+          const nums = vals.filter(isNum);
+          const max = Math.max(0, ...nums);
+          const best =
+            m.better === "low" ? Math.min(...nums) : Math.max(...nums);
+          const rows = el("div", "mrows");
+          engines.forEach((e, i) => {
+            const v = vals[i];
+            const row = el("div", `mrow s-${e.id}${v === best ? " best" : ""}`);
+            row.setAttribute("role", "img");
+            const p90 = e[m.key]?.p90;
+            row.setAttribute(
+              "aria-label",
+              `${e.name}: ${fmt(v)}${isNum(p90) ? `, p90 ${fmt(p90)}` : ""}`,
+            );
+            const track = el("span", "btrack");
+            if (isNum(v) && max > 0) {
+              const bar = el("span", "bar");
+              bar.style.width = `${(v / max) * 100}%`;
+              track.append(bar);
+            }
+            const val = el("span", "val", fmt(v));
+            if (isNum(p90)) val.append(el("small", null, ` p90 ${fmt(p90)}`));
+            row.append(el("span", "who", e.name), track, val);
+            rows.append(row);
+          });
+          card.append(rows);
+          wrap.append(card);
+        }
+      }
+
+      function renderResources(engines) {
+        const body = byId("res").tBodies[0];
+        for (const e of engines) {
+          const tr = el("tr", `s-${e.id}`);
+          const th = el("th", null, e.name);
+          th.scope = "row";
+          const helpers = e.host_procs ?? [];
+          const sum = helpers.reduce((a, p) => a + (p.mb ?? 0), 0);
+          const cells = [
+            [`${e.cpus} CPU · ${(e.mem_mib / 1024).toFixed(1)} GiB`, null],
+            [e.vm_proc ? `${fmt(e.vm_proc.mb)} MB` : "—", "num"],
+            [e.vm_proc ? `${fmt(e.vm_proc.cpu)} %` : "—", "num"],
+            [
+              `${fmt(sum)} MB`,
+              "num",
+              helpers.map((p) => `${p.cmd} ${fmt(p.mb)}`).join(" · "),
+            ],
+            [`${e.containers_running}개`, null],
+            [e.os, null, e.kernel],
+          ];
+          tr.append(th);
+          for (const [text, cls, sub] of cells) {
+            const td = el("td", cls, text);
+            if (sub) td.append(el("small", null, sub));
+            tr.append(td);
+          }
+          body.append(tr);
+        }
+      }
+
+      fetch("results.json")
+        .then((r) => {
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          return r.json();
+        })
+        .then((data) => {
+          const engines = [...(data.engines ?? [])].sort(
+            (a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id),
+          );
+          renderEnv(data, engines);
+          renderMetrics(data, engines);
+          renderResources(engines);
+        })
+        .catch((err) => {
+          byId("metrics").append(
+            el(
+              "p",
+              "note",
+              `results.json 을 읽지 못했습니다 (${err.message}). 정적 서버로 열어 주세요.`,
+            ),
+          );
+        });
+    </script>
+  </body>
+</html>
