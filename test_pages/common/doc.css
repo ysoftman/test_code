@@ -344,7 +344,6 @@ h4 {
   color: var(--ink);
   background: var(--surface);
   border: 1px solid var(--line);
-  border-left: 4px solid var(--ink);
   border-radius: 8px;
   padding: 14px 18px;
 }

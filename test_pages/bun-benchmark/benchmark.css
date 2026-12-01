@@ -83,9 +83,11 @@ p:empty,
   font-size: 15px;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-left: 4px solid var(--con);
   border-radius: 8px;
   padding: 14px 18px;
+}
+.error-banner strong {
+  color: var(--con);
 }
 
 /* section heading + segmented control */
