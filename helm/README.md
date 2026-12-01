@@ -39,8 +39,11 @@ kubectx kiri
 
 - colima k8s 는 k3s 기반으로 traefik ingress controller 가 기본 내장되어 있어 별도의 ingress controller 설치가 필요 없다.
   각 chart 의 values-ysoftman.yaml 에서 `ingressClassName: traefik` 을 사용한다.
-- kiri k8s 도 k3s 기반이지만 k3s 를 `--disable traefik` 으로 띄워 traefik 이 없고, 호스트에는 API 서버 포트(127.0.0.1:6443)만 열려 있다.
-  kiri 에서 각 chart 의 ingress 를 쓰려면 traefik 을 따로 설치하고 80/443 접근 경로도 따로 열어야 한다.
+- kiri k8s 도 k3s 기반이지만 k3s 를 `--disable traefik` 으로 띄워 traefik 이 없다.
+  k3s 에는 `--enable` 플래그가 없고 `kiri k8s set --k3s-arg` 는 인자를 덧붙이기만 해서 traefik 을 다시 켤 수 없다.
+  대신 kiri 는 LoadBalancer service 의 포트를 mac 의 localhost 에 자동으로 열어 준다(<https://docs.runkiri.com/kubernetes/>).
+  그래서 traefik 만 LoadBalancer(80/443)로 설치하면 colima 와 같은 `ingressClassName: traefik`, `*.ysoftman` 호스트를 그대로 쓸 수 있다.
+  설치는 아래 [kiri k8s traefik 설치](#kiri-k8s-traefik-설치) 참고.
 
 ```bash
 # traefik 동작 확인 (kube-system 네임스페이스)
@@ -98,4 +101,79 @@ kiri k8s status
 kubectl --context kiri get nodes
 # 버전 지정
 kiri k8s set --version v1.37.1-k3s1
+```
+
+## kiri k8s traefik 설치
+
+- kiri 의 k3s 이미지에 들어 있는 traefik chart(`/var/lib/rancher/k3s/server/static/charts/traefik-*.tgz`)를
+  k3s 내장 traefik 과 같은 방식(helm-controller 의 HelmChart)으로 kube-system 에 설치한다. IngressClass 도 colima 와 같은 `traefik` 이 된다.
+- chart 기본 이미지 태그(`rancher/mirrored-library-traefik:v3.7.1`)는 레지스트리에 없어 ImagePullBackOff 가 나므로,
+  k3s 바이너리에 들어 있는 내장 traefik manifest 의 values(이미지 태그 등)를 그대로 쓴다.
+  아래 chart 파일명과 values 는 k3s v1.37.1-k3s1 기준이라 k3s 버전을 바꾸면 다시 확인한다.
+  `global.systemDefaultRegistry` 의 `%{SYSTEM_DEFAULT_REGISTRY_RAW}%` 는 k3s manifests 디렉토리에서만 치환되어 뺐다.
+- traefik service(LoadBalancer 80/443)가 뜨면 kiri 가 mac 의 80/443 을 열어 traefik 으로 보낸다.
+  kiri 의 `*.kiri.localhost` 라우터는 그동안 80/443 을 비켜 주므로(`kiri domains` 에 `a container has the port for now`),
+  traefik 이 떠 있는 동안 `<컨테이너이름>.kiri.localhost` 는 traefik 의 `404 page not found` 로 간다.
+  컨테이너 이름 주소가 필요하면 `kiri domains set --http 8080 --https 8443` 으로 라우터를 다른 포트로 옮긴다.
+- 443 은 kiri 가 TLS 를 풀지 않고 그대로 넘겨서 traefik 기본 인증서(`CN=TRAEFIK DEFAULT CERT`)가 보인다.
+- `kiri k8s delete` 로 클러스터를 지우면 다시 적용해야 한다.
+
+```bash
+# k3s 에 들어 있는 chart 파일명과 내장 traefik values 확인
+docker --context kiri exec kiri-k8s ls /var/lib/rancher/k3s/server/static/charts/
+docker --context kiri exec kiri-k8s sh -c 'grep -a -B14 -A10 "repository: \"rancher/mirrored-library-traefik\"" /bin/k3s'
+
+# traefik 설치
+kubectl --context kiri apply -f - <<'EOF'
+apiVersion: helm.cattle.io/v1
+kind: HelmChart
+metadata:
+  name: traefik-crd
+  namespace: kube-system
+spec:
+  forceConflicts: true
+  failurePolicy: retry
+  chart: https://%{KUBERNETES_API}%/static/charts/traefik-crd-41.4.2+up41.4.0.tgz
+---
+apiVersion: helm.cattle.io/v1
+kind: HelmChart
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  forceConflicts: true
+  failurePolicy: retry
+  chart: https://%{KUBERNETES_API}%/static/charts/traefik-41.4.2+up41.4.0.tgz
+  valuesContent: |-
+    deployment:
+      podAnnotations:
+        prometheus.io/port: "8082"
+        prometheus.io/scrape: "true"
+    providers:
+      kubernetesIngress:
+        publishedService:
+          enabled: true
+    priorityClassName: "system-cluster-critical"
+    image:
+      repository: "rancher/mirrored-library-traefik"
+      tag: "3.7.13"
+    tolerations:
+    - key: "CriticalAddonsOnly"
+      operator: "Exists"
+    - key: "node-role.kubernetes.io/control-plane"
+      operator: "Exists"
+      effect: "NoSchedule"
+    service:
+      spec:
+        ipFamilyPolicy: "PreferDualStack"
+EOF
+
+# 동작 확인
+kubectl --context kiri -n kube-system rollout status deploy/traefik
+kubectl --context kiri get ingressclass
+# HTTP 80, HTTPS 443 이 "a container has the port for now" 면 traefik 이 포트를 쥔 상태
+kiri domains
+kiri diag logs -n 300 | rg 'Kubernetes service published'
+curl -s http://argocd.ysoftman/ | rg -o '<title>[^<]*</title>'
+curl -sk https://argocd.ysoftman/ | rg -o '<title>[^<]*</title>'
 ```
