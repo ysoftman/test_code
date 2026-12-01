@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 실행 중인 컨테이너 엔진(Colima · Kiri · Podman · Docker Desktop)을 같은 docker CLI 로 측정해 results.json 을 만든다.
 # 엔진을 켜거나 끄지 않는다. 응답하지 않는 엔진은 건너뛴다.
-# 필요: docker CLI, hyperfine, jq, curl (macOS 기준: footprint, ps)
+# 필요: docker CLI, hyperfine, jq, curl, rg (macOS 기준: footprint, lsof, top)
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -20,12 +20,12 @@ trap 'rm -rf "$WORK"' EXIT
 
 podman_sock=$(podman machine inspect --format '{{.ConnectionInfo.PodmanSocket.Path}}' 2>/dev/null || true)
 
-# id|표시 이름|소켓|VM 프로세스를 찾을 기준 프로세스(pgrep -f)|엔진 호스트 프로세스(pgrep -f, 쉼표 구분)
+# id|표시 이름|소켓|VM 프로세스가 연 디스크 이미지 경로(정규식)|엔진 호스트 프로세스(pgrep -f, 쉼표 구분)
 ENGINES=(
-    "docker-desktop|Docker Desktop|$HOME/.docker/run/docker.sock|com.docker.backend|com.docker.backend,com.docker.virtualization,com.docker.krun"
-    "podman|Podman|$podman_sock|vfkit|vfkit,krunkit,gvproxy"
-    "colima|Colima|$HOME/.config/colima/default/docker.sock|limactl hostagent|colima daemon,limactl hostagent,limactl usernet"
-    "kiri|Kiri|$HOME/.kiri/run/docker.sock|kiri daemon|kiri daemon"
+    "docker-desktop|Docker Desktop|$HOME/.docker/run/docker.sock|Docker\.raw|com.docker.backend,com.docker.virtualization,com.docker.krun"
+    "podman|Podman|$podman_sock|containers/podman/machine/|vfkit,krunkit,gvproxy"
+    "colima|Colima|$HOME/.config/colima/default/docker.sock|_lima/(_disks/)?colima/|colima daemon,limactl hostagent,limactl usernet"
+    "kiri|Kiri|$HOME/.kiri/run/docker.sock|Kiri/vm/|kiri daemon"
 )
 
 log() { printf '\033[2m%s\033[0m\n' "$*" >&2; }
@@ -47,18 +47,16 @@ hf() {
     jq '.results[0] | (.times // [.measurements[].time_wall_clock.value])[] * 1000' "$WORK/hf.json" | stats
 }
 
-start_epoch() { LC_ALL=C date -j -f "%a %b %d %T %Y" "$(LC_ALL=C ps -o lstart= -p "$1" | xargs)" +%s; }
-
-# 기준 프로세스 뒤에 가장 가까운 시각에 뜬 Virtualization.framework VM 프로세스
-vm_pid_after() {
-    local anchor=$1 a best="" bestd=999999 p s d
-    a=$(start_epoch "$anchor")
+# 해당 엔진의 디스크 이미지를 연 Virtualization.framework VM 프로세스
+# (VM 프로세스는 모두 launchd 자식이라 부모 · 시작 시각으로는 엔진을 확실히 가를 수 없다)
+vm_pid_by_disk() {
+    local pat=$1 p
     for p in $(pgrep -f 'com.apple.Virtualization.VirtualMachine' || true); do
-        s=$(start_epoch "$p")
-        d=$((s - a))
-        if ((d >= 0 && d < bestd)); then best=$p bestd=$d; fi
+        if lsof -p "$p" 2>/dev/null | rg -q "$pat"; then
+            echo "$p"
+            return
+        fi
     done
-    echo "$best"
 }
 
 footprint_mb() {
@@ -73,7 +71,7 @@ cpu_pct() {
 
 results=()
 for spec in "${ENGINES[@]}"; do
-    IFS='|' read -r id name sock anchor_pat helpers <<<"$spec"
+    IFS='|' read -r id name sock disk_pat helpers <<<"$spec"
     if [[ -z $sock || ! -S $sock ]] || ! docker -H "unix://$sock" version >/dev/null 2>&1; then
         log "skip $name (no socket: ${sock:-none})"
         continue
@@ -106,12 +104,9 @@ for spec in "${ENGINES[@]}"; do
         done
     done
     vm="null"
-    anchor=$(pgrep -f "$anchor_pat" | head -1 || true)
-    if [[ -n $anchor ]]; then
-        vp=$(vm_pid_after "$anchor")
-        if [[ -n $vp ]]; then
-            vm=$(jq -n --argjson mb "$(footprint_mb "$vp")" --argjson cpu "$(cpu_pct "$vp")" '{mb: $mb, cpu: $cpu}')
-        fi
+    vp=$(vm_pid_by_disk "$disk_pat")
+    if [[ -n $vp ]]; then
+        vm=$(jq -n --argjson mb "$(footprint_mb "$vp")" --argjson cpu "$(cpu_pct "$vp")" '{mb: $mb, cpu: $cpu}')
     fi
 
     log "  api _ping x$PINGS"

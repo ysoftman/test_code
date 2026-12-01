@@ -21,7 +21,7 @@ Docker Desktop 은 측정 시점에 설치돼 있지 않아 실측 대상이 아
 
 ## 재측정
 
-`docker` CLI, `hyperfine`, `jq`, `curl` 이 필요하다 (macOS 의 `footprint`, `top` 사용). 측정할 엔진을 먼저 켜 둔다. 스크립트는 엔진을 켜거나 끄지 않고, 응답하지 않는 엔진은 건너뛴다.
+`docker` CLI, `hyperfine`, `jq`, `curl`, `rg` 가 필요하다 (macOS 의 `footprint`, `lsof`, `top` 사용). VM 프로세스는 각 엔진의 디스크 이미지를 연 프로세스로 찾는다. 측정할 엔진을 먼저 켜 둔다. 스크립트는 엔진을 켜거나 끄지 않고, 응답하지 않는 엔진은 건너뛴다.
 
 ```bash
 podman machine start

@@ -917,9 +917,10 @@
         </h2>
         <p>
           <code>bench.sh</code> 가 각 엔진의 Docker API 소켓에 같은 docker CLI ·
-          같은 <code>alpine:3</code> 이미지로 명령을 보내 측정합니다. 엔진은
-          켜거나 설정을 바꾸지 않고 측정 시점 그대로 썼습니다. Docker Desktop 은
-          이 Mac 에 설치돼 있지 않아 측정하지 못했고, 아래
+          같은 <code>alpine:3</code> 이미지로 명령을 보내 측정합니다. Podman ·
+          Colima · Kiri 는 VM 할당을 8 CPU · 8 GiB 로 맞춘 뒤 쟀고, 엔진 안
+          워크로드는 측정 시점 그대로 뒀습니다. Docker Desktop 은 이 Mac 에
+          설치돼 있지 않아 측정하지 못했고, 아래
           <a href="#vendor">공개 벤치마크</a>로 대신 비교합니다.
         </p>
         <dl class="env" id="bench-env"></dl>
@@ -954,20 +955,27 @@
             프로세스는 GUI 를 뺀 데몬 · 헬퍼 프로세스의 합계입니다. VM CPU 는
             3초 간격 <code>top</code> 샘플입니다.
             <strong
-              >측정 시점에 Colima 는 k3s + Argo CD, Kiri 는 k3s 를 띄워 둔
-              상태</strong
-            >라 메모리 · CPU 는 엔진 자체 비용이 아니라 그 워크로드까지 포함한
-            값입니다. 엔진 간 우열보다 "엔진 바깥 호스트 프로세스가 얼마나
-            가벼운가" 를 보는 용도로 읽어 주세요.
+              >측정 시점에 Colima 는 k3s + Argo CD + podinfo, Kiri 는 k3s + Argo
+              CD 를 띄워 두었고 Podman 은 비어 있었습니다</strong
+            >. 그래서 메모리 · CPU 는 엔진 자체 비용이 아니라 그 워크로드까지
+            포함한 값입니다. Colima 의 k3s 는 docker 런타임을 써서 pod 가
+            컨테이너로 잡히고, Kiri 의 k3s 는 컨테이너 하나 안에서 돕니다. 또
+            Colima VM 은 3시간 넘게 켜져 있었고, Kiri · Podman 은 할당을
+            바꾸느라 측정 직전에 재시작했습니다. VM 은 한 번 쓴 메모리를
+            호스트에 잘 돌려주지 않아서 오래 켜 둔 VM 일수록 크게 잡힙니다. 엔진
+            간 우열보다 "엔진 바깥 호스트 프로세스가 얼마나 가벼운가" 를 보는
+            용도로 읽어 주세요.
           </p>
         </div>
 
         <div class="callout" id="bench-caveat">
-          <strong>읽는 법</strong>VM 할당(CPU · 메모리)이 엔진마다 다르고 측정은
-          한 세션입니다. 지연 시간처럼 VM 크기에 덜 민감한 지표는 비교할
-          만하지만, 처리량은 같은 조건에서 다시 재 보는 편이 안전합니다. 이 Mac
-          의 Podman 은 예전에 만든 <code>applehv</code> machine 이라 VM 안
-          엔진이 5.7.0 이고, 6.x 의 기본 provider 인 libkrun 과는 다릅니다.
+          <strong>읽는 법</strong>VM 할당은 8 CPU · 8 GiB 로 맞췄지만 엔진 안
+          워크로드와 VM 가동 시간이 다르고, 측정은 한 세션입니다. 한 세션 값이라
+          흔들림도 있습니다. 예를 들어 Kiri 의 <code>run</code> 지연은 2 CPU 로
+          잰 이전 측정에서 39ms, 이번에는 78ms 였습니다. 리소스와 처리량은
+          워크로드까지 같게 맞춰 여러 번 재 보는 편이 안전합니다. 이 Mac 의
+          Podman 은 예전에 만든 <code>applehv</code> machine 이라 VM 안 엔진이
+          5.7.0 이고, 6.x 의 기본 provider 인 libkrun 과는 다릅니다.
           <a href="./README.md">README.md</a> 의 재측정 방법을 참고하세요.
         </div>
 
