@@ -218,6 +218,10 @@ jobs:
           # container-runtime-comparison: 정적 페이지 + 실측 결과 JSON + bench.sh/README (페이지에서 링크)
           cp -r "$SRC/container-runtime-comparison" "$OUT/"
 
+          # rag-comparison: 단일 정적 페이지 (개념 비교표)
+          mkdir -p "$OUT/rag-comparison"
+          cp "$SRC/rag-comparison/index.html" "$OUT/rag-comparison/"
+
           # inkworks: 런처 + inkworks-skill kit 원본 사본 (빌드 없음, three.js vendored)
           cp -r "$SRC/inkworks" "$OUT/"
 
