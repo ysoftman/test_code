@@ -1,0 +1,806 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>pixelcore</title>
+    <script>
+      (() => {
+        let saved = null;
+        try {
+          saved = localStorage.getItem("theme");
+        } catch {}
+        const os = matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.dataset.theme =
+          saved || (os ? "dark" : "light");
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;800&display=swap"
+    />
+    <link rel="stylesheet" href="../common/doc.css" />
+    <style>
+      /* 엔진은 480×270 프레임을 기기 픽셀의 정수 배율로만 그리고 남는 곳은 검게 비운다.
+         아래 스크립트가 무대를 그 배율에 딱 맞는 크기로 잡는다 (CSS 값은 스크립트 전 기본값).
+         테두리는 box-shadow 로: border 는 iframe 을 2px 줄여 배율 하나를 잃게 한다 */
+      .stage {
+        position: relative;
+        width: 100%;
+        max-width: 1440px;
+        aspect-ratio: 16 / 9;
+        background: #000;
+        box-shadow: 0 0 0 1px var(--line);
+        border-radius: 8px;
+        overflow: hidden;
+      }
+      .stage iframe {
+        display: block;
+        width: 100%;
+        height: 100%;
+        border: 0;
+      }
+      .controls {
+        display: grid;
+        gap: 12px;
+        max-width: 1440px;
+      }
+      .ctl-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+      }
+      .ctl-row > b {
+        min-width: 64px;
+        font-family: var(--f-mono);
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+      .ctl {
+        min-height: 36px;
+        padding: 0 12px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--surface);
+        color: var(--ink);
+        font-family: var(--f-mono);
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+      }
+      .ctl:hover {
+        border-color: var(--link);
+      }
+      .ctl[aria-pressed="true"] {
+        background: var(--ink);
+        border-color: var(--ink);
+        color: var(--bg);
+      }
+      #view-note {
+        min-height: 1.6em;
+      }
+      kbd {
+        font-family: var(--f-mono);
+        font-size: 0.86em;
+        padding: 0.05em 0.4em;
+        border: 1px solid var(--axis);
+        border-bottom-width: 2px;
+        border-radius: 4px;
+        background: var(--surface);
+      }
+      td code,
+      th code {
+        white-space: normal;
+      }
+    </style>
+  </head>
+  <body>
+    <a class="skip" href="#main">본문으로 건너뛰기</a>
+    <header class="navbar">
+      <div class="nav-inner">
+        <div class="nav-brand">
+          <a class="nav-back" href="../">← test_pages</a>
+          <span class="nav-sep">/</span>
+          <span class="nav-title">pixelcore</span>
+        </div>
+        <div class="nav-actions">
+          <button
+            class="theme-btn"
+            id="theme-btn"
+            type="button"
+            aria-label="Toggle theme"
+          >
+            <span id="theme-icon" aria-hidden="true"></span>
+            <span id="theme-text">Dark</span>
+          </button>
+        </div>
+      </div>
+    </header>
+    <main class="page" id="main">
+      <header>
+        <div class="eyebrow">WebGL2 픽셀아트 엔진 데모</div>
+        <h1>pixelcore</h1>
+        <p class="lede">
+          pixelcore 는 픽셀아트 게임 · 애니메이션을 만드는 Agent Skill 이고,
+          의존성 없는 <strong>WebGL2 엔진</strong>을 함께 담고 있다. 이 페이지의
+          장면 「Riverside Night」는 그 엔진만으로 직접 짠 것이다.
+          <strong>스프라이트 시트나 미리 그린 이미지는 하나도 없다.</strong>
+          화면은 평면(레이어) 몇 장으로 이루어지고, 평면 위의 모든 표면은 모양 ×
+          형태 × 재질로 칠해진다. 빛과 그림자, 반사는 엔진이 계산하고, 계산된
+          화면은 마지막에 정해 둔 팔레트로 스냅된다.
+        </p>
+        <div class="meta">
+          <span
+            ><b>출처</b>
+            <a
+              href="https://github.com/xikhar/pixelcore"
+              target="_blank"
+              rel="noopener"
+              >xikhar/pixelcore</a
+            ></span
+          >
+          <span><b>버전</b> 0.1.0 (0f42933)</span>
+          <span><b>엔진</b> WebGL2 + Web Audio, ES module 146개 vendored</span>
+          <span><b>프레임</b> 480×270, 정수 배율</span>
+          <span><b>빌드</b> 없음</span>
+        </div>
+      </header>
+
+      <section id="demo">
+        <h2><small>01 · 데모</small>Riverside Night</h2>
+        <p class="note">
+          비 오는 밤, 돌로 쌓은 선착장. 건너편 마을의 창문 불빛이 강물에 비치고,
+          배 한 척이 등불을 달고 강을 건넌다. 캐릭터는 혼자 오가며, 장면을 한 번
+          클릭하면 <kbd>←</kbd> <kbd>→</kbd> (또는 <kbd>A</kbd> <kbd>D</kbd>) 로
+          직접 걸을 수 있다. 오른쪽 가로등의 등불은 사람이 다가가면 켜지고,
+          떠나면 몇 초 뒤 꺼진다.
+        </p>
+        <div class="stage">
+          <iframe
+            id="stage"
+            src="./demo/"
+            title="pixelcore Riverside Night 데모"
+            allow="fullscreen; autoplay"
+          ></iframe>
+        </div>
+        <div class="controls">
+          <div class="ctl-row" role="group" aria-label="디버그 뷰">
+            <b>View</b>
+            <button
+              class="ctl"
+              type="button"
+              data-view="final"
+              aria-pressed="true"
+            >
+              final
+            </button>
+            <button
+              class="ctl"
+              type="button"
+              data-view="albedo"
+              aria-pressed="false"
+            >
+              albedo
+            </button>
+            <button
+              class="ctl"
+              type="button"
+              data-view="normal"
+              aria-pressed="false"
+            >
+              normal
+            </button>
+            <button
+              class="ctl"
+              type="button"
+              data-view="depth"
+              aria-pressed="false"
+            >
+              depth
+            </button>
+            <button
+              class="ctl"
+              type="button"
+              data-view="light"
+              aria-pressed="false"
+            >
+              light
+            </button>
+            <button
+              class="ctl"
+              type="button"
+              data-view="sun"
+              aria-pressed="false"
+            >
+              sun
+            </button>
+            <button
+              class="ctl"
+              type="button"
+              data-view="gi"
+              aria-pressed="false"
+            >
+              gi
+            </button>
+            <button
+              class="ctl"
+              type="button"
+              data-view="occlusion"
+              aria-pressed="false"
+            >
+              occlusion
+            </button>
+            <button
+              class="ctl"
+              type="button"
+              data-view="emissive"
+              aria-pressed="false"
+            >
+              emissive
+            </button>
+            <button
+              class="ctl"
+              type="button"
+              data-view="material"
+              aria-pressed="false"
+            >
+              material
+            </button>
+            <button
+              class="ctl"
+              type="button"
+              data-view="bloom"
+              aria-pressed="false"
+            >
+              bloom
+            </button>
+          </div>
+          <div class="ctl-row" role="group" aria-label="날씨">
+            <b>Weather</b>
+            <button
+              class="ctl"
+              type="button"
+              data-weather="rain"
+              aria-pressed="true"
+            >
+              rain
+            </button>
+            <button
+              class="ctl"
+              type="button"
+              data-weather="snow"
+              aria-pressed="false"
+            >
+              snow
+            </button>
+            <button
+              class="ctl"
+              type="button"
+              data-weather="none"
+              aria-pressed="false"
+            >
+              none
+            </button>
+          </div>
+          <div class="ctl-row">
+            <b>Play</b>
+            <button class="ctl" type="button" id="pause" aria-pressed="false">
+              pause
+            </button>
+            <a
+              class="ctl"
+              id="open"
+              href="./demo/"
+              target="_blank"
+              rel="noopener"
+              >새 창에서 열기 ↗</a
+            >
+          </div>
+          <p class="note" id="view-note" aria-live="polite"></p>
+        </div>
+      </section>
+
+      <section id="views">
+        <h2><small>02 · 디버그 뷰</small>빛을 하나씩 떼어 보기</h2>
+        <p class="note">
+          엔진은 그림의 원인 하나하나(키 라이트, 채움, 램프, 그림자, 반사, 블룸
+          …)를 따로 켜고 끄는 연산자로 다룬다. 위의 View 버튼은 같은 장면을
+          연산자 하나만 남겨 보여 준다. URL 에 <code>?view=albedo</code>
+          처럼 붙여도 된다.
+        </p>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>뷰</th>
+                <th>보이는 것</th>
+                <th>이 장면에서 볼 곳</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row"><code>final</code></th>
+                <td>모든 연산자를 합친 화면을 팔레트로 스냅한 최종 결과</td>
+                <td>—</td>
+              </tr>
+              <tr>
+                <th scope="row"><code>albedo</code></th>
+                <td>
+                  칠한 재질만. 빛 없이 램프 단계 그대로의 중간 톤이고, 명암은
+                  그려 넣지 않는다
+                </td>
+                <td>
+                  밤 장면인데도 밝고 평평하다: 어둠과 불빛은 전부 계산된 것
+                </td>
+              </tr>
+              <tr>
+                <th scope="row"><code>normal</code></th>
+                <td>픽셀마다 면이 향하는 방향(2D 노멀). 형태(form)가 쓴 값</td>
+                <td>둥근 볼라드와 통, 기울어진 지붕 면, 돌 쌓기 줄눈</td>
+              </tr>
+              <tr>
+                <th scope="row"><code>depth</code></th>
+                <td>
+                  깊이 바이트. 평면마다 다른 띠, 표면 안에서는 ±6 단계의 요철
+                </td>
+                <td>원경 산 · 건너편 마을 · 선착장 · 앞쪽 실루엣의 네 평면</td>
+              </tr>
+              <tr>
+                <th scope="row"><code>light</code></th>
+                <td>계산된 빛의 합(키 + 채움 + 램프 + 바운스)</td>
+                <td>
+                  가로등 아래 웅덩이, 젖은 바닥의 빛, 그림의 구조가 빛만으로
+                  읽힌다
+                </td>
+              </tr>
+              <tr>
+                <th scope="row"><code>sun</code></th>
+                <td>키 라이트 항(이 장면에선 왼쪽 위의 달빛)과 그 그림자</td>
+                <td>상자 · 볼라드가 오른쪽 아래로 드리우는 그림자</td>
+              </tr>
+              <tr>
+                <th scope="row"><code>gi</code></th>
+                <td>발광체와 밝은 면이 주변을 비추는 2D 간접광</td>
+                <td>가로등 머리와 달 주변, 다가가면 켜지는 등불 주변</td>
+              </tr>
+              <tr>
+                <th scope="row"><code>occlusion</code></th>
+                <td>
+                  굽고 난 뒤 깊이로 계산한 접촉 · 틈새
+                  그림자(<code>bakeOcclusion</code>)
+                </td>
+                <td>상자 · 통 · 볼라드의 발치, 마을 창문 안쪽</td>
+              </tr>
+              <tr>
+                <th scope="row"><code>emissive</code></th>
+                <td>스스로 빛나는 픽셀(발광 바이트)</td>
+                <td>마을 창문, 램프 유리, 전구, 강물에 비친 창문</td>
+              </tr>
+              <tr>
+                <th scope="row"><code>material</code></th>
+                <td>
+                  재질 id. 빛에 반응하는 방식(반사 · 광택 · 무광 · unlit)마다
+                  다른 색
+                </td>
+                <td>강물과 젖은 포석(반사), 달(unlit)</td>
+              </tr>
+              <tr>
+                <th scope="row"><code>bloom</code></th>
+                <td>
+                  문턱보다 밝은 곳 주변의 번짐. 후광을 그려 넣지 않고 계산으로
+                  만든다
+                </td>
+                <td>램프, 등불, 전구 줄, 달</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="build">
+        <h2><small>03 · 장면 구성</small>평면별로 무엇을 썼나</h2>
+        <p class="note">
+          모든 표면은 <code>paintSurface(layer, shape, form, material)</code> 한
+          번의 호출로 칠한다. 이름이 붙은 물체용 함수(「집 그리기」 같은)는 쓰지
+          않고, 모양 · 형태 · 재질 세 가지 선택을 조합한다. 길이는 전부 짧은 변
+          360px 기준으로 쓰고 <code>S.px()</code> 로 프레임에 맞춘다. 소스는
+          <a href="./demo/main.js" target="_blank" rel="noopener"
+            >demo/main.js</a
+          >
+          한 파일(약 420줄)이다.
+        </p>
+        <div class="scroll">
+          <table class="pin">
+            <thead>
+              <tr>
+                <th>평면</th>
+                <th>무엇</th>
+                <th>쓴 프리미티브</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="rg">
+                <th colspan="3">far · z 0.92 · parallax 0.25</th>
+              </tr>
+              <tr>
+                <th scope="row">산등성이</th>
+                <td>value noise 로 만든 윤곽, 달빛이 모델링하는 요철</td>
+                <td>
+                  <code>shapeFn</code> · <code>formRelief</code> ·
+                  <code>patternOf('grain')</code>, 평면의 <code>detail</code> 로
+                  원경은 무늬가 줄어든다
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">달 · 구름</th>
+                <td>빛을 받지 않는 발광 원반, 원경 평면에서 흐르는 구름</td>
+                <td>
+                  <code>light: { unlit: true }</code> · <code>emis</code> ·
+                  <code>createCloudDrift({ plane })</code>
+                </td>
+              </tr>
+              <tr class="rg">
+                <th colspan="3">mid · z 0.8 · parallax 0.5</th>
+              </tr>
+              <tr>
+                <th scope="row">건너편 마을</th>
+                <td>
+                  폭 · 높이 · 지붕 경사를 seed 로 바꾼 집들, 층마다 몰려 켜지는
+                  창문
+                </td>
+                <td>
+                  정면 <code>formFlat</code> + 기와 지붕
+                  <code>formPlane({ pitch })</code> ·
+                  <code>patternOf('courses' | 'boards' | 'tiles')</code> ·
+                  <code>windowGrid</code>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">강물</th>
+                <td>
+                  위를 향한 면, 대부분 거울. 마을을 자기 평면 안에 뒤집어 굽고,
+                  너울에 맞춰 줄이 정수 픽셀로 밀린다
+                </td>
+                <td>
+                  <code>light: { reflect, receive, gloss }</code> ·
+                  <code>bakeReflection</code> ·
+                  <code>createField('wave')</code> +
+                  <code>createWarp({ axis: 'rows' })</code>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">등불 단 배</th>
+                <td>강을 오가며 위아래로 흔들리는 선체와 등불</td>
+                <td>
+                  <code>createDrifter({ shape: 'hull', bob, plane })</code> ·
+                  <code>carry(createLamp({ fixture: 'lantern' }))</code>
+                </td>
+              </tr>
+              <tr class="rg">
+                <th colspan="3">surface · 플레이 평면 · parallax 1</th>
+              </tr>
+              <tr>
+                <th scope="row">선착장</th>
+                <td>돌 쌓기 벽(램프를 막는 occluder), 위는 비에 젖은 포석</td>
+                <td>
+                  <code>formRidged</code> + <code>courses</code> ·
+                  <code>occ: 255</code> · 포석은 <code>formPlane</code> +
+                  <code>tiles</code> + <code>reflect / gloss</code>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">젖은 바닥의 반사</th>
+                <td>
+                  바닥 위에 선 것(가로등, 캐릭터)을 매 프레임 비추고, 바람장에
+                  줄이 흔들린다. 램프마다 빛 줄기
+                </td>
+                <td>
+                  <code>createReflection({ onMat, field })</code> ·
+                  <code>mirror.light()</code>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">상자 · 통 · 볼라드 · 벤치</th>
+                <td>
+                  면마다 빛을 따로 받는 상자, 불룩한 통, 둥근 기둥. 스스로
+                  그림자를 드리운다
+                </td>
+                <td>
+                  <code>formBevel</code> · 기울인 <code>formPlane</code> ·
+                  <code>formRound('cylinder' | 'dome')</code> ·
+                  <code>occ: OCC_CAST</code>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">가로등 · 등불 · 전구 줄</th>
+                <td>
+                  항상 켜진 램프, 다가가면 켜지는 매달린 등불, 바람에 흔들리는
+                  전구 줄
+                </td>
+                <td>
+                  <code>createLamp({ model: 'steady' })</code> ·
+                  <code
+                    >createHanger({ preset: 'lantern', light: { proximity }
+                    })</code
+                  >
+                  · <code>createSpan({ riders })</code>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">갈대 · 풀</th>
+                <td>사람이 지나가면 비켜섰다가 돌아오는 잎</td>
+                <td>
+                  <code>createBlades({ preset: 'reeds' | 'grass' })</code>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">캐릭터 · 비</th>
+                <td>
+                  상태(걷기 · 돌아서기 · 점프)가 있는 인물과 바람에 날리는
+                  목도리, 바닥에 튀는 빗방울
+                </td>
+                <td>
+                  <code>createHero({ cloth })</code> ·
+                  <code>createWeather({ kind: 'rain' })</code> ·
+                  <code>bridgeLife</code> 이벤트 표
+                </td>
+              </tr>
+              <tr class="rg">
+                <th colspan="3">fore · 앞쪽 프레임</th>
+              </tr>
+              <tr>
+                <th scope="row">실루엣</th>
+                <td>
+                  아래 두 모서리의 계단진 덩어리. 한 가지 잉크로만 그려져 윤곽만
+                  읽힌다
+                </td>
+                <td>
+                  <code>shapeEdge({ kind: 'step' })</code> ·
+                  <code>shapeFill</code>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="about">
+        <h2><small>04 · pixelcore</small>프레임은 여섯 가지로 이루어진다</h2>
+        <p class="note">
+          스킬의 <code>SKILL.md</code> 는 어떤 주제든 아래 여섯 가지의 조합으로
+          보라고 한다. 「집」이라는 이름은 찾아봐야 하지만 「기와를 얹은 기운
+          면, 무광, 그림자를 드리움」은 바로 만들 수 있다는 것이다.
+        </p>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>종류</th>
+                <th>무엇인가</th>
+                <th>엔진 쪽</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">PLANE</th>
+                <td>레이어: 깊이 띠, 패럴랙스, 명도 범위, 안개 비율, 디테일</td>
+                <td><code>layerStack</code> · <code>bakeScene</code></td>
+              </tr>
+              <tr>
+                <th scope="row">SHAPE</th>
+                <td>어떤 픽셀이 속하는가. 가장자리는 일부러 깨뜨린다</td>
+                <td>
+                  <code>shapeRect</code> · <code>shapePoly</code> ·
+                  <code>shapeFn</code> · <code>shapeEdge</code>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">FORM</th>
+                <td>픽셀마다 표면 좌표 u, v 와 노멀, 깊이 오프셋</td>
+                <td>
+                  <code>formFlat</code> · <code>formPlane</code> ·
+                  <code>formRound</code> · <code>formRelief</code> ·
+                  <code>formRidged</code>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">MATERIAL</th>
+                <td>
+                  램프(색 단계), u, v 에 깔리는 무늬, 마모, 발광, 빛에 대한 반응
+                </td>
+                <td><code>patternOf</code> · <code>paintSurface</code></td>
+              </tr>
+              <tr>
+                <th scope="row">LIGHT</th>
+                <td>원인 하나씩 켜고 끄는 빛 연산자. 각각 디버그 뷰가 있다</td>
+                <td>
+                  <code>keyLight</code> · <code>createLamp</code> ·
+                  <code>bakeOcclusion</code> · <code>bakeReflection</code>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">MOTION</th>
+                <td>
+                  칠한 모양을 시간에 따라 바꾸는 연산자. 정수 픽셀, 끊어진
+                  단계로 움직인다
+                </td>
+                <td>
+                  <code>createField</code> · <code>createWarp</code> ·
+                  <code>createPart</code> · 각종 life 키트
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <ul class="facts">
+          <li>
+            아트 픽셀 하나 = 내부 픽셀 하나이고, 화면에는 정수 배율로만 키운다.
+            브라우저 창 크기가 애매하면 검은 여백이 생기는 이유다.
+          </li>
+          <li>
+            빛은 칠하지 않고 계산한다. albedo 에 명암을 그려 넣으면 엔진이 한 번
+            더 비춰서 램프를 따라가지 못한다.
+          </li>
+          <li>
+            계산된 화면은 팔레트(이 장면은 125색)로 스냅된다. 램프 빛이 돌에
+            닿아 생기는 중간색은 <code>mixRamps</code> 로 팔레트에 미리 넣어
+            둬야 빛 웅덩이가 동심원 띠로 깨지지 않는다.
+          </li>
+          <li>
+            시간은 1/60 초 고정 틱이고 seed 로 결정적이다. 같은
+            <code>?seed=</code> 와 <code>?t=</code> 는 같은 바이트를 낸다.
+          </li>
+        </ul>
+        <p class="note">
+          스킬 자체에는 엔진 말고도 참조 이미지에서 계획을 뽑는
+          <code>refkit</code>, 시간 예산을 재며 화면을 점검하는
+          <code>round</code>, MP4 · GIF 녹화용 <code>record</code> 같은 Node
+          스크립트가 들어 있다. 이 데모는 엔진 사본과 장면 파일만 옮겼고,
+          스크립트는 작업 중 headless Chrome 캡처 확인에만 썼다.
+        </p>
+      </section>
+
+      <footer>
+        Source:
+        <a
+          href="https://github.com/ysoftman/test_code/tree/main/test_pages/pixelcore"
+          target="_blank"
+          rel="noopener"
+          >github.com/ysoftman/test_code</a
+        >
+        · engine: MIT License © xikhar (pixelcore)
+      </footer>
+    </main>
+
+    <script>
+      (() => {
+        const root = document.documentElement;
+        const icon = document.getElementById("theme-icon");
+        const text = document.getElementById("theme-text");
+        const apply = (theme) => {
+          root.dataset.theme = theme;
+          icon.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="${theme === "dark" ? "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" : "M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"}"/></svg>`;
+          text.textContent = theme === "dark" ? "Light" : "Dark";
+        };
+        apply(root.dataset.theme);
+        document.getElementById("theme-btn").addEventListener("click", () => {
+          const next = root.dataset.theme === "dark" ? "light" : "dark";
+          apply(next);
+          try {
+            localStorage.setItem("theme", next);
+          } catch {}
+        });
+      })();
+
+      // 데모 제어: 뷰 · 일시정지는 iframe 안 엔진의 page contract(window.__px)로 바로 바꾸고,
+      // 날씨는 장면을 만들 때 읽는 URL 파라미터라 iframe 을 다시 불러온다.
+      (() => {
+        const frame = document.getElementById("stage");
+        const note = document.getElementById("view-note");
+        const pauseBtn = document.getElementById("pause");
+        const openLink = document.getElementById("open");
+        const NOTES = {
+          final: "final: 모든 연산자를 합쳐 팔레트로 스냅한 최종 화면",
+          albedo: "albedo: 칠한 재질만. 명암 없이 평평하다",
+          normal: "normal: 면이 향하는 방향",
+          depth: "depth: 평면별 깊이 띠와 표면 안의 요철",
+          light: "light: 계산된 빛만 (키 + 채움 + 램프 + 바운스)",
+          sun: "sun: 달빛(키 라이트)과 그림자",
+          gi: "gi: 발광체가 주변을 비추는 간접광",
+          occlusion: "occlusion: 접촉 · 틈새 그림자 (흰색 = 트임)",
+          emissive: "emissive: 스스로 빛나는 픽셀",
+          material: "material: 빛에 반응하는 방식별 재질 id",
+          bloom: "bloom: 밝은 곳 주변의 번짐",
+        };
+        const state = { view: "final", weather: "rain", paused: false };
+        const px = () => {
+          try {
+            return frame.contentWindow && frame.contentWindow.__px;
+          } catch {
+            return null;
+          }
+        };
+        const query = () => {
+          const q = new URLSearchParams();
+          if (state.weather !== "rain") q.set("weather", state.weather);
+          if (state.view !== "final") q.set("view", state.view);
+          const s = q.toString();
+          return s ? `?${s}` : "";
+        };
+        const press = (attr, value) =>
+          document
+            .querySelectorAll(`[${attr}]`)
+            .forEach((b) =>
+              b.setAttribute(
+                "aria-pressed",
+                String(b.getAttribute(attr) === value),
+              ),
+            );
+        const sync = () => {
+          press("data-view", state.view);
+          press("data-weather", state.weather);
+          pauseBtn.setAttribute("aria-pressed", String(state.paused));
+          pauseBtn.textContent = state.paused ? "resume" : "pause";
+          openLink.href = `./demo/${query()}`;
+          note.textContent = NOTES[state.view] || "";
+        };
+        document.querySelectorAll("[data-view]").forEach((b) =>
+          b.addEventListener("click", () => {
+            state.view = b.dataset.view;
+            const api = px();
+            if (api && api.set) api.set({ view: state.view });
+            else frame.src = `./demo/${query()}`;
+            sync();
+          }),
+        );
+        document.querySelectorAll("[data-weather]").forEach((b) =>
+          b.addEventListener("click", () => {
+            if (state.weather === b.dataset.weather) return;
+            state.weather = b.dataset.weather;
+            state.paused = false;
+            frame.src = `./demo/${query()}`;
+            sync();
+          }),
+        );
+        pauseBtn.addEventListener("click", () => {
+          const api = px();
+          if (!api || !api.pause) return;
+          state.paused = api.pause(!state.paused);
+          sync();
+        });
+        sync();
+
+        // 무대 크기 = 480×270 의 정수 배율(기기 픽셀 기준). 폭과 화면 높이 80% 안에 드는 가장 큰 배율
+        const stage = frame.parentElement;
+        const fit = () => {
+          const dpr = window.devicePixelRatio || 1;
+          const avail = stage.parentElement.clientWidth;
+          const k = Math.max(
+            1,
+            Math.floor(
+              Math.min(
+                (avail * dpr) / 480,
+                (window.innerHeight * 0.8 * dpr) / 270,
+              ),
+            ),
+          );
+          stage.style.width = `${(k * 480) / dpr}px`;
+          stage.style.height = `${(k * 270) / dpr}px`;
+          stage.style.maxWidth = "none";
+          stage.style.aspectRatio = "auto";
+        };
+        fit();
+        addEventListener("resize", fit);
+      })();
+    </script>
+  </body>
+</html>

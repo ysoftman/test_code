@@ -85,6 +85,8 @@ extend-exclude = [
   "test_pages/design-skill-comparison/design-taste-frontend/assets/*",
   # inkworks-skill kit 원본 사본 (vendored three.js 의 LOD 등 오탐)
   "test_pages/inkworks/kit/*",
+  # pixelcore 엔진 원본 사본 (iy · lod · thr 등 약어 식별자 오탐)
+  "test_pages/pixelcore/demo/engine/*",
 ]
 
 
