@@ -138,7 +138,8 @@ export function buildTrace(input = INPUT) {
 			phase: "pivot",
 			p: null,
 			// 구역 경계: [lo..leEnd] 는 pivot 이하, [leEnd+1..gtEnd] 는 pivot 보다 큼,
-			// [unStart..hi-1] 은 아직 비교하지 않은 칸. 값이 실제로 자리를 옮길 때만 바뀐다.
+			// [unStart..hi-1] 은 아직 비교하지 않은 칸. leEnd 는 swap 때만 (i 가 느는 inc 때가 아니라),
+			// gtEnd 는 a[j] > pivot 인 cmp 와 swap 때, unStart 는 cmp 마다 (j + 1 로) 바뀐다.
 			leEnd: lo - 1,
 			gtEnd: lo - 1,
 			unStart: lo,

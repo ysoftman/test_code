@@ -23,7 +23,9 @@
     <link rel="stylesheet" href="./kit/theme.css" />
     <style>
       /* 색과 글꼴은 kit/theme.css 변수만 쓴다. 디자인을 바꿀 때 theme.css 하나만 고치면 이 페이지도 같이 바뀌게 하기 위해서다.
-         맨 위 네비바만 test_pages 공통(common/doc.css)과 그 라이트·다크 테마를 따르고, 본문은 테마와 무관하게 늘 검정 터미널 모양이다.
+         라이트 · 다크 테마는 <html data-theme> 하나로 정한다 (head 스크립트가 저장값 > OS 설정 순으로 정하고 네비바 버튼이 바꾼다).
+         네비바는 test_pages 공통(common/doc.css)의 테마를, 본문은 theme.css 의 다크 값(:root)과 이 페이지 전용 라이트 값
+         (:root[data-theme="light"])을 따른다. 본문은 두 테마 모두 터미널 모양이다 (검정 터미널 / 밝은 터미널).
          doc.css 가 body · h1 · a · .page 에 거는 전역 스타일은 아래 규칙이 뒤에서 덮는다 */
       * {
         box-sizing: border-box;
@@ -200,6 +202,12 @@
           transition: none;
         }
       }
+      /* 테마를 바꾸는 순간에는 본문 transition 을 끈다. 바탕과 제목은 바로 바뀌는데 이름 · 설명 색만 퇴장 모션으로
+         따라오면, 그동안 이름 열이 새 바탕에 묻힌다. 아래 스크립트의 apply() 가 이 class 를 붙였다 뗀다 */
+      .theme-switching .page *,
+      .theme-switching .page *::before {
+        transition: none !important;
+      }
 
       /* 좁은 화면에서는 열을 맞출 폭이 없어 한 편을 세 줄(디렉터리 / 제목 / 설명)로 쌓는다 */
       @media (max-width: 760px) {
@@ -276,7 +284,7 @@
             <span class="name">transformer/</span>
             <span class="title">Transformer</span>
             <span class="desc"
-              >토큰이 attention 을 거쳐 다음 단어를 예측하는 과정</span
+              >token 이 attention 을 거쳐 다음 token 을 예측하는 과정</span
             >
           </a>
         </li>
@@ -328,7 +336,11 @@
         const icon = document.getElementById("theme-icon");
         const text = document.getElementById("theme-text");
         const apply = (theme) => {
+          root.classList.add("theme-switching");
           root.dataset.theme = theme;
+          // 스타일을 한 번 다시 계산해 새 테마 색을 transition 없이 확정한 뒤 class 를 뗀다
+          void root.offsetWidth;
+          root.classList.remove("theme-switching");
           icon.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="${theme === "dark" ? "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" : "M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"}"/></svg>`;
           text.textContent = theme === "dark" ? "Light" : "Dark";
           window.dispatchEvent(new Event("themechange"));

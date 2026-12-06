@@ -293,7 +293,7 @@ const CAPTIONS = [
 	{
 		start: 51.2,
 		end: 55.9,
-		html: "ReplicaSet controller 는 <em>관찰 → 비교 → 조치</em> 를 반복한다. 2개뿐이니 하나 더 만든다.",
+		html: "ReplicaSet controller 는 <em>관찰 → 비교 → 조치</em>를 반복한다. 2개뿐이니 하나 더 만든다.",
 	},
 	{
 		start: 55.9,

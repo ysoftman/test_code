@@ -28,6 +28,7 @@ explainers 에 새 편을 만드는 사람을 위한 규칙이다. 배포에서�
 ## 값의 출처
 
 - 색 · 글꼴 · 모서리 반경(`--xk-radius` · `--xk-radius-sm`) · glow 는 `theme.css` 토큰만 쓴다. CSS 는 `var(--xk-*)`, JS 는 `readTheme()`.
+- `theme.css` 의 `:root[data-theme="light"]` 블록(라이트 팔레트)은 `explainers/index.html` 목록 페이지 전용이다. 편은 `<html data-theme>` 를 설정하지 않으므로 늘 다크 값(`:root`)을 쓴다. 편에서 `data-theme` 를 설정하지 않는다.
 - 모션: 등장 · 퇴장 · 이동 같은 공통 전환은 `motion.*` 토큰을 쓴다. 날아가기 시간, 타이핑 속도 같은 장면 고유 연출 시간은 직접 적어도 된다.
 - 레이아웃 px (위치 · 크기 · 간격 · line-height) 는 직접 적어도 된다. 스테이지가 1920×1080 고정 좌표다.
 

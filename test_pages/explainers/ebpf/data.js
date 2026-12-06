@@ -286,7 +286,7 @@ export const RECAP = [
 				"03 에서 NULL 검사를 넣고서야 통과했다",
 			],
 			[
-				"verifier 제약: 작은 스택(기본 512 B), 검사 복잡도 상한",
+				"verifier 제약: 작은 스택(최대 512 B), 검사 복잡도 상한",
 				// BPF_COMPLEXITY_LIMIT_INSNS (커널 5.2 에서 100만으로 올렸다)
 				"따라가는 명령은 100만 개까지 (5.2 이후)",
 			],

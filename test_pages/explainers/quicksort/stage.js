@@ -575,7 +575,7 @@ export function createStage(mountEl) {
 		[
 			tSum + 5.6,
 			duration + 1,
-			`그래서 실전에서는 pivot 을 <em class="blue">무작위</em>나 ${nw("median-of-three")} 로 고른다`,
+			`그래서 실전에서는 pivot 을 <em class="blue">무작위</em>나 ${nw("median-of-three 로 고른다")}`,
 		],
 	].map(([start, end, html]) => ({ start, end, html }));
 
@@ -600,7 +600,7 @@ export function createStage(mountEl) {
 		{
 			t: tSum + 5.8,
 			title: "최악 피하기",
-			detail: "무작위 pivot, median-of-three 로 고르게 나눈다",
+			detail: "무작위 pivot, median-of-three 로 한쪽 쏠림을 줄인다",
 			tone: "blue",
 		},
 	];

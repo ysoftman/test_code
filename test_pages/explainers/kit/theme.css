@@ -1,5 +1,6 @@
 /* explainers 디자인 설정의 단일 원본.
-   색 · 글꼴 · 크기 · 간격 · 모션 값은 전부 여기 :root 에만 둔다. 각 편의 stage.css 는 var(--xk-*) 로,
+   색 · 글꼴 · 크기 · 간격 · 모션 값은 전부 이 파일에 둔다. 기본(다크) 값은 :root 에, explainers/index.html 전용
+   라이트 값은 아래 :root[data-theme="light"] 블록에 둔다. 각 편의 stage.css 는 var(--xk-*) 로,
    stage.js 는 kit.js 의 readTheme() 으로 읽는다. 이 파일만 고치면 모든 편이 같이 바뀌어야 한다.
 
    글꼴: Fira Code 와 Nanum Gothic Coding 을 Google Fonts 에서 받는다. 한글은 사용자 기기에
@@ -103,4 +104,41 @@
   /* 스테이지 좌표계 (명세 5절 고정값. 디자인 값이 아니므로 바꾸지 않는다. kit.js 의 STAGE 와 같다) */
   --xk-stage-width: 1920px;
   --xk-stage-height: 1080px;
+}
+
+/* 라이트 팔레트. explainers/index.html(목록 페이지) 전용이다. 그 페이지만 <html data-theme> 를 정하고
+   (저장값 > OS 설정, 네비바 토글), 각 편 · kit 은 data-theme 를 설정하지 않으므로 이 블록이 맞지 않아
+   늘 위의 다크 값을 쓴다. 편에서 data-theme 를 설정하지 않는다.
+   밝은 터미널 테마처럼 바탕과 글자만 뒤집고 토큰의 뜻은 다크와 같다. 색 · 의미색은 #fafafa 바탕에서 읽히게
+   어둡게 골라 모두 WCAG AA 4.5:1 이상이다 (faint · line · surface 는 읽는 글자가 아니라 제외).
+   주석의 비율은 바탕 대비다. --xk-accent-soft 는 위 :root 의 식(강조색과 바탕을 섞음)이 이 블록의 값으로
+   다시 계산되므로 따로 적지 않는다. 다크 값은 이 블록과 상관없이 위에서만 고친다 */
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --xk-bg: #fafafa;
+  --xk-fg: #262626; /* 14.5:1 */
+  --xk-dim: #5f5f5f; /* 6.1:1 */
+  --xk-faint: #a3a3a3; /* 2.4:1. 다크의 faint(2.5:1)와 같은 정도로 흐리다 */
+  --xk-line: #e4e4e4;
+  --xk-line-strong: #cccccc;
+  --xk-surface: #f2f2f2;
+
+  /* 강조. 다크와 같은 색상(hue)을 어둡게 했다. 줄 물들임(--xk-mark-alpha) 위에서도 4.5:1 이다 */
+  --xk-accent: #a94c2b; /* 5.4:1 */
+  --xk-red: #d70000; /* 5.2:1 */
+  --xk-orange: #b84a08; /* 5.0:1 */
+  --xk-yellow: #8a6a00; /* 4.9:1 */
+  --xk-green: #1d7f1d; /* 4.9:1 */
+  --xk-cyan: #00787a; /* 5.1:1 */
+  --xk-blue: #005fd7; /* 5.6:1 */
+  --xk-indigo: #5050c8; /* 6.1:1 */
+  --xk-violet: #8a3fc0; /* 5.7:1 */
+  --xk-pink: #c2185b; /* 5.6:1 */
+
+  /* 밝은 바탕에서는 같은 glow 가 빛보다 번진 얼룩으로 보여 세기 배율과 불투명도를 낮춘다
+     (글자 glow 반경 6px → 4.2px, 불투명도 0.55 → 0.28). 줄 물들임도 조금 옅게 둔다 */
+  --xk-glow: 0.7;
+  --xk-glow-alpha: 0.4;
+  --xk-mark-alpha: 0.12;
 }

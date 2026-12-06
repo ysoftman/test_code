@@ -194,7 +194,7 @@ const CAPTIONS = [
 		// end 를 duration 뒤로 두어 끝 화면(t = duration)에도 마지막 캡션이 남게 한다.
 		start: 61.6,
 		end: DURATION + 1,
-		html: '다만 검색이 틀리면 답도 틀린다. 환각을 없애지는 못하고 <em class="red">줄이는 데</em> 도움을 준다.',
+		html: '다만 검색이 틀리면 답도 틀리기 쉽다. 환각을 없애지는 못하고 <em class="red">줄이는 데</em> 도움을 준다.',
 	},
 ];
 
@@ -215,7 +215,7 @@ const RECAP = [
 		mark: "−",
 		tone: "bad",
 		items: [
-			"검색이 엉뚱한 chunk 를 가져오면 답도 틀린다",
+			"검색이 엉뚱한 chunk 를 가져오면 답도 틀리기 쉽다",
 			"chunk 크기, top-k, embedding 모델에 따라 검색 품질이 달라진다",
 			"환각을 완전히 없애지는 못한다",
 		],

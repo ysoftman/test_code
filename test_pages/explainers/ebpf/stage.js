@@ -187,7 +187,7 @@ const CAPTIONS = [
 	[
 		17.7,
 		21.9,
-		'r10 은 읽기 전용 frame pointer 이고, 스택도 기본 <em class="red">512 바이트</em>로 작다.',
+		'r10 은 읽기 전용 frame pointer 이고, 스택도 최대 <em class="red">512 바이트</em>로 작다.',
 	],
 	[
 		21.9,
@@ -232,7 +232,7 @@ const CAPTIONS = [
 	[
 		56.3,
 		61.9,
-		'사용자 공간 도구는 <em class="blue">bpf()</em> 로 map 을 읽어 표로 보여준다. 대상 프로세스는 그대로 둔다.',
+		'사용자 공간 도구는 <em class="blue">bpf()</em> 로 map 을 읽어 표로 보여 준다. 대상 프로세스는 그대로 둔다.',
 	],
 	[
 		61.9,
@@ -272,12 +272,14 @@ const TP_TEXT = "syscalls/sys_enter_openat";
 const SUBSYS = ["VFS", "network stack", "scheduler", "drivers"];
 const MAP_HEAD = `${"pid".padEnd(6)}${"count".padStart(6)}`;
 const OPEN_HEAD = `${"PID".padEnd(7)}${"COMM".padEnd(10)}${"OPENS".padStart(7)}`;
+// 01 질문의 첫 줄. 질문 폭을 이 줄에 맞춘다
 const QUESTION_LINE1 = "어떤 프로세스가 파일을";
 // 이벤트가 tracepoint 에 닿는 x (tracepoint 폭에 대한 비율). 상자 제목("tracepoint")을 비킨 오른쪽 절반이다
 const DOT_TO = [0.4, 0.65, 0.9];
 const EVT_LABEL_PAD = 6; // 01 의 openat() 라벨 좌우 여백 (stage.css 의 .eb-evt-label 과 같다)
+// 05 맨 아래 주석. main 가운데에 놓으려고 폭을 잰다
 const NOTE_RUN =
-	"PID · 횟수는 예시 값 · COMM 은 도구가 /proc/<pid>/comm 에서 읽는다"; // 01 질문의 첫 줄. 질문 폭을 이 줄에 맞춘다
+	"PID · 횟수는 예시 값 · COMM 은 도구가 /proc/<pid>/comm 에서 읽는다";
 
 const PROC_Y = 36; // 05 의 프로세스 top. 01 은 장면 안에서 세로 가운데에 놓는다
 const PROC_H = 90;
@@ -1006,7 +1008,7 @@ export function createStage(mountEl) {
 	});
 	node(regPane, "div", "eb-sep");
 	node(regPane, "div", "eb-reg-sum", "64bit 레지스터 11개");
-	const stackSum = node(regPane, "div", "eb-reg-sum", "stack 기본 512 B");
+	const stackSum = node(regPane, "div", "eb-reg-sum", "stack 최대 512 B");
 
 	// 03 위: 로드 줄
 	const load = layer();

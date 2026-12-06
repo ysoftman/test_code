@@ -148,7 +148,7 @@ const CAPTIONS = [
 		start: 13.8,
 		end: T.scanSlide,
 		// 이 kernel 은 오른쪽 열(+1, +2, +1)에서 왼쪽 열(-1, -2, -1)을 뺀다
-		html: '오른쪽 열이 왼쪽 열보다 밝으면 +, 어두우면 −<br />이 kernel 은 <em class="blue">세로 경계</em> 를 찾는다',
+		html: '오른쪽 열이 왼쪽 열보다 밝으면 +, 어두우면 −<br />이 kernel 은 <em class="blue">세로 경계</em>를 찾는다',
 	},
 	{
 		start: T.scanSlide,
@@ -1141,7 +1141,7 @@ export function createStage(mountEl) {
 			for (let r = 0; r < CONV; r++) if (t >= reluRowAt(r)) rows = r + 1;
 			ctx.globalAlpha = ra;
 			text("ReLU · max(0, x)", pos.x, by, C.fg, SMALL, "left", 500);
-			text(`음수 → 0 : ${negByRow[rows]}칸`, pos.x, by + 34, C.dim);
+			text(`음수 → 0: ${negByRow[rows]}칸`, pos.x, by + 34, C.dim);
 			ctx.globalAlpha = 1;
 		}
 	}
@@ -1805,7 +1805,7 @@ export function createStage(mountEl) {
 		LOG.map((e) => [e.title, e.detail]),
 		KERNELS.map((k) => k.name),
 		"input · 14×14 픽셀 값 (0~255) feature map · 12×12 stride 1 · padding 0",
-		"I(i+m, j+n) K(m, n) 칸끼리 곱 = Σ → S() kernel ReLU · max(0, x) 음수 → 0 : 칸",
+		"I(i+m, j+n) K(m, n) 칸끼리 곱 = Σ → S() kernel ReLU · max(0, x) 음수 → 0: 칸",
 		"2×2 max pooling · stride 2 → max v · 144 z % conv+ReLU pool flatten fc+softmax",
 		"layer shape pixels pos 곱셈 out top weights answer 개 ∑ e p k j m n",
 		"explain convolutional neural network CNN forward pass",

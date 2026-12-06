@@ -275,7 +275,8 @@ const CAPTIONS = [
 	{
 		start: T.heatFocus - 0.2,
 		end: S.mix,
-		html: '모든 행이 같은 계산이다. 이 예시의 head 1 에서 it 은 <em class="green">animal</em> 을 가장 크게 본다',
+		// 조사 "을" 이 줄 맨 앞에 혼자 넘어가지 않게 animal 과 묶는다
+		html: '모든 행이 같은 계산이다. 이 예시의 head 1 에서 it 은 <span class="tf-nowrap"><em class="green">animal</em> 을</span> 가장 크게 본다',
 	},
 	{
 		start: S.mix,
@@ -877,7 +878,7 @@ export function createStage(mountEl) {
 		const show = fade(t, T.tokens, S.score);
 		if (show <= 0.003) return;
 		// it: 01 에서 지금 볼 token, 02 에서 q_it 의 주인 (query 색). animal: 02 에서 k · v 의 주인이고
-		// 03 에서 가장 큰 가중치를 받는 key 라 처음부터 초록으로 둔다
+		// 03 에서 가장 큰 가중치를 받는 key 라 k_animal 을 짚는 때(kFocus)부터 초록으로 켠다
 		const itOn =
 			(t >= T.itFocus && t < T.transpose) || (t >= T.qFocus && t < S.score);
 		const itK = breathe(t, t < T.transpose ? T.itFocus : T.qFocus);
