@@ -236,6 +236,11 @@ jobs:
           cp -r "$SRC/anidoodle" "$OUT/"
           find "$OUT/anidoodle" \( -name README.md -o -name '_*' \) -prune -exec rm -rf {} +
 
+          # earshot: 소개 페이지 + earshot 으로 미리 만든 소리 파일 · data.json (빌드 없음). ../anidoodle 의 필름 · 큐 시트를 함께 쓴다
+          # README.md 와 `_` 로 시작하는 작업용 파일·디렉터리(_build/)는 배포하지 않는다
+          cp -r "$SRC/earshot" "$OUT/"
+          find "$OUT/earshot" \( -name README.md -o -name '_*' \) -prune -exec rm -rf {} +
+
           # 최상위 랜딩(index.html) 우하단에만 빌드/배포 시간 배지 삽입
           # (모든 페이지에 넣으면 iframe 으로 띄우는 데모·앱 화면 안에도 배지가 겹쳐 보인다)
           BUILT_AT=$(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M KST')
