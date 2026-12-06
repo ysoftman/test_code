@@ -1,0 +1,1723 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>HyperFrames</title>
+    <script>
+      (() => {
+        let saved = null;
+        try {
+          saved = localStorage.getItem("theme");
+        } catch {}
+        const os = matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.dataset.theme =
+          saved || (os ? "dark" : "light");
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;800&display=swap"
+    />
+    <link rel="stylesheet" href="../common/doc.css" />
+    <!-- 컴포지션을 페이지 안에서 재생하는 웹 컴포넌트 (버전 고정) -->
+    <script
+      type="module"
+      src="https://cdn.jsdelivr.net/npm/@hyperframes/player@0.10.15/dist/hyperframes-player.js"
+    ></script>
+    <style>
+      :root {
+        --hf: #ff6b3d;
+        --stage: #0b0d12;
+        --syn-tag: #b4441f;
+        --syn-attr: #1f63b8;
+        --syn-str: #2f7a12;
+        --syn-com: #7a808c;
+      }
+      :root[data-theme="dark"] {
+        --syn-tag: #ff9f7a;
+        --syn-attr: #7cc4ff;
+        --syn-str: #b8e986;
+        --syn-com: #7d8492;
+      }
+
+      /* 01 · 데모: 왼쪽 플레이어, 오른쪽 탭(MP4 / 소스 편집), 아래 타임라인 */
+      .demo-grid {
+        display: grid;
+        gap: 20px;
+        grid-template-columns: minmax(0, 1fr);
+      }
+      @media (min-width: 1100px) {
+        .demo-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      .screen {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        overflow: hidden;
+        display: grid;
+        grid-template-rows: auto 1fr;
+        min-width: 0;
+      }
+      .screen-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 6px 12px;
+        min-height: 52px;
+        padding: 6px 14px;
+        border-bottom: 1px solid var(--line);
+        font-size: 13.5px;
+      }
+      .screen-head .what {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .screen-head .what span {
+        color: var(--muted);
+        font-size: 12.5px;
+      }
+      .stage-box {
+        aspect-ratio: 16 / 9;
+        background: var(--stage);
+        min-width: 0;
+      }
+      hyperframes-player {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+      .stage-box video {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+      }
+      .tabs {
+        display: flex;
+        gap: 4px;
+      }
+      .tab {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 36px;
+        padding: 0 12px;
+        border: 0;
+        border-radius: 8px;
+        background: none;
+        color: var(--muted);
+        font: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .tab:hover {
+        color: var(--ink);
+      }
+      .tab[aria-selected="true"] {
+        color: var(--ink);
+        background: var(--code-bg);
+      }
+      .badge {
+        font-size: 11px;
+        font-weight: 600;
+        padding: 0 6px;
+        border-radius: 999px;
+        background: var(--hf);
+        color: #fff;
+      }
+      .sync {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12.5px;
+        color: var(--muted);
+        cursor: pointer;
+      }
+      .panel {
+        display: grid;
+        grid-template-rows: 1fr auto;
+        min-width: 0;
+      }
+      .panel-foot {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 12px;
+        border-top: 1px solid var(--line);
+        font-size: 12.5px;
+        color: var(--muted);
+      }
+      .editor textarea {
+        display: block;
+        width: 100%;
+        height: 100%;
+        min-height: 300px;
+        margin: 0;
+        padding: 14px 16px;
+        border: 0;
+        resize: none;
+        background: var(--code-bg);
+        color: var(--ink);
+        font-family: var(--f-mono);
+        font-size: 12.5px;
+        line-height: 1.6;
+        white-space: pre;
+        tab-size: 2;
+        font-variant-ligatures: none;
+      }
+      .editor textarea:focus-visible {
+        outline-offset: -2px;
+      }
+      .editor .stage-box {
+        background: none;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 36px;
+        padding: 0 12px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--surface);
+        color: var(--ink);
+        font: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+      .btn:hover:not(:disabled) {
+        border-color: var(--muted);
+      }
+      .btn:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      .btn.primary {
+        background: var(--ink);
+        border-color: var(--ink);
+        color: var(--surface);
+      }
+      .btn kbd {
+        font-family: var(--f-mono);
+        font-size: 11px;
+        opacity: 0.7;
+      }
+      .status {
+        font-family: var(--f-mono);
+        font-size: 12px;
+        color: var(--muted);
+        overflow-wrap: anywhere;
+      }
+      .status.err {
+        color: var(--con);
+      }
+
+      /* 타임라인 */
+      .tl {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 14px 16px 18px;
+        display: grid;
+        gap: 12px;
+        min-width: 0;
+      }
+      .tl-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px 16px;
+      }
+      .readout {
+        font-family: var(--f-mono);
+        font-size: 13px;
+        color: var(--ink-2);
+        font-variant-numeric: tabular-nums;
+      }
+      .readout b {
+        color: var(--ink);
+      }
+      .tl-ctrl {
+        display: flex;
+        gap: 6px;
+      }
+      .tl-active {
+        font-family: var(--f-mono);
+        font-size: 12px;
+        color: var(--muted);
+        min-height: 1.6em;
+      }
+      .tl-rows {
+        position: relative;
+        display: grid;
+        grid-template-columns: 112px minmax(0, 1fr);
+        row-gap: 6px;
+        touch-action: none;
+        user-select: none;
+        cursor: ew-resize;
+        border-radius: 6px;
+      }
+      .tl-label {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        font-family: var(--f-mono);
+        font-size: 12px;
+        line-height: 1.3;
+        color: var(--muted);
+      }
+      .tl-label b {
+        color: var(--ink-2);
+        font-weight: 600;
+      }
+      .tl-label span {
+        font-size: 11px;
+      }
+      .tl-lane {
+        position: relative;
+        height: 40px;
+        background: var(--bg);
+        border-radius: 6px;
+      }
+      .tl-ruler {
+        height: 22px;
+        background: none;
+        border-bottom: 1px solid var(--line);
+        border-radius: 0;
+      }
+      .tick {
+        position: absolute;
+        bottom: 3px;
+        transform: translateX(-50%);
+        font-family: var(--f-mono);
+        font-size: 11px;
+        color: var(--muted);
+      }
+      .tick:first-child {
+        transform: translateX(8px);
+      }
+      .tick:last-child {
+        transform: translateX(-100%);
+      }
+      .bar {
+        position: absolute;
+        top: 4px;
+        bottom: 4px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 8px;
+        overflow: hidden;
+        white-space: nowrap;
+        border: 1px solid var(--axis);
+        border-radius: 5px;
+        background: var(--surface);
+        font-size: 12px;
+      }
+      .bar b {
+        font-family: var(--f-mono);
+        font-weight: 600;
+      }
+      .bar span {
+        font-family: var(--f-mono);
+        font-size: 11px;
+        color: var(--muted);
+      }
+      .bar.k-root {
+        background: var(--code-bg);
+        border-color: var(--line);
+      }
+      .bar.k-comp {
+        background: color-mix(in srgb, var(--hf) 9%, var(--surface));
+        border-color: color-mix(in srgb, var(--hf) 40%, var(--line));
+      }
+      .bar.on {
+        border-color: var(--hf);
+        box-shadow: inset 0 0 0 1px var(--hf);
+      }
+      .tl-playhead {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: calc(112px + (100% - 112px) * var(--p, 0));
+        width: 2px;
+        margin-left: -1px;
+        background: var(--hf);
+        pointer-events: none;
+      }
+      .tl-playhead::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: -5px;
+        border: 6px solid transparent;
+        border-top: 8px solid var(--hf);
+      }
+
+      /* 02 · 컴포지션 코드 */
+      .split {
+        display: grid;
+        gap: 20px;
+        grid-template-columns: minmax(0, 1fr);
+        align-items: start;
+      }
+      @media (min-width: 1100px) {
+        .split {
+          grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+        }
+      }
+      .code {
+        margin: 0;
+        padding: 16px 20px;
+        overflow-x: auto;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        font-family: var(--f-mono);
+        font-size: 13px;
+        line-height: 1.7;
+        color: var(--ink);
+        tab-size: 2;
+        font-variant-ligatures: none;
+      }
+      .code code {
+        background: none;
+        padding: 0;
+        font-size: inherit;
+        white-space: pre;
+      }
+      .code .t {
+        color: var(--syn-tag);
+      }
+      .code .a {
+        color: var(--syn-attr);
+      }
+      .code .s {
+        color: var(--syn-str);
+      }
+      .code .c {
+        color: var(--syn-com);
+      }
+      .mk {
+        display: inline-grid;
+        place-items: center;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: var(--hf);
+        color: #fff;
+        font-family: var(--f-body);
+        font-size: 11.5px;
+        font-weight: 700;
+        line-height: 1;
+        vertical-align: 1px;
+        flex: none;
+      }
+      .anno {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        display: grid;
+        gap: 14px;
+      }
+      .anno li {
+        display: grid;
+        grid-template-columns: 20px minmax(0, 1fr);
+        gap: 12px;
+        font-size: 15px;
+        line-height: 1.65;
+        color: var(--ink-2);
+      }
+      .anno li .mk {
+        margin-top: 3px;
+      }
+      .anno b {
+        color: var(--ink);
+      }
+      /* 긴 속성 예시가 좁은 화면에서 넘치지 않게 (doc.css 는 code 를 nowrap 으로 둔다) */
+      .anno code,
+      .rule-list code {
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+
+      /* 03 · 렌더 단계 · 시뮬레이션 */
+      .steps {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        display: grid;
+        gap: 12px;
+        grid-template-columns: minmax(0, 1fr);
+        counter-reset: step;
+      }
+      @media (min-width: 768px) {
+        .steps {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      @media (min-width: 1280px) {
+        .steps {
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+        }
+      }
+      .steps li {
+        counter-increment: step;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 16px 18px;
+        display: grid;
+        gap: 6px;
+        align-content: start;
+        font-size: 14.5px;
+        line-height: 1.6;
+        color: var(--ink-2);
+      }
+      .steps li h3::before {
+        content: counter(step) " · ";
+        color: var(--hf);
+        font-family: var(--f-mono);
+      }
+      .steps .f {
+        font-family: var(--f-mono);
+        font-size: 13px;
+        color: var(--ink);
+      }
+      .sim {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 20px;
+        display: grid;
+        gap: 18px;
+        min-width: 0;
+      }
+      .sim-ctrl {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+      }
+      .sim-step {
+        font-family: var(--f-mono);
+        font-size: 12.5px;
+        line-height: 1.6;
+        color: var(--ink-2);
+        background: var(--bg);
+        border-radius: 8px;
+        padding: 10px 12px;
+        min-height: 3.4em;
+        font-variant-numeric: tabular-nums;
+      }
+      .sim-step b {
+        color: var(--ink);
+      }
+      .sim-step .bad,
+      .chip.bad {
+        color: var(--con);
+      }
+      .chip.ok {
+        color: var(--pro);
+        border-color: var(--pro);
+      }
+      .chip.bad {
+        border-color: var(--con);
+      }
+      .sim-grid {
+        display: grid;
+        gap: 20px;
+        grid-template-columns: minmax(0, 1fr);
+      }
+      @media (min-width: 900px) {
+        .sim-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      .sim-col {
+        display: grid;
+        gap: 10px;
+        align-content: start;
+        min-width: 0;
+      }
+      .sim-col h3 small {
+        display: block;
+        font-family: var(--f-mono);
+        font-size: 12px;
+        font-weight: 400;
+        color: var(--muted);
+      }
+      .sim-col canvas {
+        display: block;
+        width: 100%;
+        height: auto;
+        border-radius: 8px;
+        background: var(--stage);
+      }
+      .sim-col canvas.sim-screen {
+        max-width: 480px;
+      }
+      .sim-col .hash {
+        font-family: var(--f-mono);
+        font-size: 12.5px;
+        color: var(--muted);
+      }
+      .sim-col.bad h3 {
+        color: var(--con);
+      }
+      .sim-col.good h3 {
+        color: var(--pro);
+      }
+      .chart-wrap {
+        display: grid;
+        gap: 8px;
+      }
+      .chart-svg {
+        width: 100%;
+        max-width: 760px;
+        height: auto;
+        font-family: var(--f-mono);
+        font-size: 11px;
+        fill: var(--muted);
+      }
+      .chart-svg .g {
+        stroke: var(--line);
+      }
+      .chart-svg path {
+        fill: none;
+        stroke-width: 2;
+      }
+      .chart-svg .ideal {
+        stroke: var(--axis);
+        stroke-dasharray: 4 4;
+      }
+      .chart-svg .seek {
+        stroke: var(--pro);
+      }
+      .chart-svg .wall {
+        stroke: var(--con);
+      }
+      .swatch.ideal {
+        background: var(--axis);
+      }
+      .swatch.seek {
+        background: var(--pro);
+      }
+      .swatch.wall {
+        background: var(--con);
+      }
+
+      /* 04 · 규칙 */
+      .rule-list {
+        margin: 0;
+        padding-left: 1.1em;
+        display: grid;
+        gap: 8px;
+        font-size: 14.5px;
+        line-height: 1.6;
+        color: var(--ink-2);
+      }
+      .card.bad h3 {
+        color: var(--con);
+      }
+      .card.good h3 {
+        color: var(--pro);
+      }
+      .card .code {
+        background: var(--bg);
+        font-size: 12.5px;
+      }
+      .tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .tags li {
+        font-family: var(--f-mono);
+        font-size: 13px;
+        padding: 4px 10px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: var(--surface);
+      }
+
+      /* 05 · 파이프라인 */
+      .pipe {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        display: grid;
+        gap: 28px;
+        grid-template-columns: minmax(0, 1fr);
+      }
+      @media (min-width: 1100px) {
+        .pipe {
+          grid-template-columns: repeat(5, minmax(0, 1fr));
+          gap: 32px;
+        }
+      }
+      .pipe li {
+        position: relative;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 14px 16px;
+        display: grid;
+        gap: 4px;
+        align-content: start;
+        font-size: 14px;
+        line-height: 1.55;
+        color: var(--ink-2);
+      }
+      .pipe li b {
+        font-family: var(--f-mono);
+        font-size: 13.5px;
+        color: var(--ink);
+      }
+      .pipe li.hot {
+        border-color: var(--hf);
+      }
+      .pipe li:not(:last-child)::after {
+        content: "↓";
+        position: absolute;
+        left: 50%;
+        bottom: -25px;
+        transform: translateX(-50%);
+        color: var(--muted);
+        font-size: 16px;
+      }
+      @media (min-width: 1100px) {
+        .pipe li:not(:last-child)::after {
+          content: "→";
+          left: auto;
+          right: -24px;
+          bottom: auto;
+          top: 50%;
+          transform: translateY(-50%);
+        }
+      }
+      .pkg-table {
+        min-width: 720px;
+      }
+      .pkg-table td:first-child,
+      .pkg-table th:first-child {
+        white-space: nowrap;
+      }
+      .vs-table {
+        min-width: 720px;
+      }
+      .vs-table thead th:nth-child(2),
+      .vs-table td:nth-child(2) {
+        background: color-mix(in srgb, var(--hf) 5%, var(--surface));
+      }
+      .skills-table {
+        min-width: 760px;
+      }
+      .card .code.cmd code {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      @media (max-width: 767px) {
+        .tl-rows {
+          grid-template-columns: 76px minmax(0, 1fr);
+        }
+        .tl-playhead {
+          left: calc(76px + (100% - 76px) * var(--p, 0));
+        }
+        .bar span {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <a class="skip" href="#main">본문으로 건너뛰기</a>
+    <header class="navbar">
+      <div class="nav-inner">
+        <div class="nav-brand">
+          <a class="nav-back" href="../">← test_pages</a>
+          <span class="nav-sep">/</span>
+          <span class="nav-title">HyperFrames</span>
+        </div>
+        <div class="nav-actions">
+          <nav class="section-nav" aria-label="Sections">
+            <a href="#demo">데모</a>
+            <a href="#composition">컴포지션</a>
+            <a href="#render">렌더 원리</a>
+            <a href="#rules">규칙</a>
+            <a href="#stack">구성</a>
+            <a href="#use">사용법</a>
+            <a href="#vs">비교</a>
+          </nav>
+          <button
+            class="theme-btn"
+            id="theme-btn"
+            type="button"
+            aria-label="Toggle theme"
+          >
+            <span id="theme-icon" aria-hidden="true"></span>
+            <span id="theme-text">Dark</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="page" id="main">
+      <header>
+        <div class="eyebrow">
+          heygen-com/hyperframes · HTML → 영상 렌더링 프레임워크 · 2026-12-06
+        </div>
+        <h1>HyperFrames</h1>
+        <p class="lede">
+          HeyGen 이 공개한
+          <strong>HTML 로 영상을 만드는 오픈소스 프레임워크</strong>입니다. 영상
+          한 편은 <code>data-*</code> 타이밍 속성이 붙은 평범한 HTML
+          파일(컴포지션)이고, 렌더러는 이 HTML 을 headless Chrome 에 띄워
+          <strong>프레임마다 seek → 캡처한 뒤 FFmpeg 로 MP4 를 인코딩</strong
+          >합니다. 시계가 아니라 프레임 번호로 화면을 계산하기 때문에 같은
+          입력은 언제나 같은 영상이 됩니다. React 도 빌드도 필요 없는 HTML
+          이라서 Claude Code · Codex 같은 코딩 에이전트가 바로 쓰고 고칠 수
+          있다는 점을 내세웁니다.
+        </p>
+        <div class="meta">
+          <span><b>Apache-2.0</b> · TypeScript</span>
+          <span>npm <b>hyperframes@0.10.15</b></span>
+          <span>★ <b>96k</b> · 2026-03 공개</span>
+          <span>Node.js 22.19+ · FFmpeg</span>
+          <span>Remotion 대안 (React 대신 HTML)</span>
+        </div>
+      </header>
+
+      <section id="demo">
+        <h2><small>01 · 데모</small>HTML 한 장이 8초짜리 영상이 되는 과정</h2>
+        <p>
+          왼쪽은 <code>@hyperframes/player</code> 웹 컴포넌트가
+          <a href="./composition/index.html">composition/index.html</a> 을 이
+          페이지 안에서 실시간으로 재생하는 화면입니다. 오른쪽
+          <b>렌더된 MP4</b> 탭은 같은 파일을
+          <code>npx hyperframes render</code> 로 렌더한 결과이고,
+          <b>소스 편집</b> 탭에서 HTML 을 고쳐 적용하면 왼쪽 영상과 아래
+          타임라인이 바로 바뀝니다.
+        </p>
+
+        <div class="demo-grid">
+          <div class="screen">
+            <div class="screen-head">
+              <div class="what">
+                <b>HTML 미리보기</b
+                ><span>&lt;hyperframes-player&gt; · 브라우저 실시간</span>
+              </div>
+            </div>
+            <div class="panel">
+              <div class="stage-box">
+                <hyperframes-player
+                  id="hf-player"
+                  controls
+                  muted
+                  loop
+                ></hyperframes-player>
+              </div>
+              <div class="panel-foot">
+                <span class="status" id="hf-status" role="status"
+                  >불러오는 중…</span
+                >
+              </div>
+            </div>
+          </div>
+
+          <div class="screen">
+            <div class="screen-head">
+              <div
+                class="tabs"
+                id="hf-tabs"
+                role="tablist"
+                aria-label="결과 보기"
+              >
+                <button
+                  class="tab"
+                  type="button"
+                  role="tab"
+                  id="tab-mp4"
+                  aria-selected="true"
+                  aria-controls="panel-mp4"
+                >
+                  렌더된 MP4
+                  <span class="badge" id="mp4-stale" hidden>편집 미반영</span>
+                </button>
+                <button
+                  class="tab"
+                  type="button"
+                  role="tab"
+                  id="tab-src"
+                  aria-selected="false"
+                  aria-controls="panel-src"
+                  tabindex="-1"
+                >
+                  소스 편집
+                </button>
+              </div>
+              <label class="sync"
+                ><input type="checkbox" id="hf-sync" checked /> 왼쪽과 같이
+                재생</label
+              >
+            </div>
+
+            <div
+              class="panel"
+              id="panel-mp4"
+              role="tabpanel"
+              aria-labelledby="tab-mp4"
+            >
+              <div class="stage-box">
+                <video
+                  id="hf-video"
+                  src="./render.mp4"
+                  muted
+                  playsinline
+                  preload="auto"
+                  controls
+                ></video>
+              </div>
+              <div class="panel-foot">
+                <span
+                  ><code>npx hyperframes render</code> 결과 (1920×1080 · 30fps ·
+                  240 프레임). 저장소 용량 때문에 1280×720 으로 다시
+                  인코딩했습니다.</span
+                >
+              </div>
+            </div>
+
+            <div
+              class="panel editor"
+              id="panel-src"
+              role="tabpanel"
+              aria-labelledby="tab-src"
+              hidden
+            >
+              <div class="stage-box">
+                <textarea
+                  id="hf-source"
+                  spellcheck="false"
+                  autocapitalize="off"
+                  autocomplete="off"
+                  aria-label="컴포지션 HTML 소스"
+                ></textarea>
+              </div>
+              <div class="panel-foot">
+                <button class="btn primary" type="button" id="hf-apply">
+                  적용 <kbd>⌘↵</kbd>
+                </button>
+                <button class="btn" type="button" id="preset-order">
+                  장면 순서 바꾸기
+                </button>
+                <button class="btn" type="button" id="preset-accent">
+                  강조색 바꾸기
+                </button>
+                <button class="btn" type="button" id="hf-reset">
+                  원래대로
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="tl">
+          <div class="tl-bar">
+            <div class="readout" id="tl-readout" aria-live="off">
+              <b>00:00.00</b> · frame <b>000</b> / 240 · 30 fps
+            </div>
+            <div class="tl-ctrl">
+              <button
+                class="btn"
+                type="button"
+                id="tl-prev"
+                aria-label="한 프레임 뒤로"
+              >
+                ◀ 1f
+              </button>
+              <button
+                class="btn"
+                type="button"
+                id="tl-play"
+                aria-pressed="false"
+              >
+                ▶ 재생
+              </button>
+              <button
+                class="btn"
+                type="button"
+                id="tl-next"
+                aria-label="한 프레임 앞으로"
+              >
+                1f ▶
+              </button>
+            </div>
+          </div>
+          <div
+            class="tl-rows"
+            id="tl-rows"
+            role="slider"
+            tabindex="0"
+            aria-label="타임라인 위치"
+            aria-valuemin="0"
+            aria-valuemax="8"
+            aria-valuenow="0"
+          ></div>
+          <div class="tl-active" id="tl-active"></div>
+        </div>
+        <p class="note">
+          타임라인은 소스의 <code>data-start</code> ·
+          <code>data-duration</code> · <code>data-track-index</code> 만 읽어서
+          그린 것입니다 (HyperFrames 에디터가 보여주는 것과 같은 정보).
+          드래그하거나 포커스 후 <kbd>←</kbd> <kbd>→</kbd> 로 한 프레임씩 옮겨
+          보세요. 각 장면은 중첩 컴포지션이라 자기 timeline 을 local 시간(장면
+          시작 = 0초)으로 가지고, <b>장면 순서 바꾸기</b>는 host 의
+          <code>data-start</code> 세 개만 바꿉니다.
+        </p>
+      </section>
+
+      <section id="composition">
+        <h2><small>02 · 컴포지션</small>영상 한 편 = HTML 파일 하나</h2>
+        <p>
+          HTML 이 <strong>무엇이 · 언제 · 어느 줄에</strong> 나오는지 정하고,
+          스크립트는 <strong>어떻게 움직이는지</strong>만 정합니다. 재생 · 정지
+          · seek 은 런타임이 data 속성을 보고 대신 합니다. 아래는 01 의
+          컴포지션을 줄인 뼈대에 미디어 예시를 더한 것입니다.
+        </p>
+        <div class="split">
+          <pre
+            class="code"
+            tabindex="0"
+            aria-label="컴포지션 예시 코드"
+          ><code><span class="t">&lt;div</span> <span class="a">id</span>=<span class="s">"root"</span> <span class="a">data-composition-id</span>=<span class="s">"main"</span>   <span class="mk">1</span>
+     <span class="a">data-start</span>=<span class="s">"0"</span> <span class="a">data-duration</span>=<span class="s">"8"</span>
+     <span class="a">data-width</span>=<span class="s">"1920"</span> <span class="a">data-height</span>=<span class="s">"1080"</span><span class="t">&gt;</span>
+
+  <span class="c">&lt;!-- 장면 하나 = 중첩 컴포지션 --&gt;</span>
+  <span class="t">&lt;div</span> <span class="a">id</span>=<span class="s">"seek"</span> <span class="a">data-composition-id</span>=<span class="s">"seek"</span>  <span class="mk">5</span>
+       <span class="a">data-start</span>=<span class="s">"2.8"</span> <span class="a">data-duration</span>=<span class="s">"2.6"</span>  <span class="mk">2</span>
+       <span class="a">data-track-index</span>=<span class="s">"1"</span><span class="t">&gt;</span>                <span class="mk">3</span>
+    <span class="t">&lt;h2</span> <span class="a">class</span>=<span class="s">"head"</span><span class="t">&gt;</span>Seek every frame.<span class="t">&lt;/h2&gt;</span>
+  <span class="t">&lt;/div&gt;</span>
+
+  <span class="c">&lt;!-- 미디어 · clip --&gt;</span>
+  <span class="t">&lt;video</span> <span class="a">class</span>=<span class="s">"clip"</span> <span class="a">src</span>=<span class="s">"intro.mp4"</span> <span class="a">muted</span>     <span class="mk">4</span>
+         <span class="a">data-start</span>=<span class="s">"0"</span> <span class="a">data-duration</span>=<span class="s">"6"</span>
+         <span class="a">data-track-index</span>=<span class="s">"0"</span><span class="t">&gt;&lt;/video&gt;</span>
+  <span class="t">&lt;audio</span> <span class="a">src</span>=<span class="s">"music.wav"</span> <span class="a">data-volume</span>=<span class="s">"0.5"</span>
+         <span class="a">data-start</span>=<span class="s">"0"</span> <span class="a">data-duration</span>=<span class="s">"8"</span><span class="t">&gt;&lt;/audio&gt;</span>
+<span class="t">&lt;/div&gt;</span>
+
+<span class="t">&lt;script&gt;</span>
+  <span class="a">const</span> tl = gsap.timeline({ paused: <span class="a">true</span> });        <span class="mk">6</span>
+  tl.fromTo(<span class="s">"#seek .head"</span>, { opacity: 0, y: 40 },
+                         { opacity: 1, y: 0, duration: 0.6 }, 0.1);
+  window.__timelines[<span class="s">"seek"</span>] = tl;  <span class="c">// composition id 와 같은 키</span>
+<span class="t">&lt;/script&gt;</span></code></pre>
+          <ol class="anno">
+            <li>
+              <span class="mk">1</span>
+              <div>
+                <b>루트 컴포지션</b> — <code>data-composition-id</code> 가 붙은
+                바깥 요소입니다. <code>data-width</code> ·
+                <code>data-height</code> 가 프레임 크기,
+                <code>data-duration</code> 이 렌더 길이(초)이고 fps 는 기본 30
+                입니다 (<code>data-fps</code> 또는 <code>render --fps</code>).
+              </div>
+            </li>
+            <li>
+              <span class="mk">2</span>
+              <div>
+                <b>시간 창</b> — <code>data-start</code> ·
+                <code>data-duration</code> (초). 숫자 대신
+                <code>data-start="intro + 0.5"</code> 처럼 다른 clip 이 끝나는
+                시점을 기준으로 쓸 수도 있습니다.
+              </div>
+            </li>
+            <li>
+              <span class="mk">3</span>
+              <div>
+                <b>트랙</b> — <code>data-track-index</code> 는 에디터 타임라인의
+                줄 번호일 뿐입니다. 렌더는 이 값을 읽지 않고, 앞뒤 순서는 CSS
+                <code>z-index</code> 가 정합니다. 같은 줄에서 겹쳐도 둘 다
+                그려집니다.
+              </div>
+            </li>
+            <li>
+              <span class="mk">4</span>
+              <div>
+                <b>clip · 미디어</b> — <code>class="clip"</code> 요소와
+                <code>&lt;video&gt;</code> · <code>&lt;audio&gt;</code> ·
+                <code>&lt;img&gt;</code>. 런타임이 시간 창 밖에서 숨기고,
+                미디어는 영상 시간에 맞춰 재생 위치를 맞춥니다. 렌더할 때 소리는
+                FFmpeg 가 믹스합니다 (<code>data-volume</code> ·
+                <code>data-media-start</code> 로 볼륨 · 트림).
+              </div>
+            </li>
+            <li>
+              <span class="mk">5</span>
+              <div>
+                <b>중첩 컴포지션</b> — <code>data-composition-id</code> 가 붙은
+                host 안은 또 하나의 컴포지션입니다. 안쪽 timeline 은 local
+                시간이라 host 의 <code>data-start</code> 만 바꾸면 장면이 통째로
+                옮겨집니다. 다른 파일은
+                <code>data-composition-src="compositions/intro.html"</code> 로
+                불러오고, <code>data-variable-values</code> 로 같은 장면을 다른
+                문구 · 색으로 재사용합니다.
+              </div>
+            </li>
+            <li>
+              <span class="mk">6</span>
+              <div>
+                <b>움직임</b> — <code>gsap.timeline({ paused: true })</code> 에
+                tween 을 다 넣은 뒤 composition id 와 같은 키로
+                <code>window.__timelines</code> 에 등록합니다. GSAP 외에 CSS
+                animation · WAAPI · Anime.js · Lottie · Three.js 도 런타임이
+                seek 합니다.
+              </div>
+            </li>
+          </ol>
+        </div>
+        <p class="callout">
+          <strong>하지 말 것</strong> 스크립트에서 <code>video.play()</code> ·
+          <code>currentTime</code> 을 건드리거나, 시간에 따라 요소를 보이고
+          숨기기. 런타임이 data 속성으로 이미 하고 있어서 서로 싸웁니다.
+        </p>
+      </section>
+
+      <section id="render">
+        <h2>
+          <small>03 · 렌더 원리</small>재생하지 않고, 프레임마다 seek 해서
+          찍는다
+        </h2>
+        <ol class="steps">
+          <li>
+            <h3>Frame clock</h3>
+            <span class="f">time = floor(frame) / fps</span>
+            <p>
+              렌더할 프레임 번호에서 시각을 정수 계산으로 구합니다. 실제 시계는
+              보지 않습니다.
+            </p>
+          </li>
+          <li>
+            <h3>Seek</h3>
+            <span class="f">adapter.seekFrame(frame)</span>
+            <p>
+              frame adapter 가 모든 애니메이션 · DOM · canvas 를 정확히 그
+              시각으로 옮깁니다. GSAP timeline 은 paused 상태로 seek 만 됩니다.
+            </p>
+          </li>
+          <li>
+            <h3>Capture</h3>
+            <span class="f">HeadlessExperimental.beginFrame</span>
+            <p>
+              headless Chrome 이 픽셀을 한 번에 잡습니다. 그리다 만 프레임이
+              섞이지 않습니다.
+            </p>
+          </li>
+          <li>
+            <h3>Encode</h3>
+            <span class="f">FFmpeg → MP4</span>
+            <p>
+              캡처한 프레임을 영상으로 묶고 <code>&lt;audio&gt;</code> ·
+              <code>&lt;video&gt;</code> 의 소리를 믹스합니다.
+            </p>
+          </li>
+        </ol>
+        <p>
+          한 프레임을 계산하는 데 얼마나 오래 걸리든 결과가 같으므로, Chrome
+          worker 여러 개로 나눠 찍거나(<code>--workers</code>) AWS Lambda 로
+          분산해도 같은 영상이 나옵니다. 미리보기(player · studio)와 렌더가 같은
+          <code>hyperframe.runtime</code> 을 쓰기 때문에 미리보기에서 본
+          프레임이 그대로 렌더되고, 미리보기가 버벅이더라도 렌더는 프레임을
+          하나도 건너뛰지 않습니다.
+        </p>
+
+        <div class="sim">
+          <h3>
+            직접 렌더해 보기 — 시계로 읽는 애니메이션 vs 프레임으로 계산하는
+            애니메이션
+          </h3>
+          <p class="note">
+            같은 2초짜리 애니메이션(48 프레임 · 24fps)을 두 방식으로 "렌더"
+            합니다. 실제 렌더러처럼 프레임마다 캡처 시간이 들쭉날쭉하게(20 ~
+            340ms) 걸리도록 흉내 냈습니다. 왼쪽은
+            <code>performance.now()</code> 로 시간을 읽고, 오른쪽은
+            <code>t = frame / fps</code> 로 계산합니다. 여러 번 렌더해서 hash 를
+            비교해 보세요. 이 시뮬레이션은 이 페이지가 canvas 로 직접 그린
+            흉내이며 HyperFrames 코드가 아닙니다.
+          </p>
+          <div class="sim-ctrl">
+            <button class="btn primary" type="button" id="sim-run">
+              ▶ 렌더하기
+            </button>
+            <button
+              class="btn"
+              type="button"
+              id="sim-play"
+              disabled
+              aria-pressed="false"
+            >
+              ▶ 결과 재생
+            </button>
+          </div>
+          <div class="sim-step" id="sim-step" aria-live="polite">
+            렌더하기를 누르면 프레임마다 seek → capture 가 진행되는 모습이
+            여기에 표시됩니다.
+          </div>
+          <div class="sim-grid">
+            <div class="sim-col bad">
+              <h3>
+                wall clock 으로 시간 읽기
+                <small>t = (performance.now() − 시작) / 1000</small>
+              </h3>
+              <canvas
+                class="sim-screen"
+                id="sim-wall-screen"
+                width="640"
+                height="360"
+                aria-label="wall clock 방식 결과 화면"
+              ></canvas>
+              <canvas
+                id="sim-wall-strip"
+                width="960"
+                height="180"
+                aria-label="wall clock 방식 48 프레임"
+              ></canvas>
+              <div class="hash" id="sim-wall-hash">hash —</div>
+            </div>
+            <div class="sim-col good">
+              <h3>
+                frame / fps 로 시간 계산 (HyperFrames 방식)
+                <small>t = frame / 24</small>
+              </h3>
+              <canvas
+                class="sim-screen"
+                id="sim-seek-screen"
+                width="640"
+                height="360"
+                aria-label="seek 방식 결과 화면"
+              ></canvas>
+              <canvas
+                id="sim-seek-strip"
+                width="960"
+                height="180"
+                aria-label="seek 방식 48 프레임"
+              ></canvas>
+              <div class="hash" id="sim-seek-hash">hash —</div>
+            </div>
+          </div>
+          <div class="chart-wrap">
+            <h4>프레임마다 화면에 그려진 시각</h4>
+            <div class="legend">
+              <span><i class="swatch ideal"></i>기대값 frame / 24</span>
+              <span
+                ><i class="swatch seek"></i>frame / fps (기대값과 겹침)</span
+              >
+              <span><i class="swatch wall"></i>wall clock</span>
+            </div>
+            <svg
+              class="chart-svg"
+              id="sim-chart"
+              viewBox="0 0 640 240"
+              role="img"
+              aria-label="프레임 번호에 따른 시각 그래프"
+            ></svg>
+          </div>
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>렌더</th>
+                  <th class="num">걸린 시간</th>
+                  <th>wall clock 결과 hash</th>
+                  <th>frame / fps 결과 hash</th>
+                </tr>
+              </thead>
+              <tbody id="sim-runs">
+                <tr>
+                  <td colspan="4" class="note">아직 렌더하지 않았습니다.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="rules">
+        <h2>
+          <small>04 · 규칙</small>결정적 렌더를 지키는 규칙과 frame adapter
+        </h2>
+        <ul class="cols-2">
+          <li class="card bad">
+            <h3>✗ 렌더할 때마다 달라지는 것</h3>
+            <ul class="rule-list">
+              <li>
+                <code>Date.now()</code> · <code>performance.now()</code> ·
+                <code>requestAnimationFrame</code> · <code>setInterval</code> 로
+                움직이기
+              </li>
+              <li>seed 없는 <code>Math.random()</code></li>
+              <li>
+                렌더 도중 <code>fetch</code> (에셋은 첫 프레임 전에 모두 로드)
+              </li>
+              <li>
+                <code>repeat: -1</code> 같은 끝없는 반복, 길이를 알 수 없는
+                컴포지션
+              </li>
+              <li>렌더 도중 바뀌는 fps · 프레임 크기</li>
+            </ul>
+            <pre
+              class="code"
+            ><code><span class="c">// 캡처가 느리면 그만큼 건너뛴다</span>
+<span class="a">const</span> t0 = Date.now();
+requestAnimationFrame(<span class="a">function</span> loop() {
+  ball.style.left = (Date.now() - t0) / 10 + <span class="s">"px"</span>;
+  requestAnimationFrame(loop);
+});</code></pre>
+          </li>
+          <li class="card good">
+            <h3>✓ 대신 이렇게</h3>
+            <ul class="rule-list">
+              <li>
+                paused timeline 에 tween 을 절대 시각(초)으로 놓고
+                <code>window.__timelines</code> 에 등록
+              </li>
+              <li>mulberry32 같은 작은 PRNG 에 seed 를 주고 사용</li>
+              <li>
+                셰이더 컴파일처럼 무거운 준비는
+                <code>window.__hf.buildReady[...]</code> promise 로 알리기
+              </li>
+              <li>
+                반복 횟수는 길이에서 계산:
+                <code>repeat: Math.floor(duration / cycle) - 1</code>
+              </li>
+              <li>
+                비트 단위로 같아야 하면 <code>render --docker</code> (Chromium ·
+                폰트 · FFmpeg 버전 고정)
+              </li>
+            </ul>
+            <pre
+              class="code"
+            ><code><span class="c">// 런타임이 frame / fps 시각으로 seek 한다</span>
+<span class="a">const</span> tl = gsap.timeline({ paused: <span class="a">true</span> });
+tl.fromTo(ball, { x: 0 }, { x: 400, duration: 4, ease: <span class="s">"none"</span> }, 0);
+window.__timelines[<span class="s">"main"</span>] = tl;</code></pre>
+          </li>
+        </ul>
+        <h3>런타임이 seek 해 주는 애니메이션</h3>
+        <ul class="tags">
+          <li>GSAP</li>
+          <li>CSS animation</li>
+          <li>Web Animations (WAAPI)</li>
+          <li>Anime.js</li>
+          <li>Lottie</li>
+          <li>Three.js</li>
+          <li>TypeGPU</li>
+        </ul>
+        <p>
+          그 밖의 런타임은 <code>FrameAdapter</code> 로 연결합니다 (실험적 v0
+          API). adapter 는 "frame N 에서 애니메이션 상태는?" 하나에만 답하고,
+          캡처와 인코딩은 host 가 맡습니다.
+        </p>
+        <pre class="code"><code><span class="a">type</span> FrameAdapter = {
+  id: string;
+  init?: (ctx: FrameAdapterContext) =&gt; Promise&lt;void&gt; | void;
+  getDurationFrames: () =&gt; number;                      <span class="c">// 유한한 프레임 수</span>
+  seekFrame: (frame: number) =&gt; Promise&lt;void&gt; | void;   <span class="c">// 순서 무관 · 같은 frame → 같은 상태</span>
+  destroy?: () =&gt; Promise&lt;void&gt; | void;                <span class="c">// 리스너 · 자원 해제</span>
+};</code></pre>
+      </section>
+
+      <section id="stack">
+        <h2><small>05 · 구성</small>렌더 파이프라인과 패키지</h2>
+        <ol class="pipe">
+          <li>
+            <b>컴포지션</b>
+            <p>
+              <code>index.html</code> + <code>compositions/*.html</code> +
+              <code>assets/</code>. HTML · CSS · JS 그대로, 빌드 없음.
+            </p>
+          </li>
+          <li>
+            <b>@hyperframes/core</b>
+            <p>
+              파서 · linter · <code>hyperframe.runtime</code> · frame adapter.
+              clip 표시와 미디어 동기를 맡습니다.
+            </p>
+          </li>
+          <li class="hot">
+            <b>@hyperframes/engine</b>
+            <p>
+              Puppeteer 로 headless Chrome 을 띄워 프레임마다 seek → capture.
+            </p>
+          </li>
+          <li>
+            <b>@hyperframes/producer</b>
+            <p>캡처 · 인코딩 · 오디오 믹스 전체 파이프라인 (FFmpeg).</p>
+          </li>
+          <li>
+            <b>결과</b>
+            <p>MP4 · WebM · MOV(알파) · GIF · PNG 시퀀스 · HLS.</p>
+          </li>
+        </ol>
+        <div class="scroll" tabindex="0" role="region" aria-label="패키지 목록">
+          <table class="pkg-table">
+            <thead>
+              <tr>
+                <th>패키지</th>
+                <th>역할</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>hyperframes</code></td>
+                <td>
+                  CLI — init · preview · lint · check · render · add · share ·
+                  cloud render
+                </td>
+              </tr>
+              <tr>
+                <td><code>@hyperframes/core</code></td>
+                <td>타입 · 파서 · 생성기 · linter · runtime · frame adapter</td>
+              </tr>
+              <tr>
+                <td><code>@hyperframes/engine</code></td>
+                <td>Puppeteer · FFmpeg 기반의 seek 캡처 엔진</td>
+              </tr>
+              <tr>
+                <td><code>@hyperframes/producer</code></td>
+                <td>캡처 · 인코딩 · 오디오 믹스까지 묶은 렌더 파이프라인</td>
+              </tr>
+              <tr>
+                <td><code>@hyperframes/studio</code></td>
+                <td>
+                  브라우저 컴포지션 에디터 UI (캔버스 · 타임라인 · 키프레임)
+                </td>
+              </tr>
+              <tr>
+                <td><code>@hyperframes/player</code></td>
+                <td>
+                  임베드용 <code>&lt;hyperframes-player&gt;</code> 웹 컴포넌트
+                  (이 페이지 01 에서 사용)
+                </td>
+              </tr>
+              <tr>
+                <td><code>@hyperframes/shader-transitions</code></td>
+                <td>WebGL 셰이더 장면 전환</td>
+              </tr>
+              <tr>
+                <td><code>@hyperframes/aws-lambda</code></td>
+                <td>AWS Lambda 분산 렌더 SDK · 배포</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="use">
+        <h2><small>06 · 사용법</small>세 가지로 쓸 수 있다</h2>
+        <ul class="cols-3">
+          <li class="card">
+            <h3>Studio 앱</h3>
+            <p class="note">
+              코드 없이 씁니다. 만들 영상을 설명하거나 가진 영상을 넣고, 말이나
+              클릭으로 고칩니다. Mac · Windows · Linux, 무료 플랜이 있고 Pro 는
+              생성 모델과 크레딧이 붙습니다.
+            </p>
+          </li>
+          <li class="card">
+            <h3>코딩 에이전트 + skills</h3>
+            <p class="note">
+              Claude Code · Codex · Cursor · Gemini CLI 에 skills 를 설치하고
+              "<i>/hyperframes 로 10초짜리 제품 소개 영상 만들어줘</i>" 처럼
+              요청합니다.
+            </p>
+            <pre class="code cmd"><code>npx skills add heygen-com/hyperframes
+<span class="c"># Claude Code 플러그인으로</span>
+claude plugin marketplace add heygen-com/hyperframes
+claude plugin install hyperframes@hyperframes</code></pre>
+          </li>
+          <li class="card">
+            <h3>CLI 직접</h3>
+            <p class="note">
+              Node.js 22.19+ 와 FFmpeg 가 필요합니다. 클라우드 렌더(<code
+                >hyperframes cloud render</code
+              >)나 AWS Lambda 도 고를 수 있습니다.
+            </p>
+            <pre class="code cmd"><code>npx hyperframes init my-video
+cd my-video
+npx hyperframes preview
+npx hyperframes render</code></pre>
+          </li>
+        </ul>
+        <pre
+          class="code"
+          tabindex="0"
+          aria-label="자주 쓰는 CLI 명령"
+        ><code>npx hyperframes init my-video        <span class="c"># 프로젝트 생성 (blank 템플릿 + 기본 skills)</span>
+npx hyperframes preview              <span class="c"># 브라우저 미리보기 · 편집</span>
+npx hyperframes lint                 <span class="c"># 정적 계약 검사 (data 속성 · timeline 등록)</span>
+npx hyperframes check                <span class="c"># 브라우저로 열어 동작 · 레이아웃 · 대비 검사</span>
+npx hyperframes render -o out.mp4    <span class="c"># 렌더 (--format webm|mov|gif|png-sequence|hls, --quality draft|looks|delivery)</span>
+npx hyperframes render --docker      <span class="c"># 버전을 고정한 컨테이너에서 같은 결과 재현</span>
+npx hyperframes add data-chart       <span class="c"># 카탈로그 블록 설치 (전환 · 자막 · 차트 · 지도 · 3D 등 약 450개)</span></code></pre>
+        <p class="callout">
+          <strong>이 페이지 컴포지션 실측</strong> v0.10.15 · Apple Silicon Mac
+          로컬 — <code>hyperframes lint</code> 0 errors (경고 1건: 파일이 길다는
+          분리 권고), <code>hyperframes render</code> 240 프레임을 Chrome worker
+          8개로 <b>11 ~ 13초</b>에 렌더 (3회).
+        </p>
+        <div class="scroll" tabindex="0" role="region" aria-label="skills 목록">
+          <table class="skills-table">
+            <thead>
+              <tr>
+                <th>skill</th>
+                <th>설치</th>
+                <th>쓰는 때</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>/hyperframes</code></td>
+                <td>기본</td>
+                <td>
+                  영상 만들기 · 고치기 · 렌더의 출발점. 렌더 계약과 작업 순서를
+                  담음
+                </td>
+              </tr>
+              <tr>
+                <td><code>/hyperframes-cli</code></td>
+                <td>기본</td>
+                <td>
+                  CLI 를 작업별로 (생성 · 검사 · 프레임 확인 · 렌더 · 공유 ·
+                  실패 복구)
+                </td>
+              </tr>
+              <tr>
+                <td><code>/hyperframes-registry</code></td>
+                <td>기본</td>
+                <td>약 450개 블록 · 컴포넌트를 편집 가능한 소스로 설치</td>
+              </tr>
+              <tr>
+                <td><code>/media-use</code></td>
+                <td>기본</td>
+                <td>
+                  음악 · 효과음 · 이미지 · 내레이션 · 자막 · 생성 영상 등 미디어
+                  구하기
+                </td>
+              </tr>
+              <tr>
+                <td><code>/reverse-any-video</code></td>
+                <td>기본</td>
+                <td>
+                  기존 영상을 편집 가능한 HyperFrames 프로젝트로 다시 만들기
+                </td>
+              </tr>
+              <tr>
+                <td><code>/style-sampling</code></td>
+                <td>기본</td>
+                <td>검증된 다섯 가지 설명 영상 스타일로 새 에피소드 만들기</td>
+              </tr>
+              <tr>
+                <td><code>/figma</code></td>
+                <td>필요할 때</td>
+                <td>Figma 에셋 · 토큰 · 스토리보드를 영상으로</td>
+              </tr>
+              <tr>
+                <td><code>/slideshow</code></td>
+                <td>필요할 때</td>
+                <td>발표 모드가 있는 인터랙티브 덱 (MP4 가 아님)</td>
+              </tr>
+              <tr>
+                <td><code>/remotion-to-hyperframes</code></td>
+                <td>필요할 때</td>
+                <td>
+                  Remotion · Motion Canvas · Lottie 등 기존 영상 코드 옮기기
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="vs">
+        <h2><small>07 · 비교</small>Remotion 과 무엇이 다른가</h2>
+        <p>
+          HyperFrames 는 Remotion 에서 영감을 받았고, 둘 다 headless Chrome 과
+          FFmpeg 로 렌더합니다. 차이는 <strong>작성 방식</strong>입니다.
+          Remotion 은 React 컴포넌트에, HyperFrames 는 사람과 에이전트가 둘 다
+          쉽게 쓰는 평범한 HTML 에 걸었습니다.
+        </p>
+        <div
+          class="scroll"
+          tabindex="0"
+          role="region"
+          aria-label="Remotion 비교표"
+        >
+          <table class="vs-table pin">
+            <thead>
+              <tr>
+                <th></th>
+                <th>HyperFrames</th>
+                <th>Remotion</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">작성</th>
+                <td>HTML + CSS + seek 가능한 애니메이션</td>
+                <td>React 컴포넌트</td>
+              </tr>
+              <tr>
+                <th scope="row">빌드</th>
+                <td>없음 · <code>index.html</code> 이 그대로 재생</td>
+                <td>번들러 필요</td>
+              </tr>
+              <tr>
+                <th scope="row">에이전트에게 넘기는 것</th>
+                <td>평범한 HTML 파일</td>
+                <td>JSX / React 프로젝트</td>
+              </tr>
+              <tr>
+                <th scope="row">라이브러리 자체 시계를 쓰는 애니메이션</th>
+                <td>adapter 로 프레임 단위 seek</td>
+                <td>wall clock 패턴은 주의 필요</td>
+              </tr>
+              <tr>
+                <th scope="row">분산 렌더</th>
+                <td>로컬 · AWS Lambda</td>
+                <td>Remotion Lambda (성숙한 클라우드 렌더)</td>
+              </tr>
+              <tr>
+                <th scope="row">라이선스</th>
+                <td>Apache 2.0 · 렌더 비용 · 상업 사용 제한 없음</td>
+                <td>Source-available Remotion License</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note">
+          표는 HyperFrames README 의 비교를 옮긴 것으로, HyperFrames 쪽
+          시각입니다.
+        </p>
+      </section>
+
+      <section id="refs">
+        <h2><small>참고</small>더 읽을 거리</h2>
+        <ul class="links">
+          <li>
+            <a href="https://github.com/heygen-com/hyperframes"
+              >github.com/heygen-com/hyperframes</a
+            >
+            — 저장소 · README
+          </li>
+          <li>
+            <a href="https://hyperframes.heygen.com/introduction">공식 문서</a>
+            ·
+            <a href="https://hyperframes.heygen.com/quickstart">Quickstart</a>
+            ·
+            <a href="https://hyperframes.heygen.com/examples">Showcase</a>
+          </li>
+          <li>
+            개념:
+            <a href="https://hyperframes.heygen.com/concepts/compositions"
+              >Compositions</a
+            >
+            ·
+            <a href="https://hyperframes.heygen.com/concepts/determinism"
+              >Deterministic rendering</a
+            >
+            ·
+            <a href="https://hyperframes.heygen.com/concepts/frame-adapters"
+              >Frame adapters</a
+            >
+          </li>
+          <li>
+            <a
+              href="https://github.com/heygen-com/hyperframes/tree/main/packages/player"
+              >@hyperframes/player README</a
+            >
+            — 이 페이지의 임베드 플레이어
+          </li>
+          <li>
+            <a
+              href="https://hyperframes.heygen.com/guides/hyperframes-vs-remotion"
+              >HyperFrames vs Remotion</a
+            >
+          </li>
+        </ul>
+      </section>
+
+      <footer>
+        2026-12-06 기준 (hyperframes 0.10.15) 정리입니다. 01 의 컴포지션과 03 의
+        시뮬레이션은 이 페이지용으로 직접 만든 것입니다. · Source:
+        <a
+          href="https://github.com/ysoftman/test_code/tree/main/test_pages/hyperframes"
+          >github.com/ysoftman/test_code</a
+        >
+      </footer>
+    </main>
+
+    <script>
+      (() => {
+        const root = document.documentElement;
+        const icon = document.getElementById("theme-icon");
+        const text = document.getElementById("theme-text");
+        const apply = (theme) => {
+          root.dataset.theme = theme;
+          icon.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="${theme === "dark" ? "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" : "M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"}"/></svg>`;
+          text.textContent = theme === "dark" ? "Light" : "Dark";
+        };
+        apply(root.dataset.theme);
+        document.getElementById("theme-btn").addEventListener("click", () => {
+          const next = root.dataset.theme === "dark" ? "light" : "dark";
+          apply(next);
+          try {
+            localStorage.setItem("theme", next);
+          } catch {}
+        });
+
+        // 지금 읽는 절을 navbar 에 표시
+        const nav = document.querySelector(".section-nav");
+        const links = new Map(
+          [...nav.querySelectorAll("a")].map((a) => [
+            a.getAttribute("href").slice(1),
+            a,
+          ]),
+        );
+        const spy = new IntersectionObserver(
+          (entries) => {
+            for (const e of entries) {
+              if (!e.isIntersecting) continue;
+              const a = links.get(e.target.id);
+              if (!a) continue;
+              for (const l of links.values()) l.removeAttribute("aria-current");
+              a.setAttribute("aria-current", "true");
+              nav.scrollLeft = a.offsetLeft - nav.offsetLeft - 16;
+            }
+          },
+          { rootMargin: "-25% 0px -70% 0px" },
+        );
+        for (const id of links.keys()) spy.observe(document.getElementById(id));
+      })();
+    </script>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

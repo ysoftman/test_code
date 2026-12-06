@@ -1,0 +1,778 @@
+<!doctype html>
+<!--
+  HyperFrames 컴포지션 예제 (8초 · 1920×1080 · 30fps = 240 프레임)
+  - 루트(main) 안에 장면마다 inline 중첩 컴포지션(bg · write · seek · render · hud)을 둔다
+  - host 의 data-start / data-duration 이 장면의 자리(전역 시간)이고, data-track-index 는 에디터 타임라인 줄 번호다
+  - 장면 움직임은 paused GSAP timeline 으로 만들어 composition id 와 같은 키로 window.__timelines 에 등록한다
+    (장면 timeline 은 local 시간: 0 = 그 장면의 data-start). 재생 · seek 은 런타임이 한다
+  - 그래서 host 의 data-start 만 바꿔도 장면과 그 애니메이션이 함께 옮겨진다
+  로컬 렌더: 이 폴더에서 `npx hyperframes preview` / `npx hyperframes render`
+-->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800&family=JetBrains+Mono:wght@400;600&display=block"
+    />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      :root {
+        --ground: #0b0d12;
+        --card: #12151c;
+        --line: #232733;
+        --ink: #f4f1ea;
+        --dim: #8b909c;
+        /* --accent 는 아래 스크립트의 ACCENT 에서 내려준다 */
+        --tag: #ff9f7a;
+        --attr: #7cc4ff;
+        --str: #b8e986;
+        --font-display: "Inter", "Helvetica Neue", Arial, sans-serif;
+        --font-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+      }
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: var(--ground);
+      }
+      #root {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        isolation: isolate;
+        color: var(--ink);
+        font-family: var(--font-display);
+      }
+      /* 장면 host(중첩 컴포지션)와 그 안의 stage 는 화면 전체를 덮는다 */
+      #root > [data-composition-id],
+      .stage {
+        position: absolute;
+        inset: 0;
+      }
+
+      /* bg · track 0 */
+      #bg-grid {
+        position: absolute;
+        inset: 0;
+        background-image:
+          linear-gradient(var(--line) 1px, transparent 1px),
+          linear-gradient(90deg, var(--line) 1px, transparent 1px);
+        background-size: 96px 96px;
+        opacity: 0.45;
+      }
+      #bg-glow {
+        position: absolute;
+        width: 1400px;
+        height: 1400px;
+        left: 700px;
+        top: -300px;
+        border-radius: 50%;
+        background: radial-gradient(
+          circle,
+          color-mix(in srgb, var(--accent) 16%, transparent),
+          transparent 62%
+        );
+      }
+
+      /* 장면 공통 */
+      .label {
+        position: absolute;
+        left: 160px;
+        font-family: var(--font-mono);
+        font-size: 28px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--dim);
+      }
+      .head {
+        position: absolute;
+        font-weight: 800;
+        letter-spacing: -0.05em;
+        line-height: 0.92;
+      }
+      .head .word {
+        display: inline-block;
+      }
+      .head .hot {
+        color: var(--accent);
+      }
+
+      /* write · track 1 */
+      #write .label {
+        top: 290px;
+      }
+      .code-card {
+        position: absolute;
+        left: 160px;
+        top: 370px;
+        width: 780px;
+        padding: 44px 48px;
+        border-radius: 24px;
+        background: var(--card);
+        border: 1px solid var(--line);
+        font-family: var(--font-mono);
+        font-size: 34px;
+        line-height: 1.6;
+      }
+      .code-card .t {
+        color: var(--tag);
+      }
+      .code-card .a {
+        color: var(--attr);
+      }
+      .code-card .s {
+        color: var(--str);
+      }
+      .code-card .ln {
+        display: block;
+        white-space: pre;
+      }
+      #write .head {
+        left: 1040px;
+        top: 410px;
+        font-size: 210px;
+      }
+
+      /* seek · track 1 */
+      #seek .label {
+        top: 150px;
+      }
+      #seek .head {
+        left: 160px;
+        top: 210px;
+        font-size: 150px;
+      }
+      .strip {
+        position: absolute;
+        left: 160px;
+        top: 500px;
+        width: 1678px;
+        height: 150px;
+      }
+      .frame {
+        position: absolute;
+        top: 0;
+        width: 148px;
+        height: 100px;
+        border: 3px solid #2a2f3b;
+        border-radius: 14px;
+        background: transparent;
+      }
+      .frame .ball {
+        position: absolute;
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        background: var(--accent);
+      }
+      .frame .no {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 112px;
+        text-align: center;
+        font-family: var(--font-mono);
+        font-size: 22px;
+        color: var(--dim);
+      }
+      .playhead {
+        position: absolute;
+        left: 72px;
+        top: -26px;
+        width: 4px;
+        height: 152px;
+        border-radius: 2px;
+        background: var(--ink);
+      }
+      .formula {
+        position: absolute;
+        left: 160px;
+        top: 760px;
+        font-family: var(--font-mono);
+        font-size: 46px;
+        color: var(--dim);
+      }
+      .formula b {
+        color: var(--ink);
+        font-weight: 600;
+      }
+      .formula .hot {
+        color: var(--accent);
+      }
+      .formula small {
+        display: block;
+        margin-top: 18px;
+        font-size: 28px;
+      }
+
+      /* render · track 1 */
+      #render .label {
+        top: 200px;
+      }
+      #render .head {
+        left: 160px;
+        top: 260px;
+        font-size: 210px;
+      }
+      .bar {
+        position: absolute;
+        left: 160px;
+        top: 590px;
+        width: 1600px;
+      }
+      .bar .meta {
+        display: flex;
+        justify-content: space-between;
+        font-family: var(--font-mono);
+        font-size: 28px;
+        color: var(--dim);
+        margin-bottom: 16px;
+      }
+      .bar .meta b {
+        color: var(--ink);
+        font-weight: 600;
+      }
+      .bar .track {
+        height: 18px;
+        border-radius: 9px;
+        background: #1a1e27;
+        overflow: hidden;
+      }
+      .bar .fill {
+        height: 100%;
+        background: var(--accent);
+        transform-origin: left center;
+      }
+      .file {
+        position: absolute;
+        left: 160px;
+        top: 720px;
+        display: flex;
+        align-items: center;
+        gap: 32px;
+        padding: 28px 40px 28px 32px;
+        border-radius: 22px;
+        background: var(--card);
+        border: 1px solid var(--line);
+      }
+      .file .icon {
+        width: 84px;
+        height: 84px;
+        border-radius: 18px;
+        background: var(--accent);
+        display: grid;
+        place-items: center;
+      }
+      .file .name {
+        font-size: 56px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        line-height: 1.1;
+      }
+      .file .spec {
+        font-family: var(--font-mono);
+        font-size: 28px;
+        color: var(--dim);
+      }
+      .sign {
+        position: absolute;
+        left: 160px;
+        top: 940px;
+        font-size: 40px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+      .sign span {
+        color: var(--dim);
+        font-weight: 500;
+      }
+
+      /* hud · track 2 */
+      #hud {
+        pointer-events: none;
+      }
+      .tc {
+        position: absolute;
+        right: 72px;
+        top: 56px;
+        text-align: right;
+        font-family: var(--font-mono);
+        font-size: 30px;
+        line-height: 1.4;
+        color: var(--ink);
+      }
+      .tc .fr {
+        display: block;
+        font-size: 24px;
+        color: var(--dim);
+      }
+      /* main 이 직접 움직이는 루트 장식 (시간 속성이 없어 처음부터 끝까지 보인다) */
+      #progress {
+        position: absolute;
+        z-index: 5;
+        left: 0;
+        bottom: 0;
+        width: 100%;
+        height: 8px;
+        background: var(--accent);
+        transform-origin: left center;
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="8"
+      data-width="1920"
+      data-height="1080"
+    >
+      <div
+        id="bg"
+        data-composition-id="bg"
+        data-start="0"
+        data-duration="8"
+        data-track-index="0"
+        data-width="1920"
+        data-height="1080"
+      >
+        <div id="bg-grid"></div>
+        <div id="bg-glow"></div>
+      </div>
+
+      <div
+        id="write"
+        data-composition-id="write"
+        data-start="0"
+        data-duration="2.8"
+        data-track-index="1"
+        data-width="1920"
+        data-height="1080"
+      >
+        <div class="stage">
+          <div class="label">01 — compose</div>
+          <div class="code-card">
+            <span class="ln"
+              ><span class="t">&lt;h1</span> <span class="a">class</span>=<span
+                class="s"
+                >"clip"</span
+              ></span
+            >
+            <span class="ln">
+              <span class="a">data-start</span>=<span class="s">"1"</span></span
+            >
+            <span class="ln">
+              <span class="a">data-duration</span>=<span class="s"
+                >"4"</span
+              ></span
+            >
+            <span class="ln">
+              <span class="a">data-track-index</span>=<span class="s">"1"</span
+              ><span class="t">&gt;</span></span
+            >
+            <span class="ln"> Launch day</span>
+            <span class="ln"><span class="t">&lt;/h1&gt;</span></span>
+          </div>
+          <h1 class="head">
+            <span class="word">Write</span><br /><span class="word hot"
+              >HTML.</span
+            >
+          </h1>
+        </div>
+      </div>
+
+      <div
+        id="seek"
+        data-composition-id="seek"
+        data-start="2.8"
+        data-duration="2.6"
+        data-track-index="1"
+        data-width="1920"
+        data-height="1080"
+      >
+        <div class="stage">
+          <div class="label">02 — seek</div>
+          <h2 class="head">Seek every frame.</h2>
+          <div class="strip">
+            <div class="frame">
+              <i class="ball"></i><span class="no">f000</span>
+            </div>
+            <div class="frame">
+              <i class="ball"></i><span class="no">f001</span>
+            </div>
+            <div class="frame">
+              <i class="ball"></i><span class="no">f002</span>
+            </div>
+            <div class="frame">
+              <i class="ball"></i><span class="no">f003</span>
+            </div>
+            <div class="frame">
+              <i class="ball"></i><span class="no">f004</span>
+            </div>
+            <div class="frame">
+              <i class="ball"></i><span class="no">f005</span>
+            </div>
+            <div class="frame">
+              <i class="ball"></i><span class="no">f006</span>
+            </div>
+            <div class="frame">
+              <i class="ball"></i><span class="no">f007</span>
+            </div>
+            <div class="frame">
+              <i class="ball"></i><span class="no">f008</span>
+            </div>
+            <div class="frame">
+              <i class="ball"></i><span class="no">f009</span>
+            </div>
+            <div class="playhead"></div>
+          </div>
+          <div class="formula">
+            <b>t</b> = frame / fps =
+            <span class="hot" id="formula-val">084 / 30 = 2.800 s</span>
+            <small
+              >no wall clock · paused timelines · same input, same frames</small
+            >
+          </div>
+        </div>
+      </div>
+
+      <div
+        id="render"
+        data-composition-id="render"
+        data-start="5.4"
+        data-duration="2.6"
+        data-track-index="1"
+        data-width="1920"
+        data-height="1080"
+      >
+        <div class="stage">
+          <div class="label">03 — render</div>
+          <h2 class="head">Render <span class="hot">MP4.</span></h2>
+          <div class="bar">
+            <div class="meta">
+              <span>headless Chrome → FFmpeg</span><b id="enc-pct">0%</b>
+            </div>
+            <div class="track"><div class="fill"></div></div>
+          </div>
+          <div class="file">
+            <div class="icon">
+              <svg
+                width="36"
+                height="40"
+                viewBox="0 0 36 40"
+                aria-hidden="true"
+              >
+                <path d="M4 3 L33 20 L4 37 Z" fill="#0b0d12" />
+              </svg>
+            </div>
+            <div>
+              <div class="name">launch.mp4</div>
+              <div class="spec">1920×1080 · 30 fps · 240 frames</div>
+            </div>
+          </div>
+          <div class="sign">HyperFrames <span>— HTML in, video out.</span></div>
+        </div>
+      </div>
+
+      <div
+        id="hud"
+        data-composition-id="hud"
+        data-start="0"
+        data-duration="8"
+        data-track-index="2"
+        data-width="1920"
+        data-height="1080"
+      >
+        <div class="tc">
+          <span id="hud-tc">00:00.00</span>
+          <span class="fr" id="hud-fr">f000 / 240</span>
+        </div>
+      </div>
+
+      <div id="progress"></div>
+    </div>
+
+    <script>
+      window.__timelines = window.__timelines || {};
+
+      const FPS = 30;
+      const TOTAL = Number(document.getElementById("root").dataset.duration);
+      const LAST = TOTAL * FPS - 1;
+      const pad = (n, w) => String(n).padStart(w, "0");
+      const host = (id) => document.getElementById(id);
+      const startOf = (id) => Number(host(id).dataset.start) || 0;
+      const lenOf = (id) => Number(host(id).dataset.duration);
+      // 전역 시간(초) → 프레임 번호. 시계가 아니라 timeline 위치에서만 계산한다
+      const frameAt = (t) => Math.min(Math.floor(t * FPS + 1e-6), LAST);
+      // 강조색은 여기 한 곳에서 정하고 CSS 변수 --accent 로도 내려준다 (#rrggbb)
+      const ACCENT = "#ff6b3d";
+      document.documentElement.style.setProperty("--accent", ACCENT);
+
+      // 장면 timeline 은 local 시간으로 만들고, 다 만든 뒤 composition id 와 같은 키로 등록한다
+      const scene = (id, build) => {
+        const tl = gsap.timeline({ paused: true });
+        build(tl, lenOf(id), startOf(id));
+        window.__timelines[id] = tl;
+      };
+      // 장면이 끝나기 직전에 흐려지며 빠진다
+      const exit = (tl, id, len) =>
+        tl.fromTo(
+          `#${id} > .stage`,
+          { opacity: 1, filter: "blur(0px)" },
+          {
+            opacity: 0,
+            filter: "blur(14px)",
+            duration: 0.35,
+            ease: "power2.in",
+          },
+          len - 0.35,
+        );
+      const rise = { duration: 0.5, ease: "power3.out" };
+
+      // 레이아웃은 tween 을 만들기 전에 한 번만 정한다: 필름 프레임 위치와 프레임마다 샘플링된 공의 위치
+      const FRAME_W = 148;
+      const FRAME_GAP = 22;
+      const frames = [...document.querySelectorAll("#seek .frame")];
+      frames.forEach((el, i) => {
+        const k = i / (frames.length - 1);
+        el.style.left = `${i * (FRAME_W + FRAME_GAP)}px`;
+        const ball = el.querySelector(".ball");
+        ball.style.left = `${12 + (FRAME_W - 6 - 26 - 24) * ((1 - Math.cos(Math.PI * k)) / 2)}px`;
+        ball.style.top = `${58 - 44 * Math.sin(Math.PI * k)}px`;
+      });
+
+      // bg · 전체 길이 동안 격자와 빛이 천천히 흐른다
+      scene("bg", (tl, len) => {
+        tl.fromTo(
+          "#bg-grid",
+          { backgroundPosition: "0px 0px" },
+          { backgroundPosition: "-192px -96px", duration: len, ease: "none" },
+          0,
+        );
+        tl.fromTo(
+          "#bg-glow",
+          { x: 0, y: 0 },
+          { x: -900, y: 260, duration: len, ease: "sine.inOut" },
+          0,
+        );
+      });
+
+      // write · 코드 한 줄씩, 그다음 제목
+      scene("write", (tl, len) => {
+        tl.fromTo(
+          "#write .label",
+          { opacity: 0, y: 16 },
+          { opacity: 1, y: 0, ...rise },
+          0.05,
+        );
+        tl.fromTo(
+          "#write .code-card",
+          { opacity: 0, y: 40 },
+          { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" },
+          0.05,
+        );
+        tl.fromTo(
+          "#write .ln",
+          { opacity: 0, x: -28 },
+          {
+            opacity: 1,
+            x: 0,
+            duration: 0.45,
+            stagger: 0.09,
+            ease: "power3.out",
+          },
+          0.2,
+        );
+        tl.fromTo(
+          "#write .word",
+          { yPercent: 40, opacity: 0 },
+          {
+            yPercent: 0,
+            opacity: 1,
+            duration: 0.7,
+            stagger: 0.14,
+            ease: "expo.out",
+          },
+          0.75,
+        );
+        exit(tl, "write", len);
+      });
+
+      // seek · playhead 가 지나가며 프레임을 하나씩 캡처하고, 그 순간의 t = frame / fps 를 보여 준다
+      scene("seek", (tl, len, base) => {
+        const STEP = 0.15;
+        const sweep = 0.7;
+        const fv = document.getElementById("formula-val");
+        const clock = { t: 0 };
+        const paint = () => {
+          const f = frameAt(base + clock.t);
+          fv.textContent = `${pad(f, 3)} / ${FPS} = ${(f / FPS).toFixed(3)} s`;
+        };
+        tl.to(
+          clock,
+          { t: len, duration: len, ease: "none", onUpdate: paint },
+          0,
+        );
+        paint();
+        tl.fromTo(
+          "#seek .label",
+          { opacity: 0, y: 16 },
+          { opacity: 1, y: 0, ...rise },
+          0.05,
+        );
+        tl.fromTo(
+          "#seek .head",
+          { opacity: 0, y: 40 },
+          { opacity: 1, y: 0, duration: 0.6, ease: "expo.out" },
+          0.1,
+        );
+        tl.fromTo(
+          "#seek .frame",
+          { opacity: 0, y: 30 },
+          {
+            opacity: 1,
+            y: 0,
+            duration: 0.4,
+            stagger: 0.04,
+            ease: "power3.out",
+          },
+          0.25,
+        );
+        tl.fromTo(
+          "#seek .formula",
+          { opacity: 0, y: 20 },
+          { opacity: 1, y: 0, ...rise },
+          0.45,
+        );
+        tl.fromTo(
+          "#seek .playhead",
+          { opacity: 0 },
+          { opacity: 1, duration: 0.15, ease: "none" },
+          sweep - 0.15,
+        );
+        tl.fromTo(
+          "#seek .playhead",
+          { x: 0 },
+          {
+            x: (frames.length - 1) * (FRAME_W + FRAME_GAP),
+            duration: (frames.length - 1) * STEP,
+            ease: "none",
+          },
+          sweep,
+        );
+        tl.fromTo(
+          "#seek .frame",
+          { borderColor: "#2a2f3b", backgroundColor: `${ACCENT}00` },
+          {
+            borderColor: ACCENT,
+            backgroundColor: `${ACCENT}24`,
+            duration: 0.12,
+            stagger: STEP,
+            ease: "none",
+          },
+          sweep,
+        );
+        tl.fromTo(
+          "#seek .ball",
+          { scale: 0 },
+          { scale: 1, duration: 0.22, stagger: STEP, ease: "back.out(3)" },
+          sweep,
+        );
+        exit(tl, "seek", len);
+      });
+
+      // render · 인코딩 진행 막대, 결과 파일
+      scene("render", (tl) => {
+        const pct = document.getElementById("enc-pct");
+        const enc = { p: 0 };
+        tl.fromTo(
+          "#render .label",
+          { opacity: 0, y: 16 },
+          { opacity: 1, y: 0, ...rise },
+          0.05,
+        );
+        tl.fromTo(
+          "#render .head",
+          { opacity: 0, y: 40 },
+          { opacity: 1, y: 0, duration: 0.6, ease: "expo.out" },
+          0.1,
+        );
+        tl.fromTo(
+          "#render .bar",
+          { opacity: 0 },
+          { opacity: 1, duration: 0.3, ease: "none" },
+          0.2,
+        );
+        tl.fromTo(
+          "#render .fill",
+          { scaleX: 0 },
+          { scaleX: 1, duration: 1.2, ease: "power1.inOut" },
+          0.35,
+        );
+        tl.to(
+          enc,
+          {
+            p: 100,
+            duration: 1.2,
+            ease: "power1.inOut",
+            onUpdate: () => (pct.textContent = `${Math.round(enc.p)}%`),
+          },
+          0.35,
+        );
+        tl.fromTo(
+          "#render .file",
+          { opacity: 0, scale: 0.92, y: 20 },
+          { opacity: 1, scale: 1, y: 0, duration: 0.5, ease: "back.out(1.6)" },
+          1.6,
+        );
+        tl.fromTo(
+          "#render .sign",
+          { opacity: 0, y: 12 },
+          { opacity: 1, y: 0, ...rise },
+          1.95,
+        );
+      });
+
+      // hud · 전역 타임코드와 프레임 번호
+      scene("hud", (tl, len, base) => {
+        const tc = document.getElementById("hud-tc");
+        const fr = document.getElementById("hud-fr");
+        const clock = { t: 0 };
+        const paint = () => {
+          const f = frameAt(base + clock.t);
+          const cs = Math.floor((f * 100) / FPS + 1e-9);
+          tc.textContent = `00:${pad(Math.floor(cs / 100), 2)}.${pad(cs % 100, 2)}`;
+          fr.textContent = `f${pad(f, 3)} / ${TOTAL * FPS}`;
+        };
+        tl.to(
+          clock,
+          { t: len, duration: len, ease: "none", onUpdate: paint },
+          0,
+        );
+        paint();
+      });
+
+      // main · 루트에 바로 둔 진행 막대 (전체 8초)
+      const main = gsap.timeline({ paused: true });
+      main.fromTo(
+        "#progress",
+        { scaleX: 0 },
+        { scaleX: 1, duration: TOTAL, ease: "none" },
+        0,
+      );
+      window.__timelines["main"] = main;
+    </script>
+  </body>
+</html>
