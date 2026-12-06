@@ -11,6 +11,7 @@ import {
 	clamp,
 	createFrame,
 	createLog,
+	drawBox,
 	drawHalo,
 	ease,
 	flash,
@@ -82,6 +83,18 @@ const STEPS = [
 		poster: 64,
 	},
 ];
+
+// ───────────────────────── 상자 (kit/README.md "박스") ─────────────────────────
+
+// 이 편의 오브젝트(입력 · kernel · feature map)는 테두리 없는 값 격자다. 테두리를 그리는 것은 그 위에 얹는
+// 선택 틀 · 커서뿐이고, 나타나 있는 동안 늘 강조 상태라 평소 테두리(종류 색)는 화면에 나오지 않는다.
+// 그래서 종류는 회색 하나로 두고 강조색(hot)만 뜻으로 고른다. createStage 의 의미색과 같은 뜻이다
+const FRAME = {
+	kind: "dim",
+	now: "accent", // 지금 움직이는 창 · 지금 계산 중인 칸 · 확대해 보는 자리
+	pick: "green", // 골라져 남는 것: max pooling 에서 뽑힌 칸과 그 결과
+	sub: "fg", // accent 창 안에서 지금 곱하는 한 칸. 같은 accent 는 창의 테두리 · 배경색에 묻혀서 흰색으로 둔다
+};
 
 // ───────────────────────── 시각표 (초) ─────────────────────────
 
@@ -360,6 +373,11 @@ export function createStage(mountEl) {
 	const BODY = theme.size.body;
 	const CAPTION = theme.size.caption;
 	const MONO = theme.font.mono;
+	// 요소 상자 토큰. 선택 틀의 굵기로 쓴다. canvas 는 설계 좌표로 그리므로 화면에서는 글자처럼 배율(S)만큼 커진다
+	const BOX = theme.box;
+	// 단계의 주인공인 틀(02 의 kernel 창, 04 에서 뽑힌 칸)은 한 단계(--xk-box-grow) 더 굵다. 상자 규칙을 적용하기
+	// 전에도 다른 틀보다 굵던 것이라, 토큰 굵기로 내려 전보다 얇아지지 않게 한다
+	const BOLD = BOX.border + BOX.grow;
 
 	const C = {};
 	for (const key of Object.keys(theme.color)) C[key] = theme.color[key];
@@ -374,7 +392,7 @@ export function createStage(mountEl) {
 	// - green: 골라져 남는 것 · 최종 답 (max pooling 에서 살아남은 칸, 답 7)
 	const NEG = C.blue;
 	const DROP = "red";
-	const PICK = "green";
+	const PICK = FRAME.pick;
 	const GRAY = [];
 	const NEGS = [];
 	const DROPS = [];
@@ -596,10 +614,21 @@ export function createStage(mountEl) {
 		ctx.fillStyle = color;
 		ctx.fillText(str, x, y);
 	}
-	function box(x, y, w, h, color, width = 2) {
-		ctx.strokeStyle = color;
-		ctx.lineWidth = width;
-		ctx.strokeRect(x - width / 2, y - width / 2, w + width, h + width);
+	// 선택 틀 · 커서 (kit/README.md "박스"). (x, y, w, h) 는 틀이 감싸는 칸 · 칸 묶음의 자리다.
+	// 굵기(--xk-box-border)와 색은 kit 의 drawBox 가 정하고, 선은 감싼 자리 바깥에 놓여 안의 값을 덮지 않는다.
+	// 값이 보이는 격자 위에 얹으므로 배경색은 깔지 않는다 (fill 0). 깔아도 되는 곳은 tint 를 따로 부른다
+	function outline(x, y, w, h, hot, width = BOX.border) {
+		drawBox(ctx, ring(x, y, w, h, width), FRAME.kind, 1, {
+			hot,
+			fill: 0,
+			width,
+		});
+	}
+	// 강조 상자의 배경색만 깐다 (세기는 --xk-box-fill-alpha). 숫자를 적지 않은 픽셀 격자 위의 "지금" 창 가운데
+	// 상자 규칙을 적용하기 전에도 배경색이 있던 것(02 의 kernel 창, 04 의 pooling 블록)에만 쓰고 새로 깔지 않는다.
+	// glow 그림자가 배경색에는 걸리지 않게 outline 과 나눠 두고, glow 밖에서 먼저 부른다
+	function tint(x, y, w, h, hot) {
+		drawBox(ctx, { x, y, w, h }, FRAME.kind, 1, { hot, width: 0 });
 	}
 	function line(x1, y1, x2, y2, color, width = 1) {
 		ctx.strokeStyle = color;
@@ -618,8 +647,8 @@ export function createStage(mountEl) {
 	// drawHalo 를 함께 건다. 요소의 나타남 · 사라짐은 drawHalo 가 지금 globalAlpha 로 따른다
 	const halo = (color, size, k, shape, layers = 1) =>
 		drawHalo(ctx, color, size, k, shape, { layers });
-	// box(x, y, w, h, _, width) 로 그린 테두리의 바깥 둘레
-	const ring = (x, y, w, h, width) => ({
+	// (x, y, w, h) 를 감싸는 틀의 바깥 둘레. drawBox 의 rect 이자 drawHalo 의 도형이다
+	const ring = (x, y, w, h, width = BOX.border) => ({
 		type: "rect",
 		x: x - width,
 		y: y - width,
@@ -668,9 +697,9 @@ export function createStage(mountEl) {
 				if (info.mark > 0.003) {
 					ctx.globalAlpha = alpha * Math.min(1, info.mark);
 					const k = info.glow ?? 1;
-					halo("accent", "sm", k, ring(cx, cy, cw - g, ch - g, 2));
+					halo("accent", "sm", k, ring(cx, cy, cw - g, ch - g));
 					glow("accent", "sm", k, () =>
-						box(cx, cy, cw - g, ch - g, C.accent, 2),
+						outline(cx, cy, cw - g, ch - g, FRAME.now),
 					);
 				}
 			}
@@ -733,8 +762,8 @@ export function createStage(mountEl) {
 		const rs = zoom1.n * in1.c;
 		ctx.globalAlpha = a;
 		const zk = breathe(t, T.zoomBox);
-		halo("accent", "md", zk, ring(rx, ry, rs - 2, rs - 2, 2), 2);
-		glow("accent", "md", zk, () => box(rx, ry, rs - 2, rs - 2, C.accent, 2));
+		halo("accent", "md", zk, ring(rx, ry, rs - 2, rs - 2), 2);
+		glow("accent", "md", zk, () => outline(rx, ry, rs - 2, rs - 2, FRAME.now));
 		const o = tween(t, T.zoomOpen, motion.move, ease.outCubic);
 		if (o <= 0.003) {
 			ctx.globalAlpha = 1;
@@ -847,28 +876,29 @@ export function createStage(mountEl) {
 			const oc = mpos.c;
 			const ox = mpos.x + w.j * oc;
 			const oy = mpos.y + w.i * oc;
-			ctx.globalAlpha = show * 0.12;
-			ctx.fillStyle = C.accent;
-			ctx.fillRect(wx, wy, 3 * c - 2, 3 * c - 2);
-			// 창과 출력 칸이 "지금" 계산 중인 것: 숨 쉬듯 빛나고, 합이 출력 칸에 들어가는 순간 번쩍인다
+			// 창과 출력 칸이 "지금" 계산 중인 것: 숨 쉬듯 빛나고, 합이 출력 칸에 들어가는 순간 번쩍인다.
+			// 창은 입력 위에 겹쳐 놓은 kernel 이라 강조 상자의 배경색까지 깐다 (픽셀 밝기는 비쳐 보인다)
 			const now = breathe(t, SLOW[0].at);
 			ctx.globalAlpha = show;
-			halo("accent", "md", now, ring(wx, wy, 3 * c - 2, 3 * c - 2, 3), 2);
+			tint(wx, wy, 3 * c - 2, 3 * c - 2, FRAME.now);
+			halo("accent", "md", now, ring(wx, wy, 3 * c - 2, 3 * c - 2, BOLD), 2);
 			glow("accent", "md", now, () =>
-				box(wx, wy, 3 * c - 2, 3 * c - 2, C.accent, 3),
+				outline(wx, wy, 3 * c - 2, 3 * c - 2, FRAME.now, BOLD),
 			);
 			if (focus >= 0) {
 				const fm = Math.floor(focus / 3);
 				const fn = focus % 3;
-				box(wx + fn * c, wy + fm * c, c - 2, c - 2, C.fg, 2);
+				outline(wx + fn * c, wy + fm * c, c - 2, c - 2, FRAME.sub);
 			}
 			ctx.globalAlpha = show * 0.55;
 			line(wx + 3 * c - 2, wy, ox, oy, C.accent);
 			line(wx + 3 * c - 2, wy + 3 * c - 2, ox, oy + oc - 2, C.accent);
 			ctx.globalAlpha = show;
 			const ok = now + flash(t, slowFill);
-			halo("accent", "md", ok, ring(ox, oy, oc - 2, oc - 2, 2), 2);
-			glow("accent", "md", ok, () => box(ox, oy, oc - 2, oc - 2, C.accent, 2));
+			halo("accent", "md", ok, ring(ox, oy, oc - 2, oc - 2), 2);
+			glow("accent", "md", ok, () =>
+				outline(ox, oy, oc - 2, oc - 2, FRAME.now),
+			);
 			ctx.globalAlpha = 1;
 		}
 
@@ -1126,10 +1156,10 @@ export function createStage(mountEl) {
 				along(t, mapKeys[k], motion.move, mpos);
 				rects.push([mpos.x + j * mpos.c, mpos.y + i * mpos.c, mpos.c - 1]);
 			}
-			for (const [x, y, s] of rects) {
-				halo("accent", "md", now, ring(x, y, s, s, 2), 2);
-				glow("accent", "sm", now, () => box(x, y, s, s, C.accent, 2));
-			}
+			rects.forEach(([x, y, s]) => {
+				halo("accent", "md", now, ring(x, y, s, s), 2);
+				glow("accent", "sm", now, () => outline(x, y, s, s, FRAME.now));
+			});
 			ctx.globalAlpha = 1;
 		}
 		// 03 ReLU 표시
@@ -1199,14 +1229,14 @@ export function createStage(mountEl) {
 		}
 		const morphGone = 1 - tween(t, T.morph, 0.4);
 		ctx.globalAlpha = a * morphGone;
-		halo("accent", "sm", 0.7, ring(rx, ry, rs - 1, rs - 1, 2));
-		glow("accent", "md", 0.7, () => box(rx, ry, rs - 1, rs - 1, C.accent, 2));
+		halo("accent", "sm", 0.7, ring(rx, ry, rs - 1, rs - 1));
+		glow("accent", "md", 0.7, () => outline(rx, ry, rs - 1, rs - 1, FRAME.now));
 		if (active >= 0) {
+			// 지금 처리 중인 2x2 블록: 강조 상자 (accent 테두리 + 배경색). 확대 창의 블록 틀과 같은 것을 가리킨다
 			const bx = rx + (active % 2) * 2 * m0.c;
 			const by = ry + (active >> 1) * 2 * m0.c;
-			ctx.fillStyle = C.accent;
-			ctx.globalAlpha = a * morphGone * 0.25;
-			ctx.fillRect(bx, by, 2 * m0.c - 1, 2 * m0.c - 1);
+			tint(bx, by, 2 * m0.c - 1, 2 * m0.c - 1, FRAME.now);
+			outline(bx, by, 2 * m0.c - 1, 2 * m0.c - 1, FRAME.now);
 		}
 		ctx.globalAlpha = 1;
 		// 블록 사이를 조금 더 띄워 2x2 묶음이 보이게 한다
@@ -1238,9 +1268,15 @@ export function createStage(mountEl) {
 					// (굵은 글자와 위 "max" 가 색 없이도 뜻을 말한다)
 					const lit = flash(t, T.blocks[b] + POOL_PICK);
 					ctx.globalAlpha = a * o;
-					halo(PICK, "md", 0.6 + 1.4 * lit, ring(cx, cy, cw - 2, ch - 2, 3), 2);
+					halo(
+						PICK,
+						"md",
+						0.6 + 1.4 * lit,
+						ring(cx, cy, cw - 2, ch - 2, BOLD),
+						2,
+					);
 					glow(PICK, "sm", 1 + lit, () =>
-						box(cx, cy, cw - 2, ch - 2, C.green, 3),
+						outline(cx, cy, cw - 2, ch - 2, FRAME.pick, BOLD),
 					);
 				}
 			}
@@ -1250,7 +1286,9 @@ export function createStage(mountEl) {
 			const bx = ix + (active % 2) * 2 * cw + gapX((active % 2) * 2);
 			const by = insetY + (active >> 1) * 2 * ch + gapY((active >> 1) * 2);
 			ctx.globalAlpha = a;
-			box(bx - 4, by - 4, 2 * cw + 6, 2 * ch + 6, C.fg, 1);
+			// 지금 비교하는 2x2 묶음. 작은 map 의 accent 블록과 같은 것이라 같은 색이다. 안쪽 자리는 얇은 선일 때와
+			// 같고(묶음에서 4px. 뽑힌 칸의 green 틀과 1px 떨어진다) 선은 그 바깥으로 굵어진다
+			outline(bx - 4, by - 4, 2 * cw + 6, 2 * ch + 6, FRAME.now);
 		}
 		// 결과 2x2
 		const resA = a * fade(t, T.blocks[0] - 0.2);
@@ -1290,9 +1328,9 @@ export function createStage(mountEl) {
 				const lit = flash(t, T.blocks[b] + 0.35);
 				if (lit > 0.003) {
 					ctx.globalAlpha = resA * lit;
-					halo(PICK, "md", 1, ring(cx, cy, inset4.cw - 2, inset4.ch - 2, 2));
+					halo(PICK, "md", 1, ring(cx, cy, inset4.cw - 2, inset4.ch - 2));
 					glow(PICK, "sm", 1 + lit, () =>
-						box(cx, cy, inset4.cw - 2, inset4.ch - 2, C.green, 2),
+						outline(cx, cy, inset4.cw - 2, inset4.ch - 2, FRAME.pick),
 					);
 				}
 			}
@@ -1343,8 +1381,10 @@ export function createStage(mountEl) {
 			const mx = m0.x + (CONV / 4) * c + pc * c;
 			const my = m0.y + (CONV / 4) * c + pr * c;
 			// 확대 창의 결과(green)와 같은 것을 가리키므로 같은 색
-			halo(PICK, "sm", 1, ring(mx, my, 2 * c - g, 2 * c - g, 2));
-			glow(PICK, "sm", 1, () => box(mx, my, 2 * c - g, 2 * c - g, C.green, 2));
+			halo(PICK, "sm", 1, ring(mx, my, 2 * c - g, 2 * c - g));
+			glow(PICK, "sm", 1, () =>
+				outline(mx, my, 2 * c - g, 2 * c - g, FRAME.pick),
+			);
 		}
 		ctx.globalAlpha = gone * fade(t, T.flatten + 1.2);
 		text("v · 144", col.x, col.y - 16, C.dim);

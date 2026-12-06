@@ -96,10 +96,40 @@
   --xk-box-pad-x: 10px; /* 편 안의 작은 상자 · 카드 · 표 칸의 좌우 여백 */
   --xk-box-pad-y: 6px; /* 같은 상자의 위아래 여백 */
   --xk-box-pad: var(--xk-box-pad-y) var(--xk-box-pad-x); /* padding 한 번에 쓸 때 */
+  /* 좁은 칸의 좌우 여백. 폭이 배치로 고정된 칸에서, 최소 글자 크기(--xk-size-small)인 가장 긴 내용이
+     --xk-box-pad-x 로는 들어가지 않을 때만 쓴다. 테두리 바깥선에서 글자까지가 --xk-gap(8px)이 되는 값이고
+     이보다 좁히지 않는다. 위아래는 --xk-box-pad-y 그대로다 */
+  --xk-box-pad-tight-x: 7px;
   --xk-mark: 4px; /* 강조 줄 왼쪽 막대 두께 */
   --xk-leading: 1.4; /* 본문 줄 높이 */
   --xk-leading-code: 1.6; /* 코드 · 로그 줄 높이 */
   --xk-tracking: -0.01em; /* 큰 글자(제목, 캡션) 자간 */
+
+  /* 박스: 편이 그리는 요소 · 오브젝트 상자 (kit/README.md "박스" 절). kit 부품의 선(화면 틀, 코드 창, 로그,
+     구분선)은 위의 --xk-border 그대로이고, 요소 상자만 이 값들을 쓴다.
+       평소: 테두리 = 종류 색을 --xk-box-dim 만큼 남기고 바탕과 섞은 색. 배경 없음, glow 없음
+       강조: 테두리 = 강조색 그대로. 배경 = 강조색 × --xk-box-fill-alpha. glow 는 기존 규칙대로
+     CSS 는 kit.css 의 .xk-box, JS 는 kit.js 의 boxStyle · putBox · drawBox 가 같은 식으로 계산한다.
+     색이 아닌 숫자 토큰이라 :root 한 곳에만 둔다. 아래 대비 수치는 편이 쓰는 다크 팔레트로 계산한 값이다 */
+  --xk-box-border: 2px; /* 요소 상자 테두리 굵기 */
+  /* 평소 테두리에 남기는 종류 색의 비율 (0..1). 나머지는 바탕색이다. 0.65 는 가장 어두운 종류 색인
+     회색(dim)의 평소 테두리가 바탕 대비 3.04:1 로 3:1(WCAG 1.4.11 비텍스트 대비)을 넘는 값이다.
+     0.6 이면 회색 2.73:1 · accent 2.88:1 · indigo 2.99:1 로 모자란다 */
+  --xk-box-dim: 0.65;
+  /* 강조된 상자에 까는 배경색의 불투명도 (0..1). 0.16 이 한계다: 가장 밝은 yellow 를 깔았을 때 그 위의
+     dim 글자가 4.57:1 이고, 0.18 이면 4.30:1 로 WCAG AA(4.5:1) 아래로 내려간다 */
+  --xk-box-fill-alpha: 0.16;
+  /* 얇은 선보다 굵어진 만큼. 상자는 box-sizing: border-box 라 바깥 크기는 그대로이고 안쪽이 이만큼 줄어든다.
+     안쪽 여백 · 안쪽 absolute 좌표에서 이만큼 빼면 글자 자리가 얇은 테두리 때와 같다 */
+  --xk-box-grow: calc(var(--xk-box-border) - var(--xk-border));
+  /* --xk-box-pad 에서 굵어진 만큼 뺀 안쪽 여백. 테두리 바깥선에서 글자까지의 거리가 얇은 테두리 때와 같다 */
+  --xk-box-pad-thick-x: calc(var(--xk-box-pad-x) - var(--xk-box-grow));
+  --xk-box-pad-thick-y: calc(var(--xk-box-pad-y) - var(--xk-box-grow));
+  --xk-box-pad-thick: var(--xk-box-pad-thick-y) var(--xk-box-pad-thick-x);
+  /* 좁은 칸(--xk-box-pad-tight-x)의 굵은 테두리용 좌우 여백 */
+  --xk-box-pad-thick-tight-x: calc(
+    var(--xk-box-pad-tight-x) - var(--xk-box-grow)
+  );
 
   /* 스테이지 좌표계 (명세 5절 고정값. 디자인 값이 아니므로 바꾸지 않는다. kit.js 의 STAGE 와 같다) */
   --xk-stage-width: 1920px;

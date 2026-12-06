@@ -7,7 +7,6 @@
  * seek 가 건드리는 속성은 매번 전부 다시 쓴다 (kit 의 put 은 실제로 DOM 에 쓴 값만 기억한다).
  */
 import {
-	alphaColor,
 	applyAppear,
 	clamp,
 	createCodePane,
@@ -26,6 +25,7 @@ import {
 	progress,
 	pulse,
 	put,
+	putBox,
 	readTheme,
 	setupCanvas,
 	tween,
@@ -424,6 +424,21 @@ const COMP_DEF = {
 const COMP_KEYS = Object.keys(COMP_DEF);
 // 구성 요소의 강조색 (§14 의미색): etcd 는 저장소(cyan), controller · scheduler 는 지금 일하는 것(주황)
 const COMP_HUE = { etcd: "cyan", cm: "accent", sched: "accent" };
+// 상자의 종류 색 (kit/README.md "박스"). 같은 종류는 이 편에서 늘 같은 색이고, 평소에는 이 색을 낮춘 테두리만 보인다.
+// 상태 색(green · red · yellow)과 accent 는 종류 색으로 쓰지 않는다. 강조될 때의 색은 따로 정한다 (COMP_HUE 등).
+// Pod 는 상태(Pending yellow · Running green · Terminating red · endpoint green)가 주인공이라 종류 색 없이
+// 회색(dim)으로 둔다. pink 는 red 상태(NotReady · Terminating · 제외)와 헷갈려서 이 편에서는 쓰지 않는다.
+// 종류가 없는 명령형 카드도 회색이다
+const KIND = {
+	plane: "violet", // control plane 틀과 그 안에서 일하는 구성 요소 (controller-manager · scheduler)
+	path: "cyan", // 데이터가 머물거나 지나는 곳 (§14 의 cyan): etcd, kube-apiserver, Service
+	node: "indigo", // node (Pod 를 돌리는 기계)
+	pod: "dim", // Pod. client Pod 와 scheduler 의 후보 칸도 Pod 다
+	input: "blue", // 내가 적어 보내는 것 (§14 의 blue): 선언형 카드, kubectl 로 보내는 파일 조각
+};
+const COMP_KIND = { etcd: KIND.path, cm: KIND.plane, sched: KIND.plane };
+// NotReady 가 초점에서 벗어난 뒤에도 남는 node 배경색의 세기 (0..1). 상태는 그대로지만 "지금 봐야 할 것" 은 아니다
+const NODE_DOWN_FILL = 0.5;
 const DOT_R = 5;
 const BEAT_R = 3;
 
@@ -449,11 +464,16 @@ export function createStage(mountEl) {
 	const END_MAIN = S.recap + MO.exit;
 
 	// ───────── 배치 (main 안 px) ─────────
-	// 상자 안쪽 여백은 theme 토큰(--xk-box-pad · --xk-border)에서 읽는다. 상자는 내용 크기에 맞추고,
-	// node 세 칸과 control plane 이 main 폭을 다 쓰도록 남는 폭은 상자 사이 간격으로 나눈다
+	// 상자 안쪽 여백은 theme 토큰(--xk-box-pad-thick · --xk-box-border)에서 읽는다. 상자는 내용 크기에 맞추고,
+	// node 세 칸과 control plane 이 main 폭을 다 쓰도록 남는 폭은 상자 사이 간격으로 나눈다.
+	// 요소 상자는 테두리가 굵은 만큼(BOX.grow) 안쪽 여백을 줄여서, 바깥선에서 내용까지의 거리(INSET)는
+	// 얇은 테두리 때와 같다
 	const SP = theme.space;
-	const INSET = SP.border + SP.boxPadX; // 테두리 바깥선에서 안쪽 내용까지 (가로)
-	const INSET_Y = SP.border + SP.boxPadY; // (세로)
+	const BOX = theme.box;
+	const PAD_X = SP.boxPadX - BOX.grow; // --xk-box-pad-thick-x
+	const PAD_Y = SP.boxPadY - BOX.grow; // --xk-box-pad-thick-y
+	const INSET = BOX.border + PAD_X; // 테두리 바깥선에서 안쪽 내용까지 (가로)
+	const INSET_Y = BOX.border + PAD_Y; // (세로)
 	// 윗선에 얹은 제목(.xk-pane-title)의 아래 절반 + 테두리. 제목이 있는 상자는 위쪽을 이만큼 비운다
 	const TITLE_GAP = Math.round(
 		(theme.size.small * theme.leading) / 2 + SP.border,
@@ -497,7 +517,8 @@ export function createStage(mountEl) {
 	const POD_H = BOX2;
 	const NODE_Y = PEND_Y + POD_H + 22;
 	// node 안: 제목 → kubelet 줄 → Pod 두 칸. 칸 높이는 장면 전체에서 한 node 에 앉는 Pod 의 최대 수(2)로 정한다
-	const NODE_LINE_Y = TITLE_GAP - SP.border;
+	// node 상자의 안쪽(테두리 안) 기준 좌표라 굵은 테두리만큼 뺀다. 바깥선 기준으로는 TITLE_GAP 그대로다
+	const NODE_LINE_Y = TITLE_GAP - BOX.border;
 	const SLOT_DY = [TITLE_GAP + LINE + SP.boxPadY];
 	SLOT_DY.push(SLOT_DY[0] + POD_H + SP.gap);
 	const NODE_H = SLOT_DY[1] + POD_H + INSET_Y;
@@ -706,7 +727,15 @@ export function createStage(mountEl) {
 	const promptOut = node(prompt, "span", "k8s-out");
 
 	// 01: 명령형과 선언형
-	const cardL = box(main, "k8s-box k8s-card", 0, CARD.y, CARD.wL, CARD.h);
+	// 종류 색이 없는 상자라 kit 의 기본 회색 테두리다
+	const cardL = box(
+		main,
+		"xk-box k8s-box k8s-card",
+		0,
+		CARD.y,
+		CARD.wL,
+		CARD.h,
+	);
 	title(cardL, "명령형 · imperative");
 	const cardLLines = IMPERATIVE.map((line) => {
 		const row = node(cardL, "div", "k8s-card-cmd");
@@ -722,7 +751,7 @@ export function createStage(mountEl) {
 	);
 	const cardR = box(
 		main,
-		"k8s-box k8s-card",
+		"xk-box k8s-box k8s-card",
 		W - CARD.wR,
 		CARD.y,
 		CARD.wR,
@@ -762,24 +791,46 @@ export function createStage(mountEl) {
 
 	// 02~05: 클러스터. 06 에서 통째로 사라진다
 	const cluster = node(main, "div", "k8s-cluster");
-	const cpBox = box(cluster, "k8s-box k8s-cp", CP.x, CP.y, CP.w, CP.h);
+	// 늘 평소 모양인 상자는 종류 색 class 만 붙인다 (t 에 따라 바뀌는 상자는 seek 에서 putBox 로 쓴다)
+	const cpBox = box(
+		cluster,
+		`xk-box xk-box-${KIND.plane} k8s-box k8s-cp`,
+		CP.x,
+		CP.y,
+		CP.w,
+		CP.h,
+	);
 	title(cpBox, "control plane");
 	const comps = {};
 	for (const k of COMP_KEYS) {
 		const c = COMP[k];
-		const el = box(cluster, "k8s-box k8s-comp", c.x, COMP_Y, c.w, COMP_H);
+		const el = box(
+			cluster,
+			"xk-box k8s-box k8s-comp",
+			c.x,
+			COMP_Y,
+			c.w,
+			COMP_H,
+		);
 		node(el, "div", "k8s-comp-name", c.name);
 		const act = node(el, "div", "k8s-comp-act");
 		comps[k] = { el, act };
 	}
-	const bar = box(cluster, "k8s-box k8s-bar", BAR.x, BAR.y, BAR.w, BAR.h);
+	const bar = box(
+		cluster,
+		"xk-box k8s-box k8s-bar",
+		BAR.x,
+		BAR.y,
+		BAR.w,
+		BAR.h,
+	);
 	node(bar, "span", "k8s-bar-name", "kube-apiserver");
 	node(bar, "span", "k8s-bar-note", "모든 요청과 watch 가 지나는 곳");
 
 	const nodes = NODES.map((name, i) => {
 		const el = box(
 			cluster,
-			"k8s-box k8s-node",
+			"xk-box k8s-box k8s-node",
 			NODE_X[i],
 			NODE_Y,
 			NODE_W,
@@ -789,7 +840,7 @@ export function createStage(mountEl) {
 		const ready = title(el, "", " k8s-title-r");
 		const line = node(el, "div", "k8s-node-line");
 		line.style.top = px(NODE_LINE_Y);
-		line.style.left = px(SP.boxPadX);
+		line.style.left = px(PAD_X);
 		return { el, ready, line };
 	});
 	// Pod 가 앉을 수 있는 빈자리. 장식이라 faint 점선만 그리고 글자 · glow 는 없다. Pod 카드가 위를 덮는다
@@ -801,7 +852,7 @@ export function createStage(mountEl) {
 	);
 	// scheduler 후보 칸 (node 마다 하나, 판마다 자리를 옮긴다). Pod 카드처럼 두 줄: 후보 Pod 이름, 판정
 	const ghosts = NODES.map(() => {
-		const el = box(cluster, "k8s-ghost", 0, 0, POD_W, POD_H);
+		const el = box(cluster, "xk-box k8s-ghost", 0, 0, POD_W, POD_H);
 		return {
 			el,
 			name: node(el, "div", "k8s-ghost-name"),
@@ -824,7 +875,8 @@ export function createStage(mountEl) {
 	// 05: client 와 Service
 	const client = box(
 		cluster,
-		"k8s-box k8s-client",
+		// client 도 Pod 라 종류 색 class 없이 kit 의 기본 회색이다 (KIND.pod)
+		"xk-box k8s-box k8s-client",
 		CLIENT.x,
 		CLIENT.y,
 		CLIENT.w,
@@ -832,7 +884,14 @@ export function createStage(mountEl) {
 	);
 	node(client, "div", "k8s-fg", "client Pod");
 	node(client, "div", "k8s-dim", "curl http://web");
-	const svc = box(cluster, "k8s-box k8s-svc", SVC.x, SVC.y, SVC.w, SVC.h);
+	const svc = box(
+		cluster,
+		"xk-box k8s-box k8s-svc",
+		SVC.x,
+		SVC.y,
+		SVC.w,
+		SVC.h,
+	);
 	const svcHead = node(svc, "div", "k8s-svc-head");
 	node(svcHead, "span", "k8s-svc-kind", "Service/");
 	node(svcHead, "span", "k8s-fg", SERVICE.name);
@@ -842,7 +901,7 @@ export function createStage(mountEl) {
 	// Pod 상자
 	const pods = {};
 	for (const p of PODS) {
-		const el = box(cluster, "k8s-pod is-absent", 0, 0, POD_W, POD_H);
+		const el = box(cluster, "xk-box k8s-pod is-absent", 0, 0, POD_W, POD_H);
 		node(el, "div", "k8s-pod-name", podName(p));
 		const st = node(el, "div", "k8s-pod-st");
 		const phase = node(st, "span", "k8s-pod-phase");
@@ -851,7 +910,7 @@ export function createStage(mountEl) {
 	}
 
 	// kubectl 로 보내는 파일 조각
-	const flyer = box(main, "k8s-flyer", 0, 0);
+	const flyer = box(main, "xk-box k8s-flyer", 0, 0);
 
 	const front = setupCanvas(main, {
 		width: W,
@@ -1109,10 +1168,13 @@ export function createStage(mountEl) {
 		legendRows.forEach((row, i) => {
 			applyAppear(row, t, TL.legend + i * 0.3, end);
 		});
-		// 선언형 상자는 01 의 "지금 봐야 할 것" 이다 (주황). 안의 값(replicas · image)은 내가 적어 넣는
-		// 원하는 상태(입력)라 blue 다. 코드 창의 replicas 줄이 강조될 때 숫자가 한 번 반짝인다
-		put(cardR, "borderColor", lg > 0 ? C.accent : C.lineStrong);
-		put(cardR, "boxShadow", glowShadow("accent", "lg", lg));
+		// 선언형 상자는 01 의 "지금 봐야 할 것" 이다 (주황 테두리 · 배경색 · lg glow). 안의 값(replicas · image)은
+		// 내가 적어 넣는 원하는 상태(입력)라 blue 다. 코드 창의 replicas 줄이 강조될 때 숫자가 한 번 반짝인다
+		putBox(cardR, KIND.input, lg > 0 ? 1 : 0, {
+			hot: "accent",
+			glow: lg,
+			glowSize: "lg",
+		});
 		put(
 			cardRVal,
 			"textShadow",
@@ -1123,16 +1185,16 @@ export function createStage(mountEl) {
 	function drawComp(t, k, i, lg) {
 		const { el, act } = comps[k];
 		applyAppear(el, t, TL.clusterIn + 0.15 + i * MO.stagger);
-		// 색은 "지금 강조 중인가(초점 · 메시지 도착)" 로만 고르고, pulse · flash 는 glow 세기에만 쓴다.
+		// 평소에는 종류 색을 낮춘 테두리만 보인다. 초점일 때는 강조색 테두리와 배경색이 켜져 있고(pulse 는 glow
+		// 세기에만 쓴다), 메시지가 도착한 순간에는 flash 만큼 강조색 쪽으로 갔다가 돌아온다.
 		// 강조색은 구성 요소의 뜻을 따른다: etcd 는 저장소라 cyan, 일하는 controller · scheduler 는 주황
 		const hue = COMP_HUE[k];
 		const f = flash(t, arrivals[k] || []);
-		put(el, "borderColor", lg > 0 || f > 0 ? C[hue] : C.lineStrong);
-		put(
-			el,
-			"boxShadow",
-			lg > 0 ? glowShadow(hue, "lg", lg) : glowShadow(hue, "md", f),
-		);
+		putBox(el, COMP_KIND[k], lg > 0 ? 1 : f, {
+			hot: hue,
+			glow: lg > 0 ? lg : f,
+			glowSize: lg > 0 ? "lg" : "md",
+		});
 		const loop = k === "cm" && LOOPS.find((l) => t >= l.from && t < l.to);
 		if (loop) {
 			let on = 0;
@@ -1164,12 +1226,10 @@ export function createStage(mountEl) {
 		applyAppear(bar, t, TL.clusterIn + 0.35);
 		// kube-apiserver 는 모든 요청이 지나는 길이라 cyan 이다 (메시지 점과 같은 색)
 		const f = flash(t, arrivals.bar || []);
-		put(bar, "borderColor", lg > 0 || f > 0 ? C.cyan : C.lineStrong);
-		put(
-			bar,
-			"boxShadow",
-			lg > 0 ? glowShadow("cyan", "lg", lg) : glowShadow("cyan", "md", f),
-		);
+		putBox(bar, KIND.path, lg > 0 ? 1 : f, {
+			glow: lg > 0 ? lg : f,
+			glowSize: lg > 0 ? "lg" : "md",
+		});
 	}
 
 	function drawNode(t, i, lg) {
@@ -1179,20 +1239,15 @@ export function createStage(mountEl) {
 		for (const s of slots) if (s.i === i) applyAppear(s.el, t, nodeIn);
 		const dead = i === 1 && t >= TL.nodeDown;
 		const notReady = i === 1 && t >= TL.notReady;
-		// 멈춘 node 는 테두리가 점선으로 흐려진다. API 가 NotReady 를 알게 되면 red 로 빛난다
+		// 멈춘 node 는 종류 색을 잃고 회색 점선이 된다. API 가 NotReady 를 알게 되면 red 테두리와 배경색이 켜지고,
+		// 초점이 다른 곳으로 옮겨 간 뒤에도 NotReady 인 동안 red 테두리와 옅은 배경색(NODE_DOWN_FILL)은 남는다
 		put(n.el, "borderStyle", dead && !notReady ? "dashed" : "solid");
-		put(
-			n.el,
-			"borderColor",
-			notReady ? alphaColor(C.red, 0.85) : dead ? C.faint : C.lineStrong,
-		);
-		put(
-			n.el,
-			"boxShadow",
-			lg > 0
-				? glowShadow("red", "lg", lg)
-				: glowShadow("red", "md", notReady ? flash(t, TL.notReady) : 0),
-		);
+		putBox(n.el, dead ? "dim" : KIND.node, notReady ? 1 : 0, {
+			hot: "red",
+			fill: !notReady ? 0 : lg > 0 ? 1 : NODE_DOWN_FILL,
+			glow: lg > 0 ? lg : notReady ? flash(t, TL.notReady) : 0,
+			glowSize: lg > 0 ? "lg" : "md",
+		});
 		put(n.ready, "text", notReady ? "NotReady" : "Ready");
 		// 늘 그대로인 Ready 는 회색으로 두고, 바뀐 NotReady 만 색을 쓴다
 		put(
@@ -1240,9 +1295,8 @@ export function createStage(mountEl) {
 				put(g.el, "transform", "none");
 				put(g.name, "text", "");
 				put(g.text, "text", "");
-				put(g.el, "class", "k8s-ghost");
-				put(g.el, "borderColor", "");
-				put(g.el, "boxShadow", glowShadow("green", "md", 0));
+				put(g.el, "class", "xk-box k8s-ghost");
+				putBox(g.el, KIND.pod, 0, { hot: "green", base: "bg", glow: 0 });
 				return;
 			}
 			const at = ghostAt(r, n);
@@ -1270,15 +1324,17 @@ export function createStage(mountEl) {
 			put(
 				g.el,
 				"class",
-				`k8s-ghost${cut ? " is-cut" : " is-pass"}${picked ? " is-pick" : ""}`,
+				`xk-box k8s-ghost${cut ? " is-cut" : " is-pass"}${picked ? " is-pick" : ""}`,
 			);
-			put(g.el, "borderColor", picked ? C.green : "");
-			put(
-				g.el,
-				"boxShadow",
+			// 후보 칸은 Pod 의 종류 색 점선이다. 제외한 칸은 red 테두리(상태)만, 고른 칸은 green 실선 테두리에
+			// 배경색과 glow 까지 켠다. 바탕(bg)을 채워 뒤의 빈자리 점선을 가린다
+			putBox(g.el, KIND.pod, cut || picked ? 1 : 0, {
+				hot: cut ? "red" : "green",
+				base: "bg",
+				fill: picked ? 1 : 0,
 				// scheduler 상자가 lg 로 빛나는 중이라, 고른 칸은 flash 때도 lg 만큼 커지지 않게 한다
-				glowShadow("green", "md", picked ? 0.6 + 0.6 * flash(t, r.pick) : 0),
-			);
+				glow: picked ? 0.6 + 0.6 * flash(t, r.pick) : 0,
+			});
 		});
 	}
 
@@ -1324,16 +1380,13 @@ export function createStage(mountEl) {
 		const end = END_MAIN;
 		applyAppear(client, t, TL.clientIn, end);
 		applyAppear(svc, t, TL.svcIn, end);
-		// Service 는 요청이 지나는 경로라 cyan
-		put(svc, "borderColor", t >= TL.svcIn ? C.cyan : C.lineStrong);
+		// Service 는 요청이 지나는 경로라 cyan. 나타난 때부터 05 의 "지금 봐야 할 것" 이라 배경색이 깔려 있다
 		const hits = REQS.map((r) => r.mid);
-		put(
-			svc,
-			"boxShadow",
-			lg > 0
-				? glowShadow("cyan", "lg", lg)
-				: glowShadow("cyan", "md", flash(t, hits)),
-		);
+		putBox(svc, KIND.path, t >= TL.svcIn ? 1 : 0, {
+			base: "bg",
+			glow: lg > 0 ? lg : flash(t, hits),
+			glowSize: lg > 0 ? "lg" : "md",
+		});
 	}
 
 	function drawPod(t, k) {
@@ -1351,7 +1404,7 @@ export function createStage(mountEl) {
 		put(p.el, "visibility", on ? "inherit" : "hidden");
 		put(p.el, "opacity", num(on ? enter : 0));
 		put(p.el, "transform", `translate(${px(x)}, ${px(y)})`);
-		put(p.el, "class", `k8s-pod is-${state}`);
+		put(p.el, "class", `xk-box k8s-pod is-${state}`);
 
 		const nodeName = NODES[seat[k].node];
 		const TEXT = {
@@ -1381,24 +1434,19 @@ export function createStage(mountEl) {
 		const glow = tone ? glowShadow(tone, "sm", base + f) : "";
 		put(p.phase, "textShadow", state === "notready" ? "" : glow);
 		put(p.extra, "textShadow", state === "notready" ? glow : "");
-		// 05: Service 의 endpoint 인 Pod 는 green 테두리, 요청을 받는 순간 glow 만 반짝인다
+		// 평소에는 Pod 의 종류 색을 낮춘 테두리다. 바탕(bg)을 채워 뒤의 연결선과 빈자리 점선을 가린다.
+		// 05: Service 의 endpoint 인 Pod 는 green 테두리(선택됨)이고, 요청을 받는 순간 배경색과 glow 가 반짝인다.
+		// Terminating 은 red 점선 테두리(상태)이고, 지울 대상이 된 순간에만 배경색이 한 번 깔렸다 빠진다
 		const endpoint =
 			ENDPOINTS.includes(k) && t >= TL.endpoints && state === "running";
 		const hit = endpoint ? flash(t, hitsAt[k]) : 0;
-		put(
-			p.el,
-			"borderColor",
-			endpoint
-				? mixColor(C.lineStrong, C.green, 0.6)
-				: state === "terminating"
-					? alphaColor(C.red, 0.5)
-					: "",
-		);
-		put(
-			p.el,
-			"boxShadow",
-			glowShadow("green", "md", endpoint ? 0.25 + hit : 0),
-		);
+		const gone = state === "terminating";
+		putBox(p.el, KIND.pod, endpoint || gone ? 1 : 0, {
+			hot: gone ? "red" : "green",
+			base: "bg",
+			fill: gone ? flash(t, T.terminating) : hit,
+			glow: endpoint ? 0.25 + hit : 0,
+		});
 	}
 
 	function drawFlyer(t) {
@@ -1413,6 +1461,7 @@ export function createStage(mountEl) {
 			put(flyer, "opacity", "0");
 			put(flyer, "transform", "none");
 			put(flyer, "textShadow", glowShadow("blue", "md", 0));
+			putBox(flyer, KIND.input, 0, { base: "bg" });
 			return;
 		}
 		const p = ease.inOutCubic(progress(t, leg.at, leg.at + FLY_DUR));
@@ -1433,8 +1482,9 @@ export function createStage(mountEl) {
 			),
 		);
 		put(flyer, "transform", `translate(${px(x)}, ${px(y)}) scale(${num(s)})`);
-		// kubectl 이 보내는 요청(입력)이라 blue
+		// kubectl 이 보내는 요청(입력)이라 blue. 지금 움직이는 것이라 테두리가 종류 색 그대로이고 배경색이 깔린다
 		put(flyer, "textShadow", glowShadow("blue", "md", 1));
+		putBox(flyer, KIND.input, 1, { base: "bg" });
 	}
 
 	function drawRecap(t) {

@@ -31,15 +31,16 @@
     0 0 var(--xk-glow-r) var(--xk-glow-c);
 }
 
-/* 얇은 테두리 상자. 제목은 kit 의 .xk-pane-title 을 그대로 써서 윗선 위에 얹는다 */
+/* 요소 상자. 테두리 굵기 · 종류 색 · 강조 배경은 kit 의 .xk-box 와 putBox 가 정한다 (kit/README.md "박스").
+   종류 색은 stage.js 의 KIND 표에 있다. 테두리가 굵어진 만큼(--xk-box-grow) 안쪽 여백과 안쪽 absolute 좌표를
+   줄여서, 상자의 바깥 크기와 글자 자리는 얇은 테두리 때와 같다.
+   제목은 kit 의 .xk-pane-title 을 그대로 써서 윗선 위에 얹는다 */
 .k8s .k8s-box {
   position: absolute;
-  border: var(--xk-border) solid var(--xk-line-strong);
-  border-radius: var(--xk-radius);
 }
 /* 오른쪽에 얹는 제목 (node 의 Ready 상태) */
 .k8s .xk-pane-title.k8s-title-r {
-  right: calc(var(--xk-pane-pad) - var(--xk-gap));
+  right: calc(var(--xk-pane-pad) - var(--xk-gap) - var(--xk-box-grow));
   left: auto;
 }
 
@@ -67,9 +68,10 @@
 }
 
 /* ---------- 01 명령형과 선언형 ---------- */
-/* 안쪽 여백은 --xk-box-pad. 위쪽만 윗선에 얹은 제목의 아래 절반(--k8s-title-gap, stage.js 가 넣는다)을 비운다 */
+/* 안쪽 여백은 --xk-box-pad-thick. 위쪽만 윗선에 얹은 제목의 아래 절반(--k8s-title-gap, stage.js 가 넣는다)을 비운다 */
 .k8s .k8s-card {
-  padding: var(--k8s-title-gap) var(--xk-box-pad-x) var(--xk-box-pad-y);
+  padding: calc(var(--k8s-title-gap) - var(--xk-box-grow))
+    var(--xk-box-pad-thick-x) var(--xk-box-pad-thick-y);
 }
 /* 명령 세 줄과 선언 세 줄은 같은 줄 높이를 쓴다 */
 .k8s :is(.k8s-card-cmd, .k8s-card-key) {
@@ -84,9 +86,9 @@
 }
 .k8s .k8s-card-note {
   position: absolute;
-  right: var(--xk-box-pad-x);
-  bottom: var(--xk-box-pad-y);
-  left: var(--xk-box-pad-x);
+  right: var(--xk-box-pad-thick-x);
+  bottom: var(--xk-box-pad-thick-y);
+  left: var(--xk-box-pad-thick-x);
   padding-top: var(--xk-box-pad-x);
   border-top: var(--xk-border) solid var(--xk-line);
   color: var(--xk-dim);
@@ -113,9 +115,9 @@
   position: absolute;
   inset: 0;
 }
-/* 클러스터 안 작은 상자(구성 요소 · Pod · 후보 칸 · client · Service)는 28px 두 줄, 안쪽 여백 --xk-box-pad */
+/* 클러스터 안 작은 상자(구성 요소 · Pod · 후보 칸 · client · Service)는 28px 두 줄, 안쪽 여백 --xk-box-pad-thick */
 .k8s .k8s-comp {
-  padding: var(--xk-box-pad);
+  padding: var(--xk-box-pad-thick);
   font-size: var(--xk-size-body);
   line-height: var(--k8s-line);
   white-space: nowrap;
@@ -130,13 +132,13 @@
 .k8s .k8s-comp-act.is-event {
   color: var(--xk-fg);
 }
-/* 폭은 이어 주는 상자들이 정한다. 글자는 가운데에 두고 위아래만 --xk-box-pad 로 채운다 */
+/* 폭은 이어 주는 상자들이 정한다. 글자는 가운데에 두고 위아래만 --xk-box-pad-thick 으로 채운다 */
 .k8s .k8s-bar {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 3ch;
-  padding: var(--xk-box-pad);
+  padding: var(--xk-box-pad-thick);
   font-size: var(--xk-size-body);
   line-height: var(--k8s-line);
   white-space: nowrap;
@@ -147,7 +149,7 @@
 .k8s .k8s-bar-note {
   color: var(--xk-dim);
 }
-/* 자리(top · left)는 stage.js 가 제목 아래 · --xk-box-pad-x 로 넣는다 */
+/* 자리(top · left)는 stage.js 가 제목 아래 · --xk-box-pad-thick-x 로 넣는다 */
 .k8s .k8s-node-line {
   position: absolute;
   font-size: var(--xk-size-body);
@@ -155,20 +157,21 @@
   white-space: nowrap;
 }
 
-/* node 안 빈자리. 장식이라 faint 점선만 쓴다 (글자 · glow 없음) */
+/* node 안 빈자리. 요소가 아니라 자리 표시(장식)라 굵은 요소 상자(.xk-box)로 바꾸지 않고 얇은 faint 점선
+   그대로 둔다 (글자 · glow 없음) */
 .k8s .k8s-slot {
   position: absolute;
   border: var(--xk-border) dashed var(--xk-faint);
   border-radius: var(--xk-radius-sm);
 }
 
-/* scheduler 후보 칸: 빈자리 위에 Pod 카드 꼴(후보 Pod 이름, 판정)로 나타난다 */
+/* scheduler 후보 칸: 빈자리 위에 Pod 카드 꼴(후보 Pod 이름, 판정)로 나타난다.
+   아직 정해지지 않은 후보라 점선이다. 테두리 색과 바탕(뒤의 빈자리 점선을 가린다)은 stage.js 의 putBox 가 넣는다 */
 .k8s .k8s-ghost {
   position: absolute;
-  padding: var(--xk-box-pad);
-  border: var(--xk-border) dashed var(--xk-line-strong);
+  padding: var(--xk-box-pad-thick);
+  border-style: dashed;
   border-radius: var(--xk-radius-sm);
-  background: var(--xk-bg);
   color: var(--xk-dim);
   font-size: var(--xk-size-body);
   line-height: var(--k8s-line);
@@ -177,17 +180,15 @@
 .k8s .k8s-ghost-text {
   color: var(--xk-fg);
 }
-/* 판정 글자는 §14 의미색: 통과 · 선택 green, 제외 red. 색만으로 구분하지 않도록 글자와 테두리 모양(점선 · 실선)도 다르다 */
+/* 판정 글자는 §14 의미색: 통과 · 선택 green, 제외 red. 색만으로 구분하지 않도록 글자와 테두리 모양(점선 · 실선)도 다르다.
+   제외한 칸의 red 테두리도 stage.js 가 넣는다 */
 .k8s .k8s-ghost.is-pass .k8s-ghost-text {
   color: var(--xk-green);
-}
-.k8s .k8s-ghost.is-cut {
-  border-color: color-mix(in srgb, var(--xk-red) 50%, transparent);
 }
 .k8s .k8s-ghost.is-cut .k8s-ghost-text {
   color: var(--xk-red);
 }
-/* 고른 칸은 실선. 테두리 색(green)과 glow 는 stage.js 가 넣는다 */
+/* 고른 칸은 실선. 테두리 색(green) · 배경색 · glow 는 stage.js 가 넣는다 */
 .k8s .k8s-ghost.is-pick {
   border-style: solid;
 }
@@ -211,12 +212,11 @@
 }
 
 /* ---------- Pod ---------- */
+/* 테두리 색과 바탕(뒤의 연결선 · 빈자리 점선을 가린다)은 stage.js 의 putBox 가 넣는다 */
 .k8s .k8s-pod {
   position: absolute;
-  padding: var(--xk-box-pad);
-  border: var(--xk-border) solid var(--xk-line-strong);
+  padding: var(--xk-box-pad-thick);
   border-radius: var(--xk-radius-sm);
-  background: var(--xk-bg);
   font-size: var(--xk-size-body);
   line-height: var(--k8s-line);
   white-space: nowrap;
@@ -258,11 +258,11 @@
 }
 
 /* ---------- 05 client 와 Service ---------- */
-/* 바탕을 채워 뒤를 지나는 연결선을 가린다 */
+/* 바탕을 채워 뒤를 지나는 연결선을 가린다 (Service 는 stage.js 의 putBox 가 같은 바탕 위에 배경색을 섞어 넣는다) */
 .k8s .k8s-client,
 .k8s .k8s-svc {
-  padding: var(--xk-box-pad);
-  background: var(--xk-bg);
+  --xk-box-base: var(--xk-bg);
+  padding: var(--xk-box-pad-thick);
   font-size: var(--xk-size-body);
   line-height: var(--k8s-line);
   white-space: nowrap;
@@ -272,13 +272,11 @@
   color: var(--xk-cyan);
 }
 
-/* kubectl 로 보내는 파일 조각. 요청(입력)이라 blue */
+/* kubectl 로 보내는 파일 조각. 요청(입력)이라 blue. 테두리 색과 배경색은 stage.js 의 putBox 가 넣는다 */
 .k8s .k8s-flyer {
   position: absolute;
-  padding: 2px 10px;
-  border: var(--xk-border) solid var(--xk-blue);
+  padding: calc(2px - var(--xk-box-grow)) calc(10px - var(--xk-box-grow));
   border-radius: var(--xk-radius-sm);
-  background: var(--xk-bg);
   color: var(--xk-blue);
   font-size: var(--xk-size-small);
   line-height: 1.4;

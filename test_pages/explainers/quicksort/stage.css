@@ -8,15 +8,16 @@
 }
 
 /* ---------- 값 상자 ---------- */
+/* 요소 상자. 테두리 굵기(--xk-box-border) · 모서리 · 종류 색 · 강조 배경색은 kit 의 .xk-box 와 stage.js 의
+   putBox 가 정한다 (kit/README.md "박스". 종류 색은 stage.js 의 KIND 표). 여기서는 자리와 글자만 정한다.
+   전에도 2px 이었고 숫자를 칸 가운데에 두므로 안쪽 여백 보정(--xk-box-grow)은 없다.
+   바탕(뒤의 포인터 선 · index 숫자를 가린다)도 putBox 가 채운다 */
 .qs .qs-box {
   position: absolute;
   top: 0;
   left: 0;
   display: grid;
   place-items: center;
-  border: 2px solid var(--xk-line-strong);
-  border-radius: var(--xk-radius);
-  background: var(--xk-bg);
   color: var(--xk-fg);
   /* 칸 높이의 60% 정도. 두 자리 숫자가 칸을 거의 채운다 */
   font-size: var(--xk-size-title);
@@ -71,6 +72,8 @@
 }
 
 /* ---------- 비교 라벨 ---------- */
+/* 요소 상자 (.xk-box). 테두리가 굵어진 만큼 안쪽 여백을 줄여(--xk-box-pad-thick) 바깥 크기와 글자 자리는
+   얇은 테두리 때와 같다. 테두리 색 · 배경색 · glow 는 stage.js 의 putBox 가 넣는다 */
 .qs .qs-cmp {
   position: absolute;
   left: 0;
@@ -78,10 +81,7 @@
   align-items: center;
   justify-content: center;
   gap: 0.5em;
-  padding: var(--xk-box-pad);
-  border: var(--xk-border) solid var(--xk-line-strong);
-  border-radius: var(--xk-radius);
-  background: var(--xk-bg);
+  padding: var(--xk-box-pad-thick);
   font-size: var(--xk-size-caption);
   line-height: var(--xk-leading);
   white-space: nowrap;
@@ -143,23 +143,11 @@
   align-items: center;
   gap: 12px;
 }
+/* 표본 칸. 배열 칸과 같은 요소 상자(.xk-box)이고, 테두리 색 · 배경색은 stage.js 가 칸과 같은 표(TONE)로 넣는다 */
 .qs .qs-legend-mark {
   width: 22px;
   height: 22px;
-  border: 2px solid;
   border-radius: var(--xk-radius-sm);
-}
-.qs .qs-legend-pivot {
-  border-color: var(--xk-accent);
-}
-.qs .qs-legend-focus {
-  border-color: var(--xk-yellow);
-}
-.qs .qs-legend-fixed {
-  border-color: var(--xk-green);
-}
-.qs .qs-legend-out {
-  border-color: var(--xk-line);
 }
 
 /* ---------- 정리 로그 ---------- */

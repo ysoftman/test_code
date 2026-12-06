@@ -1,0 +1,338 @@
+/* KRaft 편 스테이지. 모든 selector 는 .kraft 아래로 스코프하고 값은 theme.css 의 변수를 쓴다.
+   스테이지 규칙상 transition · animation 은 쓰지 않는다. 움직임은 stage.js 가 t 로 계산해 넣는다. */
+
+.kraft .kraft-dim {
+  color: var(--xk-dim);
+}
+.kraft .kraft-faint {
+  color: var(--xk-faint);
+}
+
+/* 요소 상자(카드 · 구성 요소 · 버전 칸 · node · record 칸 · 요청 칩)의 테두리 굵기 · 종류 색 · 강조 배경은
+   kit 의 .xk-box 와 putBox 가 정한다 (kit/README.md "박스"). 종류 색은 stage.js 의 KIND 표에 있다.
+   여기서는 자리와 안쪽 여백만 정한다. 테두리가 굵어진 만큼(--xk-box-grow) 안쪽 여백과 안쪽 absolute 좌표를
+   줄여서, 상자의 바깥 크기와 글자 자리는 얇은 테두리 때와 같다.
+   카드 밖의 작은 상자는 모서리를 --xk-radius-sm 으로 둔다 */
+.kraft .xk-box.kraft-mini,
+.kraft .xk-box.kraft-ver,
+.kraft .xk-box.kraft-node,
+.kraft .xk-box.kraft-cell,
+.kraft .xk-box.kraft-chip {
+  border-radius: var(--xk-radius-sm);
+}
+
+/* ---------- 01 예전 구조와 KRaft 구조 ---------- */
+.kraft .kraft-intro {
+  position: absolute;
+  inset: 0;
+}
+/* 카드 줄과 버전 줄의 묶음. 왼쪽에 붙이고, 폭은 더 긴 줄의 내용이 정한다 (상자마다 제 내용 폭이라 상자 안에
+   빈 띠가 남지 않는다). 짧은 줄은 화살표 칸이 늘어나 같은 폭이 된다. 위 자리(top)는 stage.js 가 넣는다 */
+.kraft .kraft-intro-body {
+  position: absolute;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  max-width: 100%;
+}
+.kraft .kraft-cards,
+.kraft .kraft-vers {
+  display: flex;
+  align-items: stretch;
+}
+/* 줄 안의 상자 사이를 잇는 화살표 칸. 뜻이 있는 기호라 dim 이다 */
+.kraft .kraft-arrow {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--kraft-arrow-w);
+  color: var(--xk-dim);
+  font-size: var(--xk-size-body);
+}
+/* 안쪽 여백은 --xk-box-pad-thick. 위쪽만 윗선에 얹은 제목의 아래 절반(--kraft-title-gap, stage.js 가 넣는다)을 비운다.
+   제목은 kit 의 .xk-pane-title 을 그대로 써서 윗선 위에 얹는다.
+   카드 폭은 안의 구성 요소 상자 중 넓은 쪽이 정하고, 두 상자는 그 폭으로 같이 늘어난다 */
+.kraft .kraft-card {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  padding: calc(var(--kraft-title-gap) - var(--xk-box-grow))
+    var(--xk-box-pad-thick-x) var(--xk-box-pad-thick-y);
+}
+/* 카드 안 구성 요소 상자: 이름(28px) 한 줄 + 하는 일(22px) 한 줄. 폭은 내용(둘 중 긴 줄)에 맞춘다 */
+.kraft .kraft-mini {
+  padding: var(--xk-box-pad-thick);
+  white-space: nowrap;
+}
+.kraft .kraft-mini-name {
+  color: var(--xk-fg);
+  font-size: var(--xk-size-body);
+  line-height: var(--kraft-l1);
+}
+.kraft .kraft-mini-text {
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: var(--kraft-l2);
+}
+/* 두 상자를 잇는 선 */
+.kraft .kraft-link {
+  width: var(--xk-border);
+  height: var(--kraft-link-h);
+  margin-left: calc(var(--xk-gap) * 4);
+  background: var(--xk-line-strong);
+}
+.kraft .kraft-card-note {
+  margin-top: auto;
+  padding-top: var(--xk-box-pad-x);
+  border-top: var(--xk-border) solid var(--xk-line);
+  color: var(--xk-dim);
+  font-size: var(--xk-size-body);
+  line-height: 40px;
+  white-space: nowrap;
+}
+
+.kraft .kraft-ver-label {
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.kraft .kraft-ver {
+  flex: none;
+  padding: var(--xk-box-pad-thick);
+  white-space: nowrap;
+}
+.kraft .kraft-ver-no {
+  color: var(--xk-fg);
+  font-size: var(--xk-size-body);
+  line-height: var(--kraft-l1);
+}
+.kraft .kraft-ver-text {
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: var(--kraft-l2);
+}
+
+/* ---------- 02~05 클러스터 ---------- */
+.kraft .kraft-cluster {
+  position: absolute;
+  inset: 0;
+}
+/* log 칸 위의 offset 표시 */
+.kraft .kraft-col {
+  position: absolute;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: 30px;
+  text-align: center;
+  white-space: nowrap;
+}
+/* voter 줄과 observer 줄을 나누는 띠 */
+.kraft .kraft-band {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  font-size: var(--xk-size-small);
+  white-space: nowrap;
+}
+.kraft .kraft-band-name {
+  flex: none;
+  color: var(--xk-fg);
+}
+
+/* node 상자: 이름 · 덧붙임(28px 줄), 역할 · epoch(22px 줄). 테두리 색과 바탕(뒤의 선을 가린다)은 stage.js 의
+   putBox 가 넣는다 */
+.kraft .kraft-node {
+  position: absolute;
+  padding: var(--xk-box-pad-thick);
+  white-space: nowrap;
+}
+.kraft .kraft-node-l1 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  color: var(--xk-fg);
+  font-size: var(--xk-size-body);
+  line-height: var(--kraft-l1);
+}
+.kraft .kraft-node-note {
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+}
+.kraft .kraft-node-l2 {
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: var(--kraft-l2);
+}
+/* 역할 글자는 의미색: candidate 는 기다림(yellow), leader 는 지금 일하는 것(주황), 죽은 node 는 red */
+.kraft .kraft-role.is-follower {
+  color: var(--xk-fg);
+}
+.kraft .kraft-role.is-candidate {
+  color: var(--xk-yellow);
+}
+.kraft .kraft-role.is-leader {
+  color: var(--xk-accent);
+}
+.kraft .kraft-role.is-down {
+  color: var(--xk-red);
+}
+/* timeout 막대. 폭과 색은 stage.js 가 넣는다. 상자 안쪽 기준 좌표라 굵어진 테두리만큼 뺀다 */
+.kraft .kraft-timer {
+  position: absolute;
+  bottom: calc(2px - var(--xk-box-grow));
+  height: 3px;
+  border-radius: 2px;
+}
+
+/* 한 node 의 log 줄. 죽은 node 는 줄 전체가 흐려진다 */
+.kraft .kraft-log {
+  position: absolute;
+}
+/* record 가 놓일 빈자리. 요소가 아니라 자리 표시(장식)라 굵은 요소 상자로 바꾸지 않고 얇은 faint 점선만 쓴다
+   (글자 · glow 없음) */
+.kraft .kraft-slot {
+  position: absolute;
+  border: var(--xk-border) dashed var(--xk-faint);
+  border-radius: var(--xk-radius-sm);
+}
+/* record 칸: 종류 한 줄 + 내용 한 줄. 아직 commit 되지 않은 칸은 yellow 점선, commit 된 칸은 green 실선이다.
+   색만으로 구분하지 않도록 테두리 모양도 다르다. 테두리 색 · 배경색 · 바탕은 stage.js 의 putBox 가 넣는다.
+   좌우 여백은 좁은 칸 토큰이다 (kit/README.md "화면 틀과 여백"): 칸 폭은 배치로 고정돼 있고 글자는 최소 크기인데,
+   가장 긴 종류 이름(LeaderChange)이 --xk-box-pad-thick-x 로는 들어가지 않는다 */
+.kraft .kraft-cell {
+  position: absolute;
+  padding: var(--xk-box-pad-thick-y) var(--xk-box-pad-thick-tight-x);
+  font-size: var(--xk-size-small);
+  line-height: var(--kraft-cell-line);
+  white-space: nowrap;
+}
+.kraft .xk-box.kraft-cell {
+  border-style: dashed;
+}
+.kraft .xk-box.kraft-cell.is-commit {
+  border-style: solid;
+}
+.kraft .kraft-cell-type {
+  color: var(--xk-yellow);
+}
+.kraft .kraft-cell.is-commit .kraft-cell-type {
+  color: var(--xk-fg);
+}
+.kraft .kraft-cell-info {
+  color: var(--xk-dim);
+}
+/* high watermark 선: 왼쪽 칸은 commit 된 것이다. log 줄 안에서 record 칸보다 먼저 놓여 칸 뒤에 그려진다 */
+.kraft .kraft-hw {
+  position: absolute;
+  border-radius: 2px;
+  background: var(--xk-green);
+}
+
+/* 범례 한 줄과 덧붙이는 말 두 줄 */
+.kraft .kraft-foot {
+  position: absolute;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: var(--kraft-foot-line);
+  white-space: nowrap;
+}
+.kraft .kraft-legend {
+  display: flex;
+  gap: 4ch;
+}
+.kraft .kraft-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 1ch;
+}
+/* 범례의 표지는 record 칸의 테두리와 같은 굵기 · 색 · 모양이다 */
+.kraft .kraft-key {
+  display: inline-block;
+  width: 2ch;
+  height: 1em;
+  border-radius: var(--xk-radius-sm);
+}
+.kraft .kraft-key-hw {
+  width: 3px;
+  background: var(--xk-green);
+}
+.kraft .kraft-key-commit {
+  border: var(--xk-box-border) solid var(--xk-green);
+}
+.kraft .kraft-key-pending {
+  border: var(--xk-box-border) dashed var(--xk-yellow);
+}
+
+/* active controller 로 가는 요청의 이름표. 밖에서 들어오는 입력이라 blue (테두리 색 · 배경색은 stage.js 의
+   putBox 가 넣는다). 머리 줄 왼쪽에 서 있고 요청 자체는 bus 를 따라 점으로 간다 */
+.kraft .kraft-chip {
+  position: absolute;
+  padding: 0 var(--xk-box-pad-thick-x);
+  color: var(--xk-blue);
+  font-size: var(--xk-size-small);
+  line-height: 30px;
+  white-space: nowrap;
+}
+
+/* ---------- side: 설정 파일과 로그 ---------- */
+/* [코드 창 + 로그] 한 벌(.kraft-deck)이 side 를 꽉 채운다. 코드 창은 fit 높이(flex: none), 로그는 남은 높이,
+   둘 사이는 구획선 하나이고 로그 제목이 그 선에 얹힌다.
+   로그는 01 동안 없다가 첫 항목과 함께 나타나므로, side 의 바깥 테두리는 투명하게 두고 테두리를 두 상자가
+   나눠 그린다: 코드 창은 네 변(아랫변이 구획선), 로그는 왼 · 오른 · 아래 변. 벌은 side 테두리 자리까지
+   덮어서 두 상자의 바깥선이 side 테두리와 같은 자리에 온다 */
+.kraft .xk-side {
+  border-color: transparent;
+}
+.kraft .kraft-deck {
+  position: absolute;
+  inset: calc(var(--xk-border) * -1);
+  display: flex;
+  flex-direction: column;
+}
+.kraft .kraft-deck > .xk-code {
+  flex: none;
+  padding-bottom: var(--xk-pane-title-gap);
+}
+.kraft .kraft-deck > .xk-log {
+  flex: 1 1 0;
+  min-height: 0;
+  border-top: 0;
+  border-radius: 0 0 var(--xk-radius) var(--xk-radius);
+}
+
+/* ---------- 06 정리 ---------- */
+.kraft .kraft-recap {
+  position: absolute;
+}
+.kraft .kraft-recap-title {
+  color: var(--xk-dim);
+  font-size: var(--xk-size-body);
+  line-height: 1.4;
+}
+.kraft .kraft-recap-title + .kraft-recap-item {
+  margin-top: 4px;
+}
+.kraft .kraft-recap-item + .kraft-recap-title {
+  margin-top: 52px;
+}
+.kraft .kraft-recap-item {
+  display: grid;
+  grid-template-columns: 1.5em minmax(0, 1fr);
+  color: var(--xk-fg);
+  font-size: var(--xk-size-caption);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.kraft .kraft-good .kraft-recap-mark {
+  color: var(--xk-green);
+}
+.kraft .kraft-bad .kraft-recap-mark {
+  color: var(--xk-red);
+}
+.kraft .kraft-info .kraft-recap-mark {
+  color: var(--xk-dim);
+}

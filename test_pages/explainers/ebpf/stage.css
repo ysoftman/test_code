@@ -10,34 +10,41 @@
   color: var(--xk-dim);
 }
 
-/* 얇은 테두리 상자. 제목은 kit 의 xk-pane-title 로 윗선 위에 얹는다 */
+/* 요소 상자. 테두리 굵기 · 종류 색 · 강조 배경은 kit 의 .xk-box 와 putBox 가 정한다 (kit/README.md "박스").
+   종류 색은 stage.js 의 KIND 표에 있다. 테두리가 굵어진 만큼(--xk-box-grow) 안쪽 여백과 안쪽 absolute 좌표를
+   줄여서, 상자의 바깥 크기와 글자 자리는 얇은 테두리 때와 같다.
+   바탕(--xk-box-base)을 채워 뒤의 선(지나온 길 · hook 자리 · 화살표)을 가린다. stage.js 의 putBox 도 같은 바탕을 준다.
+   제목은 kit 의 xk-pane-title 로 윗선 위에 얹는다 */
 .ebpf .eb-box {
+  --xk-box-base: var(--xk-bg);
   position: absolute;
-  border: var(--xk-border) solid var(--xk-line-strong);
-  border-radius: var(--xk-radius-sm);
-  background: var(--xk-bg);
 }
 /* 위아래를 제목 높이의 절반씩 비워 글자는 상자 가운데에 두고, 영역이 윗선의 제목과 겹치지 않게 한다 */
 .ebpf .eb-box-main {
   position: absolute;
-  inset: calc(var(--xk-size-small) * var(--xk-leading) / 2 + var(--xk-border)) 0;
+  inset: calc(
+      var(--xk-size-small) * var(--xk-leading) / 2 + var(--xk-border) -
+        var(--xk-box-grow)
+    )
+    0;
   display: flex;
   align-items: center;
-  padding: 0 var(--xk-pane-pad);
+  padding: 0 calc(var(--xk-pane-pad) - var(--xk-box-grow));
   color: var(--xk-fg);
   font-size: var(--xk-size-body);
   white-space: nowrap;
 }
-/* kit 의 xk-pane 은 position: relative 라, 좌표로 놓는 상자는 absolute 로 돌린다 */
+/* 코드 · 표 · 명령을 담는 창은 kit 의 xk-pane 을 그대로 쓴다 (kit 부품이라 얇은 선 그대로다).
+   xk-pane 은 position: relative 라, 좌표로 놓는 창은 absolute 로 돌린다 */
 .ebpf :is(.eb-list, .eb-side-pane, .eb-oneliner, .eb-jit, .eb-regmap) {
   position: absolute;
   background: var(--xk-bg);
 }
 
+/* 작은 칩 (커널 하위 시스템, 레지스터 대응). 테두리는 kit 의 .xk-box 가 그린다 */
 .ebpf .eb-chip {
   display: inline-block;
-  padding: var(--xk-box-pad);
-  border: var(--xk-border) solid var(--xk-line);
+  padding: var(--xk-box-pad-thick);
   border-radius: var(--xk-radius-sm);
   color: var(--xk-dim);
   font-size: var(--xk-size-small);
@@ -57,7 +64,7 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: 0 var(--xk-box-pad-x);
+  padding: 0 var(--xk-box-pad-thick-x);
 }
 .ebpf .eb-proc-name {
   color: var(--xk-fg);
@@ -108,19 +115,19 @@
   color: var(--xk-faint);
   font-size: var(--xk-size-small);
 }
-.ebpf .eb-prog {
-  border-color: var(--xk-accent);
-}
 /* 고치지 않는 커널 코드. 제목을 윗선에 얹은 상자로, 05 는 칩을 한 줄로 퍼뜨리고 01 은 2×2 로 놓는다.
-   상자 크기는 stage.js 가 칩 크기로 정한다 (위는 제목 자리, 좌우 · 아래는 box-pad) */
+   상자 크기는 stage.js 가 칩 크기로 정한다 (위는 제목 자리, 좌우 · 아래는 box-pad-thick) */
 .ebpf .eb-subsys {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 var(--xk-box-pad-x) var(--xk-box-pad-y);
-  padding-top: max(
-    var(--xk-pane-pad),
-    calc(var(--xk-size-small) * var(--xk-leading) / 2 + var(--xk-border))
+  padding: 0 var(--xk-box-pad-thick-x) var(--xk-box-pad-thick-y);
+  padding-top: calc(
+    max(
+        var(--xk-pane-pad),
+        calc(var(--xk-size-small) * var(--xk-leading) / 2 + var(--xk-border))
+      ) -
+      var(--xk-box-grow)
   );
 }
 .ebpf .eb-subsys.is-grid {
@@ -200,11 +207,12 @@
 }
 
 /* map 과 opencount 표. 줄의 top 은 stage.js 가 정한다 (머리줄 top 16 = stage.js 의 TABLE_TOP,
-   줄 높이 48 = ROW_H). 표가 상자를 채우도록 본문 크기로 쓴다 */
+   줄 높이 48 = ROW_H). 표가 상자를 채우도록 본문 크기로 쓴다.
+   상자 안쪽(테두리 안) 좌표라 굵어진 테두리만큼 뺀다 (stage.js 의 ROW_TOP 도 같다) */
 .ebpf .eb-table-row {
   position: absolute;
-  right: var(--xk-box-pad-x);
-  left: var(--xk-box-pad-x);
+  right: var(--xk-box-pad-thick-x);
+  left: var(--xk-box-pad-thick-x);
   height: 48px;
   color: var(--xk-fg);
   font-size: var(--xk-size-body);
@@ -212,7 +220,7 @@
   white-space: pre;
 }
 .ebpf .eb-table-head {
-  top: 16px;
+  top: calc(16px - var(--xk-box-grow));
   color: var(--xk-dim);
 }
 
@@ -232,12 +240,13 @@
 }
 
 /* ---------- 02 · 03 위 줄 ---------- */
-/* 칩 폭은 stage.js 가 글자 수로 정한다 (좌우 여백 box-pad-x, 칸 사이 gap × 1.5) */
+/* 칩 폭은 stage.js 가 글자 수로 정한다 (좌우 여백 box-pad-thick-x, 칸 사이 gap × 1.5) */
 .ebpf .eb-chip-box {
   display: flex;
   align-items: center;
   gap: calc(var(--xk-gap) * 1.5);
-  padding: 0 var(--xk-box-pad-x);
+  padding: 0 var(--xk-box-pad-thick-x);
+  border-radius: var(--xk-radius-sm);
   font-size: var(--xk-size-body);
   white-space: nowrap;
 }

@@ -1,0 +1,245 @@
+/* Consistent Hashing 편 스테이지. 모든 selector 는 .ch 아래로 스코프하고 값은 theme.css 의 변수를 쓴다.
+   스테이지 규칙상 transition · animation 은 쓰지 않는다. 움직임은 stage.js 가 t 로 계산해 넣는다.
+   칸(01)과 ring(02~05)은 canvas 에 그리고, 여기에는 글자 상자만 있다.
+   요소 상자의 테두리 굵기 · 색 · 강조 배경색은 kit 의 .xk-box 와 stage.js 의 putBox · drawBox 가 정한다. */
+
+.ch .ch-fg {
+  color: var(--xk-fg);
+}
+.ch .ch-dim {
+  color: var(--xk-dim);
+}
+/* 의미색. 편 안에서 뜻이 늘 같다: red 옮겨진 key · 장애 · 쏠림, green 그대로인 key · 고른 결과 · 찾은 node,
+   blue lookup 하는 key(입력), cyan ring 위의 자리와 시계 방향 경로, accent 지금 보는 것(N, 새 node 가 가져갈 구간).
+   새 node 의 상자는 accent 가 아니라 자기 식별 색으로 강조한다 */
+.ch .ch-red {
+  color: var(--xk-red);
+}
+.ch .ch-green {
+  color: var(--xk-green);
+}
+.ch .ch-blue {
+  color: var(--xk-blue);
+}
+.ch .ch-cyan {
+  color: var(--xk-cyan);
+}
+.ch .ch-accent {
+  color: var(--xk-accent);
+}
+
+/* ---------- 01 나머지 방식: 위 한 줄(식, 옮겨진 key 수)과 아래 범례 ---------- */
+.ch .ch-formula,
+.ch .ch-counter,
+.ch .ch-legend {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  white-space: pre;
+}
+.ch .ch-formula,
+.ch .ch-counter {
+  top: 0;
+  font-size: var(--xk-size-body);
+}
+.ch .ch-formula {
+  left: 0;
+}
+.ch .ch-counter {
+  right: 0;
+}
+.ch .ch-n,
+.ch .ch-counter-num {
+  font-weight: 600;
+}
+.ch .ch-legend {
+  bottom: 0;
+  left: 0;
+  gap: 48px;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+}
+.ch .ch-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+/* 범례의 표본 칸: canvas 에 그리는 key 칸과 같은 요소 상자(.xk-box)다. 두 번째 것은 "옮겨진 key" 칸처럼
+   red 테두리와 배경색이 켜지고 한 단계 굵은 모양이다 (늘 같은 모양이라 putBox 대신 kit 의 변수로 정한다) */
+.ch .ch-legend-mark {
+  width: 28px;
+  height: 20px;
+  border-radius: var(--xk-radius-sm);
+}
+.ch .ch-legend-moved {
+  --xk-box-on: 1;
+  --xk-box-hot: var(--xk-red);
+  border-width: calc(var(--xk-box-border) + var(--xk-box-grow));
+}
+
+/* ---------- 02~05 오른쪽 열의 상자 ---------- */
+/* 요소 상자(.xk-box). 테두리 굵기 · 색 · 모서리는 kit 이 정하고 여기서는 자리만 정한다 (kit/README.md "박스").
+   제목은 kit 의 .xk-pane-title 을 직계 자식으로 둬서 윗선 위에 얹는다. 테두리가 굵어진 만큼(--xk-box-grow)
+   안쪽 여백을 줄여서, 바깥선에서 글자까지의 거리는 얇은 테두리 때와 같다 */
+.ch .ch-box {
+  position: absolute;
+}
+/* 정보 상자: 네 줄이 높이를 똑같이 나눠 갖는다. 위 여백은 윗선에 얹힌 제목의 아래 절반만큼 더 둔다 */
+.ch .ch-info {
+  display: grid;
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  padding: calc(
+      var(--xk-size-small) * var(--xk-leading) / 2 + 4px - var(--xk-box-grow)
+    )
+    var(--xk-box-pad-thick-x) var(--xk-box-pad-thick-y);
+}
+/* 줄: 이름 · 막대 자리 · 값. 막대가 없는 줄은 가운데 칸이 비고 값이 오른쪽 끝에 선다 */
+.ch .ch-row {
+  display: grid;
+  grid-template-columns: var(--ch-label-w, auto) minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
+  font-size: var(--xk-size-body);
+  line-height: var(--xk-leading);
+  white-space: pre;
+}
+.ch .ch-row-label {
+  color: var(--xk-dim);
+}
+.ch .ch-row-value {
+  color: var(--xk-fg);
+  text-align: right;
+}
+/* 막대는 key 100개를 폭 전체로 본다 */
+.ch .ch-track {
+  position: relative;
+  height: 16px;
+}
+.ch .ch-track.has-bar {
+  border-radius: var(--xk-radius-sm);
+  background: var(--xk-line);
+}
+.ch .ch-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: var(--xk-radius-sm);
+}
+.ch .ch-bar-red {
+  background: var(--xk-red);
+}
+.ch .ch-bar-green {
+  background: var(--xk-green);
+}
+.ch .ch-info-add,
+.ch .ch-info-fail {
+  --ch-label-w: 236px;
+}
+
+/* node 이름표: node 상자(.xk-box)다. 테두리는 node 의 식별 색(stage.js 의 NODE_HUE)을 kit 이 낮춘 색이고,
+   상태(찾음 · 새 node · 장애)로 강조될 때는 stage.js 의 putBox 가 테두리와 배경색을 쓴다. 글자는 식별 색이다 */
+.ch .ch-badge {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 36px;
+  border-radius: var(--xk-radius-sm);
+  font-weight: 600;
+  line-height: 1;
+}
+
+/* node 별 key 수. 줄의 자리와 높이는 stage.js 가 node 수에 맞춰 넣는다 */
+.ch .ch-load {
+  position: absolute;
+  top: 0;
+  right: var(--xk-box-pad-thick-x);
+  left: var(--xk-box-pad-thick-x);
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) 64px;
+  align-items: center;
+  column-gap: 12px;
+  font-size: var(--xk-size-body);
+  white-space: nowrap;
+}
+.ch .ch-load-track {
+  position: relative;
+  height: 20px;
+}
+.ch .ch-load-bar,
+.ch .ch-load-ghost {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: var(--xk-radius-sm);
+}
+/* virtual node 를 놓기 전의 값 자리 (점선 테두리) */
+.ch .ch-load-ghost {
+  border: var(--xk-border) dashed var(--xk-dim);
+}
+.ch .ch-load-note {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+  color: var(--xk-red);
+  font-size: var(--xk-size-small);
+  line-height: 1;
+}
+.ch .ch-load-num {
+  color: var(--xk-fg);
+  text-align: right;
+}
+/* 평균선: node 가 똑같이 나눠 가질 때의 key 수 */
+.ch .ch-mean {
+  position: absolute;
+  width: 0;
+  border-left: var(--xk-border) dashed var(--xk-dim);
+}
+.ch .ch-mean-label {
+  position: absolute;
+  top: 0;
+  left: 8px;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* ---------- 06 정리 ---------- */
+/* 폭 · 높이 · 배율(scale)과 간격 변수는 stage.js 가 가장 긴 항목을 재서 넣는다 */
+.ch .ch-recap {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  transform-origin: 0 0;
+  font-size: var(--xk-size-body);
+  white-space: nowrap;
+}
+.ch .ch-recap-title {
+  color: var(--xk-dim);
+  line-height: var(--xk-leading);
+}
+.ch .ch-recap-title:not(:first-child) {
+  margin-top: var(--ch-recap-group-gap, 24px);
+}
+.ch .ch-recap-item {
+  display: flex;
+  margin-top: var(--ch-recap-gap, 8px);
+  color: var(--xk-fg);
+  line-height: var(--ch-recap-lead, 1.5);
+}
+.ch .ch-recap-mark {
+  flex: none;
+  width: 2ch;
+  color: var(--xk-dim);
+}
+.ch .ch-recap-good .ch-recap-mark {
+  color: var(--xk-green);
+}
+.ch .ch-recap-bad .ch-recap-mark {
+  color: var(--xk-red);
+}

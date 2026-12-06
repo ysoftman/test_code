@@ -19,11 +19,18 @@
   color: var(--xk-blue);
 }
 
-/* 얇은 테두리 상자. 제목은 kit 의 .xk-pane-title 을 그대로 써서 pane 처럼 윗선 위에 얹는다 */
+/* 요소 상자(vector DB 평면 · 문서 · 질문 상자). 테두리 굵기 · 종류 색 · 강조 배경색 · 모서리는 kit 의 .xk-box 와
+   stage.js 의 putBox · boxStyle 이 정한다 (kit/README.md "박스"). 종류 색은 stage.js 의 KIND 표에 있다.
+   테두리가 굵어진 만큼(--xk-box-grow) 안쪽 여백과 안쪽 absolute 좌표를 줄여서, 상자의 바깥 크기와 글자 자리는
+   얇은 테두리 때와 같다. 제목은 kit 의 .xk-pane-title 을 그대로 써서 pane 처럼 윗선 위에 얹는다 */
 .rag .rag-box {
   position: absolute;
-  border: var(--xk-border) solid var(--xk-line-strong);
-  border-radius: var(--xk-radius);
+}
+/* 문서 상자의 제목은 자르기 전 상자보다 길어서 오른쪽 테두리 위를 지난다. kit 의 .xk-box 제목은 배경색이
+   비치도록 아래 절반을 비우는데, 그러면 굵은 세로 테두리가 제목 글자 뒤로 비친다. 문서 상자에는 배경색이
+   깔리지 않으므로 제목 바탕을 전부 바탕색으로 채워, 얇은 테두리 때처럼 제목 뒤의 테두리 선을 가린다 */
+.rag .rag-doc > .xk-pane-title {
+  background: var(--xk-bg);
 }
 
 /* ---------- 01 문서와 chunk ---------- */
@@ -39,15 +46,14 @@
   border-top: 2px dashed var(--xk-accent);
 }
 /* 카드 폭은 글자 폭에 맞춘다 (폭은 stage.js 가 잰 값을 넣는다). 글자가 숫자로 바뀌며 폭이 줄 때
-   사라지는 글자가 테두리 밖으로 나오지 않게 자른다 */
+   사라지는 글자가 테두리 밖으로 나오지 않게 자른다.
+   요소 상자(.xk-box)다. 테두리 색(자르기 전에는 투명)과 강조 배경색은 stage.js 가 넣는다 */
 .rag .rag-card {
   position: absolute;
   display: flex;
   align-items: center;
   overflow: hidden;
-  padding: 0 var(--xk-box-pad-x);
-  border: var(--xk-border) solid transparent;
-  border-radius: var(--xk-radius);
+  padding: 0 var(--xk-box-pad-thick-x);
   font-size: var(--xk-size-small);
   line-height: 1.2;
   white-space: nowrap;
@@ -67,19 +73,21 @@
 }
 .rag .rag-card-vec {
   position: absolute;
-  left: calc(var(--xk-box-pad-x) + 40px);
+  left: calc(var(--xk-box-pad-thick-x) + 40px);
   color: var(--xk-fg);
 }
 
 /* ---------- 02 vector DB 평면 ---------- */
+/* 평면 안의 각주. 윗선은 구분선이라 얇은 선(--xk-border) 그대로다. 평면의 굵은 테두리만큼 좌우 자리와
+   아래 여백을 줄여, 구분선과 글자 자리가 얇은 테두리 때와 같다 (높이는 stage.js 의 NOTE_H) */
 .rag .rag-plane-note {
   position: absolute;
-  right: var(--xk-pane-pad);
+  right: calc(var(--xk-pane-pad) - var(--xk-box-grow));
   bottom: 0;
-  left: var(--xk-pane-pad);
+  left: calc(var(--xk-pane-pad) - var(--xk-box-grow));
   display: flex;
   align-items: center;
-  padding: var(--xk-box-pad-y) 0;
+  padding: var(--xk-box-pad-y) 0 var(--xk-box-pad-thick-y);
   border-top: var(--xk-border) solid var(--xk-line);
   color: var(--xk-dim);
   font-size: var(--xk-size-small);
@@ -88,12 +96,14 @@
 }
 
 /* ---------- 03 질문과 순위표 ---------- */
-/* 위 여백은 윗선에 얹힌 제목의 아래 절반만큼, 나머지는 box-pad */
+/* 위 여백은 윗선에 얹힌 제목의 아래 절반만큼, 나머지는 box-pad. 굵은 테두리만큼(--xk-box-grow) 뺀다 */
 .rag .rag-q {
   display: flex;
   align-items: center;
-  padding: calc(var(--xk-size-small) * var(--xk-leading) / 2)
-    var(--xk-box-pad-x) var(--xk-box-pad-y);
+  padding: calc(
+      var(--xk-size-small) * var(--xk-leading) / 2 - var(--xk-box-grow)
+    )
+    var(--xk-box-pad-thick-x) var(--xk-box-pad-thick-y);
   font-size: var(--xk-size-body);
   line-height: var(--xk-leading);
   white-space: nowrap;
@@ -199,10 +209,9 @@
   line-height: 1.2;
   white-space: nowrap;
 }
+/* 흐름의 칩도 요소 상자(.xk-box)다. LLM 칩의 강조색 · 배경색 · glow 는 stage.js 가 넣는다 */
 .rag .rag-chip {
-  padding: var(--xk-box-pad);
-  border: var(--xk-border) solid var(--xk-line-strong);
-  border-radius: var(--xk-radius);
+  padding: var(--xk-box-pad-thick);
 }
 /* 화살표: 상자 사이 남는 폭을 나눠 가진다. 선은 넘치는 글자를 자르고, 화살촉은 크기 그대로 */
 .rag .rag-arrow {

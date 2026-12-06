@@ -12,6 +12,7 @@ import {
 	createCodePane,
 	createFrame,
 	createLog,
+	drawBox,
 	drawHalo,
 	ease,
 	flash,
@@ -472,6 +473,17 @@ export function createStage(mountEl) {
 		mask: "red",
 		now: "accent",
 	};
+	// 종류 → 테두리 색 (kit README "박스"). 같은 종류는 편 전체에서 같은 색이다. 평소에는 종류 색을 어둡게 한
+	// 테두리만 있고, 강조되면 강조색(HUE) 테두리에 옅은 배경색이 깔린다. 상태 · 강조를 말하는 색(초록 · 빨강 ·
+	// 노랑 · 주황)은 종류 색으로 쓰지 않는다. 파랑은 kit 의미색 표에서 "입력 · 쿼리" 라 입력 문장 상자에 쓴다
+	const KIND = {
+		input: "blue", // 모델에 넣는 입력 문장: prompt 상자
+		// token 칩 (01 · 02 의 9개, 07 의 token · 다음 token). 여러 개가 줄지어 나오고 그중 둘이 역할 색
+		// (query 파랑 · 고른 key 초록)으로 켜지므로, 평소에는 회색으로 두어 역할 색만 눈에 띄게 한다
+		token: "dim",
+		layer: "violet", // 값을 바꾸는 층: attention · FFN sublayer, 07 의 embedding · block · W_vocab
+		norm: "indigo", // Add & Norm: residual 을 더하고 정규화하는 자리
+	};
 
 	// 값 0 인 칸도 칸으로 보이도록 바탕보다 아주 조금 밝게 둔다. 양수는 밝기, 음수는 파랑 (CNN 편과 같은 규칙)
 	const cellBase = mixColor(C.bg, C.line, 0.75);
@@ -572,19 +584,22 @@ export function createStage(mountEl) {
 	});
 	const log = createLog(frame.side, { title: "forward pass" });
 
-	const { boxPadX, border: BORDER } = theme.space;
+	// 요소 상자(prompt · token 칩 · sublayer · 흐름 칩)의 바깥선에서 글자까지의 거리. 테두리가 안쪽으로 굵어진
+	// 만큼 안쪽 여백을 줄이므로 합은 1px 테두리 때와 같다 (상자의 바깥 크기와 글자 자리가 그대로다)
+	const BOX = theme.box;
+	const EDGE_X = BOX.border + theme.space.boxPadX - BOX.grow;
+	const EDGE_Y = BOX.border + theme.space.boxPadY - BOX.grow;
 	// 입력 문장 상자 (01, 06)
 	const SENTENCE = TOKENS.join(" ");
 	// 06 에서 tired 까지 붙은 문장이 상자 안쪽 폭을 꽉 채우는 글자 크기 (0.5px 단위로 내림).
 	// 01 에서 오른쪽에 남는 자리는 tired 가 나중에 붙을 자리다
 	const PROMPT =
 		Math.floor(
-			((MW - 2 * (BORDER + boxPadX)) /
-				([...`${SENTENCE} ${vocabWord}`].length * MONO_W)) *
+			((MW - 2 * EDGE_X) / ([...`${SENTENCE} ${vocabWord}`].length * MONO_W)) *
 				2,
 		) / 2;
 	mountEl.style.setProperty("--tf-prompt-size", `${PROMPT}px`);
-	const box = node(frame.main, "div", "tf-input");
+	const box = node(frame.main, "div", `xk-box xk-box-${KIND.input} tf-input`);
 	box.style.width = `${MW}px`;
 	node(box, "div", "xk-pane-title", "prompt");
 	const boxText = node(box, "div", "tf-input-text");
@@ -736,22 +751,23 @@ export function createStage(mountEl) {
 		ctx.lineTo(x2, y2);
 		ctx.stroke();
 	}
-	function roundRect(x, y, w, h, r) {
-		const rr = Math.min(r, w / 2, h / 2);
-		ctx.beginPath();
-		ctx.moveTo(x + rr, y);
-		ctx.arcTo(x + w, y, x + w, y + h, rr);
-		ctx.arcTo(x + w, y + h, x, y + h, rr);
-		ctx.arcTo(x, y + h, x, y, rr);
-		ctx.arcTo(x, y, x + w, y, rr);
-		ctx.closePath();
+	// 요소 상자 (token 칩 · sublayer · 흐름 칩). 모양은 kit 의 drawBox 가 정한다: 평소에는 종류 색 테두리만,
+	// on 이면 강조색(hue) 테두리 + 옅은 배경색 + glow(k). x · y · w · h 는 바깥 크기다
+	function objBox(x, y, w, h, kind, on, hue, k, opts) {
+		drawBox(ctx, { x, y, w, h, r: R_SM }, kind, on ? 1 : 0, {
+			hot: hue,
+			glow: on && k > 0.003 ? k : 0,
+			...opts,
+		});
 	}
-	// 얇은 테두리 상자. 테두리는 안쪽 반 픽셀에 맞춰 1px 가 흐려지지 않게 한다
-	function frameBox(x, y, w, h, color, width = 1) {
-		ctx.strokeStyle = color;
-		ctx.lineWidth = width;
-		roundRect(x + width / 2, y + width / 2, w - width, h - width, R_SM);
-		ctx.stroke();
+	// 값 칸 묶음을 감싸는 선택 틀. 칸에 적힌 값 · 색을 가리지 않게 배경색은 깔지 않는다 (fill 0).
+	// halo 는 빛을 진하게 할 때의 drawHalo 옵션 { layers, grow } 다
+	function mark(x, y, w, h, hue, k = 0, halo) {
+		drawBox(ctx, { x, y, w, h, r: R_SM }, hue, 1, {
+			fill: 0,
+			glow: k > 0.003 ? k : 0,
+			halo,
+		});
 	}
 	function arrowHead(x, y, angle, color, size = 8) {
 		ctx.fillStyle = color;
@@ -831,11 +847,11 @@ export function createStage(mountEl) {
 	function chip(x, y, w, h, label, alpha, on = false, k = 0, hue = HUE.now) {
 		if (alpha <= 0.003) return;
 		ctx.globalAlpha = alpha;
-		ctx.fillStyle = C.bg;
-		roundRect(x, y, w, h, R_SM);
-		ctx.fill();
-		if (on) glowRect(x, y, w, h, hue, "md", k, 2);
-		frameBox(x, y, w, h, on ? C[hue] : C.lineStrong);
+		// 바탕(bg)을 채워 뒤에 겹치는 칸을 가린다
+		objBox(x, y, w, h, KIND.token, on, hue, k, {
+			base: "bg",
+			halo: { layers: 2 },
+		});
 		ctx.textBaseline = "middle";
 		text(label, x + w / 2, y + h / 2 + 1, on ? C[hue] : C.fg, SMALL, "center");
 		ctx.textBaseline = "alphabetic";
@@ -847,7 +863,7 @@ export function createStage(mountEl) {
 	const COLW = MW / N;
 	const colX = (p) => (p + 0.5) * COLW;
 	// 칩 폭은 글자 폭 + 좌우 box-pad 와 테두리
-	const chipW = TOKENS.map((w) => textW(w, SMALL) + 2 * (boxPadX + BORDER));
+	const chipW = TOKENS.map((w) => textW(w, SMALL) + 2 * EDGE_X);
 	// 01: token 칩 → id → 8칸 세로 열 → pos. 아래에 it 한 줄의 E + PE = x 가 온다
 	const S1 = {
 		chipY: 84,
@@ -951,8 +967,7 @@ export function createStage(mountEl) {
 			const y = S1.cellY - 4;
 			const h = D_MODEL * (S1.ch + S1.gap) + 5;
 			ctx.globalAlpha = fa;
-			glowRect(x, y, S1.cw + 8, h, HUE.query, "md", k, 2);
-			frameBox(x, y, S1.cw + 8, h, C[HUE.query], 2);
+			mark(x, y, S1.cw + 8, h, HUE.query, k, { layers: 2 });
 			ctx.globalAlpha = 1;
 		}
 		// 02: 머리 글자
@@ -1046,8 +1061,7 @@ export function createStage(mountEl) {
 			const y = S2.rowY(p) - 4;
 			const w = 4 * (S2.qw + 2) + 6;
 			ctx.globalAlpha = a;
-			glowRect(x, y, w, S2.rowH + 8, hue, "md", k, 2);
-			frameBox(x, y, w, S2.rowH + 8, C[hue], 2);
+			mark(x, y, w, S2.rowH + 8, hue, k, { layers: 2 });
 			ctx.globalAlpha = 1;
 		}
 		// 아래 숫자 설명: 왼쪽에 q_it · k_animal 벡터 두 줄, 오른쪽 끝에 두 벡터의 내적.
@@ -1303,7 +1317,7 @@ export function createStage(mountEl) {
 			const k = breathe(t, T.heatFocus);
 			const ry = y0 + QUERY * step;
 			ctx.globalAlpha = show * focusA;
-			frameBox(x0 - 3, ry - 3, N * step + 5, step + 5, C[HUE.query], 2);
+			mark(x0 - 3, ry - 3, N * step + 5, step + 5, HUE.query);
 			// 화면에서 지금 봐야 할 것 하나: it → animal 칸. 가장 큰 가중치를 받은 key 라 초록이다
 			const cx = x0 + TARGET * step;
 			glowRect(
@@ -1386,25 +1400,9 @@ export function createStage(mountEl) {
 			if (hot) {
 				const k = breathe(t, T.wsum);
 				ctx.globalAlpha = ra;
-				glowRect(
-					WS.vx - 4,
-					y - 4,
-					4 * (WS.vw + 2) + 6,
-					WS.rowH + 8,
-					HUE.pick,
-					"md",
-					k,
-					1,
-					2,
-				);
-				frameBox(
-					WS.vx - 4,
-					y - 4,
-					4 * (WS.vw + 2) + 6,
-					WS.rowH + 8,
-					C[HUE.pick],
-					2,
-				);
+				mark(WS.vx - 4, y - 4, 4 * (WS.vw + 2) + 6, WS.rowH + 8, HUE.pick, k, {
+					grow: 2,
+				});
 				ctx.globalAlpha = 1;
 			}
 			// 가중치만큼 굵은 선이 출력으로 모인다. main 이 넓어져 선이 길어지면 선 빛의 래스터 비용이 커서
@@ -1427,8 +1425,7 @@ export function createStage(mountEl) {
 			text(`o_${TOKENS[QUERY]}`, WS.ox, WS.oy - 16, C.fg, BODY);
 			const ow = 4 * (WS.ow + 2) - 2;
 			const oh = WS.rowH + 8;
-			glowRect(WS.ox - 4, WS.oy - 4, ow + 8, oh, "accent", "md", 0.5 + k, 1, 2);
-			frameBox(WS.ox - 4, WS.oy - 4, ow + 8, oh, C.accent, 2);
+			mark(WS.ox - 4, WS.oy - 4, ow + 8, oh, HUE.now, 0.5 + k, { grow: 2 });
 			ctx.globalAlpha = 1;
 			strip(WS.ox, WS.oy, H1.O[QUERY], WS.ow, WS.rowH, 2, SO, oa, 2);
 			const [a0, j0] = terms[0];
@@ -1490,14 +1487,7 @@ export function createStage(mountEl) {
 				focusK: 1,
 			});
 			ctx.globalAlpha = a;
-			frameBox(
-				x0 - 3,
-				y0 + QUERY * sy - 3,
-				N * sx + 5,
-				sy + 5,
-				C[HUE.query],
-				2,
-			);
+			mark(x0 - 3, y0 + QUERY * sy - 3, N * sx + 5, sy + 5, HUE.query);
 			ctx.globalAlpha = 1;
 		}
 		// 오른쪽: o_it 두 개 → concat → W_O → attn(x)_it
@@ -1541,8 +1531,7 @@ export function createStage(mountEl) {
 			ctx.globalAlpha = aa;
 			text(`attn(x)_${TOKENS[QUERY]}`, CC.x, CC.ay - 12, C.fg);
 			const fh = CC.h + 8;
-			glowRect(CC.x - 4, CC.ay - 4, ccW8 + 8, fh, "accent", "md", 0.5 + k, 2);
-			frameBox(CC.x - 4, CC.ay - 4, ccW8 + 8, fh, C.accent, 2);
+			mark(CC.x - 4, CC.ay - 4, ccW8 + 8, fh, HUE.now, 0.5 + k, { layers: 2 });
 			ctx.globalAlpha = 1;
 			strip(CC.x, CC.ay, model.attn[QUERY], CC.w, CC.h, 2, SA, aa);
 			ctx.globalAlpha = aa * fade(t, T.wo + 0.8, S.block);
@@ -1557,7 +1546,7 @@ export function createStage(mountEl) {
 	// 상자 폭은 각 글자 폭 + 좌우 box-pad 로 내용에 맞추고, 모든 상자의 가운데를 세로 축 cx 하나에 맞춘다.
 	// 왼쪽 residual 선(rail)은 가장 넓은 상자보다 바깥을 지난다
 	const BOX_LH = 26; // 상자 안 글자 줄 간격
-	const boxH = (lines) => lines * BOX_LH + 2 * (theme.space.boxPadY + BORDER);
+	const boxH = (lines) => lines * BOX_LH + 2 * EDGE_Y;
 	const BOX_LABELS = [
 		["Masked Multi-Head", "Attention"],
 		["Add & Norm"],
@@ -1565,7 +1554,7 @@ export function createStage(mountEl) {
 		["Add & Norm"],
 	];
 	const boxW = (label) =>
-		Math.max(...label.map((s) => textW(s, SMALL))) + 2 * (boxPadX + BORDER);
+		Math.max(...label.map((s) => textW(s, SMALL))) + 2 * EDGE_X;
 	const BK_RAIL = 12;
 	const BK_LEFT = 44; // 가장 넓은 상자의 왼쪽 끝
 	const BK = {
@@ -1575,6 +1564,7 @@ export function createStage(mountEl) {
 	};
 	const BOX_Y = [64, 168, 248, 352];
 	const BOX_AT = [T.rows[1], T.rows[2], T.rows[3], T.rows[4]];
+	const BOX_KIND = [KIND.layer, KIND.norm, KIND.layer, KIND.norm];
 	const BOXES = BOX_LABELS.map((label, i) => {
 		const w = boxW(label);
 		return {
@@ -1584,6 +1574,7 @@ export function createStage(mountEl) {
 			h: boxH(label.length),
 			label,
 			at: BOX_AT[i],
+			kind: BOX_KIND[i],
 		};
 	});
 	const boxBottom = (i) => BOXES[i].y + BOXES[i].h;
@@ -1656,22 +1647,12 @@ export function createStage(mountEl) {
 			if (a <= 0.003) return;
 			const hot = i === act;
 			ctx.globalAlpha = a;
-			ctx.fillStyle = C.bg;
-			roundRect(b.x, b.y, b.w, b.h, R_SM);
-			ctx.fill();
-			if (hot)
-				glowRect(
-					b.x,
-					b.y,
-					b.w,
-					b.h,
-					"accent",
-					"md",
-					breathe(t, b.at) + flash(t, b.at),
-					1,
-					2,
-				);
-			frameBox(b.x, b.y, b.w, b.h, hot ? C.accent : C.lineStrong, hot ? 2 : 1);
+			// 지금 계산 중인 sublayer 만 주황 테두리 · 배경색 · glow 다. 바탕(bg)을 채워 뒤의 화살표를 가린다
+			const k = hot ? breathe(t, b.at) + flash(t, b.at) : 0;
+			objBox(b.x, b.y, b.w, b.h, b.kind, hot, HUE.now, k, {
+				base: "bg",
+				halo: { grow: 2 },
+			});
 			ctx.textBaseline = "middle";
 			b.label.forEach((s, li) => {
 				const dy = (li - (b.label.length - 1) / 2) * BOX_LH;
@@ -1739,8 +1720,7 @@ export function createStage(mountEl) {
 				ctx.globalAlpha = a;
 				const w = D_MODEL * (BR.cw + 2) + 6;
 				const k = breathe(t, at) + flash(t, at);
-				glowRect(BR.x - 4, y - 4, w, BR.h + 8, "accent", "md", k);
-				frameBox(BR.x - 4, y - 4, w, BR.h + 8, C.accent, 2);
+				mark(BR.x - 4, y - 4, w, BR.h + 8, HUE.now, k);
 				ctx.globalAlpha = 1;
 			}
 		});
@@ -1777,7 +1757,7 @@ export function createStage(mountEl) {
 	// h_was 열의 세로 가운데 (화살표 높이)
 	const NX_MID = NX.y0 + (D_MODEL * NX.step - (NX.step - NX.ch)) / 2;
 	// 문장 끝 글자 위치 (상자 테두리 + 안쪽 box-pad, prompt 글자 고정폭)
-	const appendX = BORDER + boxPadX + textW(`${SENTENCE} `, PROMPT);
+	const appendX = EDGE_X + textW(`${SENTENCE} `, PROMPT);
 	const vocabLabel = (w) => (VOCAB[w] === "." ? '"."' : VOCAB[w]);
 	function drawNext(t) {
 		const show = fade(t, T.nextIn, S.recap);
@@ -1937,16 +1917,22 @@ export function createStage(mountEl) {
 		"W_vocab · softmax",
 		"다음 token",
 	];
+	const PIPE_KIND = [
+		KIND.token,
+		KIND.layer,
+		KIND.layer,
+		KIND.layer,
+		KIND.token,
+	];
 	// 흐름 칩은 작은 글자보다 한 단계 크게 쓰고, 폭은 글자 폭 + 좌우 box-pad 로 내용에 맞춘다
 	const PIPE_SIZE = 26;
 	const pipeW = PIPE.map((s) => {
 		let cols = 0;
 		for (const ch of s) cols += /[가-힣]/.test(ch) ? 2 : 1;
-		return cols * PIPE_SIZE * MONO_W + 2 * (boxPadX + BORDER);
+		return cols * PIPE_SIZE * MONO_W + 2 * EDGE_X;
 	});
 	const PIPE_GAP = (MW - pipeW.reduce((a, b) => a + b, 0)) / (PIPE.length - 1);
-	const PIPE_H =
-		Math.round(PIPE_SIZE * 1.25) + 2 * (theme.space.boxPadY + BORDER);
+	const PIPE_H = Math.round(PIPE_SIZE * 1.25) + 2 * EDGE_Y;
 	// 자기회귀 고리의 아래 끝. 요약 두 칸은 그 아래 한 줄 높이 안쪽(26px)에서 시작한다
 	const LOOP_Y = PIPE_H + 48;
 	summaryEl.style.top = `${LOOP_Y + 26}px`;
@@ -1962,8 +1948,7 @@ export function createStage(mountEl) {
 			const hot = i === 2;
 			if (a > 0.003) {
 				ctx.globalAlpha = a;
-				if (hot) glowRect(x, y, w, h, "accent", "md", 0.6);
-				frameBox(x, y, w, h, hot ? C.accent : C.lineStrong, hot ? 2 : 1);
+				objBox(x, y, w, h, PIPE_KIND[i], hot, HUE.now, 0.6);
 				ctx.textBaseline = "middle";
 				text(
 					label,

@@ -121,9 +121,19 @@ export function readTheme({ quiet = false } = {}) {
 			panePad: num("pane-pad"),
 			boxPadX: num("box-pad-x"),
 			boxPadY: num("box-pad-y"),
+			// 좁은 칸의 좌우 여백 (theme.css 의 --xk-box-pad-tight-x). 굵은 테두리 상자는 box.grow 를 뺀다
+			boxPadTightX: num("box-pad-tight-x"),
 		},
 		leading: num("leading"),
 		leadingCode: num("leading-code"),
+		// 요소 상자 (kit/README.md "박스"). border · grow 는 스테이지 px, dim · fillAlpha 는 0..1.
+		// grow 는 얇은 선(space.border)보다 굵어진 만큼이다 (theme.css 의 --xk-box-grow)
+		box: {
+			border: num("box-border"),
+			dim: num("box-dim"),
+			fillAlpha: num("box-fill-alpha"),
+			grow: num("box-border") - num("border"),
+		},
 	};
 }
 
@@ -526,6 +536,105 @@ export function drawHalo(
 		}
 	}
 	ctx.restore();
+}
+
+// ───────────────────────── 박스 ─────────────────────────
+// 편이 그리는 요소 · 오브젝트 상자의 모양 (kit/README.md "박스"). DOM 과 canvas 가 같은 값을 쓰게 한다.
+// 편마다 테두리 · 배경색 계산을 따로 만들지 않는다.
+//   평소(emph 0): 테두리 = 종류 색을 --xk-box-dim 만큼 남기고 바탕과 섞은 색. 배경 없음. glow 없음
+//   강조(emph 1): 테두리 = 강조색 그대로. 배경 = 강조색 × --xk-box-fill-alpha. glow 는 부르는 쪽이 정한다
+
+// 상자의 테두리 색 · 배경색 · 굵기.
+//   kind: 종류 색. theme 색 이름(violet, cyan, …)이나 CSS 색. 없으면 회색(dim)이다
+//   emph: 강조 정도 0..1. 0 은 평소, 1 은 강조. flash 값을 그대로 넣으면 강조색에서 평소 색으로 부드럽게 돌아온다.
+//     pulse 는 넣지 않는다 (pulse 는 glow 세기에만 쓴다)
+//   hot: 강조될 때의 색. 기본은 종류 색. "지금 봐야 할 것" 은 accent, 상태는 green · red · yellow 를 준다
+//   base: 배경 아래에 까는 바탕색 (보통 "bg"). 주면 그 위에 배경색을 섞은 불투명한 색을 돌려준다
+//     (뒤를 지나는 선을 가려야 하는 상자). 없으면 투명한 배경색이다
+//   fill: 배경색의 세기 0..1. 기본은 emph 와 같다. 상태 색 테두리만 두고 배경은 깔지 않으려면 0
+// 돌려주는 값: { width (스테이지 px), border, fill, filled }. border · fill 은 rgb() · rgba() 문자열이라 DOM 과
+// canvas 에 다 쓴다. filled 는 칠할 배경이 있는지다 (base 를 줬거나 배경색 세기가 0 보다 크다)
+export function boxStyle(kind, emph = 0, { hot, base, fill } = {}) {
+	const { box, color } = theme();
+	const k = kind ?? "dim";
+	const h = hot ?? k;
+	const e = clamp(Number(emph) || 0, 0, 1);
+	const dim = Number.isFinite(box.dim) ? box.dim : 1;
+	const alpha = Number.isFinite(box.fillAlpha) ? box.fillAlpha : 0;
+	const level = (fill == null ? e : clamp(Number(fill) || 0, 0, 1)) * alpha;
+	const rest = mixColor(color.bg || "#000", k, dim);
+	return {
+		width: Number.isFinite(box.border) ? box.border : 1,
+		border: e > 0 ? mixColor(rest, h, e) : rest,
+		fill: base == null ? alphaColor(h, level) : mixColor(base, h, level),
+		filled: base != null || level > 0,
+	};
+}
+
+// boxStyle 을 DOM 요소에 넣는다 (border-color · background-color). 굵기 · 선 모양 · 모서리는 CSS(.xk-box)가 정한다.
+// opts 는 boxStyle 과 같고, 여기에 glow 를 더 받는다:
+//   glow: glow 세기 k (glowShadow 의 k. pulse · flash 를 곱하거나 더한 값). 주면 box-shadow 도 쓴다. 강조색(hot)으로
+//     빛나므로 평소(강조 아님)에는 0 을 준다. glowSize: "sm" | "md"(기본) | "lg"
+// 다른 put 처럼 seek 마다 부르고, glow 를 주기로 한 요소에는 매번 준다 (강조가 아닐 때는 0)
+export function putBox(el, kind, emph = 0, opts = {}) {
+	const style = boxStyle(kind, emph, opts);
+	put(el, "borderColor", style.border);
+	put(el, "backgroundColor", style.fill);
+	if (opts.glow != null) {
+		put(
+			el,
+			"boxShadow",
+			glowShadow(opts.hot ?? kind ?? "dim", opts.glowSize ?? "md", opts.glow),
+		);
+	}
+	return style;
+}
+
+// canvas 에 요소 상자를 그린다: (빛) → 배경 → 테두리. DOM 의 .xk-box + putBox 와 같은 모양이다.
+//   rect: 상자의 바깥 크기 { x, y, w, h, r? } (DOM 의 border-box 와 같다). 테두리는 그 안쪽으로 굵어진다
+//     (선 중심을 굵기의 절반만큼 안으로 들인다). r 은 바깥 모서리 반경이다
+//   opts: boxStyle · putBox 와 같다 (hot, base, fill, glow, glowSize). glow 는 drawHalo 로 바깥에만 번진다
+//   halo: 빛을 진하게 할 때만 준다. drawHalo 의 { layers, grow } 그대로다 (큰 상자는 layers 대신 grow)
+//   dash: 점선 (자리 표시 · 아직 정해지지 않은 것). true 면 CSS 의 dashed 와 비슷한 무늬(선 2 × 굵기, 틈 1 × 굵기),
+//     배열이면 setLineDash 에 그대로 넘긴다
+//   width: 굵기를 바꿀 때만 준다 (기본 --xk-box-border). 0 이면 테두리 없이 배경색만 그린다
+// 호출자의 globalAlpha 를 따르고, 선 · 채움 설정은 그리기 전 상태로 돌려놓는다
+export function drawBox(ctx, rect, kind, emph = 0, opts = {}) {
+	if (!rect) return null;
+	const style = boxStyle(kind, emph, opts);
+	const width = Number.isFinite(opts.width) ? opts.width : style.width;
+	const shape = {
+		type: "rect",
+		x: rect.x,
+		y: rect.y,
+		w: rect.w,
+		h: rect.h,
+		r: rect.r,
+	};
+	const glow = Number(opts.glow) || 0;
+	if (glow > 0) {
+		const hot = opts.hot ?? kind ?? "dim";
+		drawHalo(ctx, hot, opts.glowSize ?? "md", glow, shape, opts.halo);
+	}
+	ctx.save();
+	if (style.filled) {
+		ctx.fillStyle = style.fill;
+		ctx.beginPath();
+		tracePath(ctx, shape);
+		ctx.fill();
+	}
+	if (width > 0) {
+		ctx.strokeStyle = style.border;
+		ctx.lineWidth = width;
+		ctx.setLineDash(
+			opts.dash === true ? [2 * width, width] : (opts.dash ?? []),
+		);
+		ctx.beginPath();
+		tracePath(ctx, shape, 0, -width / 2);
+		ctx.stroke();
+	}
+	ctx.restore();
+	return style;
 }
 
 export function mulberry32(seed) {

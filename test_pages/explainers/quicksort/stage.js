@@ -23,6 +23,7 @@ import {
 	progress,
 	pulse,
 	put,
+	putBox,
 	readTheme,
 	tween,
 } from "../kit/kit.js";
@@ -60,6 +61,21 @@ const TREE_DELAY = 0.4;
 const STACK_EMPTY = "# 비어 있음 · 모든 호출이 return";
 
 const STATUS_LABELS = ["compares", "swaps", "구간", "depth"];
+
+// 상자의 종류 색 (kit/README.md "박스"). 같은 종류는 이 편에서 늘 같은 색이고, 평소에는 이 색을 낮춘 테두리만 보인다.
+// 상태 색(yellow · green)과 accent 는 종류 색으로 쓰지 않고, 강조될 때의 색으로만 쓴다 (createStage 의 TONE).
+// 배열 칸은 상태(pivot accent · 비교와 swap yellow · 확정 green)가 주인공이고 여러 개가 줄지어 나오므로 종류 색
+// 없이 회색(dim)으로 둔다. 비교 라벨은 뜻이 정해진 색이 없는 종류라 violet 이다. indigo 는 바로 옆의 blue
+// (i 포인터 · 작은 쪽 구역 · 라벨 안의 "작은 쪽으로")와, orange · pink 는 pivot 의 accent 와 헷갈려서 쓰지 않는다
+const KIND = {
+	cell: "dim", // 배열 칸. 범례의 표본 칸도 같은 종류다
+	label: "violet", // 비교 라벨 (a[j] 와 pivot 을 견준 결과)
+};
+// 현재 구간 밖의 칸은 같은 종류지만 지금 다루지 않는 칸이라, 종류 색(dim)보다 한 단계 어두운 회색으로 물러난다
+const CELL_OUT = "faint";
+// 확정된 칸에 남기는 배경색의 세기 (0..1). 확정되는 순간에만 1 이고 그 뒤에는 이 값이다.
+// 확정 칸은 끝까지 남아 점점 늘어나므로, 지금 봐야 할 pivot · 비교 칸(1)보다 옅게 둔다
+const FIXED_FILL = 0.6;
 
 // 한글은 반각의 두 배 폭이다. 글꼴 로드 전후로 배치가 달라지지 않도록 측정하지 않고 추정한다.
 function textWidth(str, size) {
@@ -144,6 +160,11 @@ export function createStage(mountEl) {
 	const C = theme.color; // 색 문자열. 섞기는 kit mixColor 로 한다
 	const M = theme.motion;
 	const SP = theme.space; // { gap, border, panePad, boxPadX, boxPadY }
+	// 요소 상자 토큰 { border, dim, fillAlpha, grow } (이 파일의 BOX 는 칸 크기라 이름을 달리 둔다).
+	// 요소 상자는 테두리가 굵은 만큼(grow) 안쪽 여백을 줄여서, 바깥선에서 글자까지의 거리가 얇은 테두리 때와 같다
+	const XB = theme.box;
+	const BOX_PAD_X = SP.boxPadX - XB.grow; // --xk-box-pad-thick-x
+	const BOX_PAD_Y = SP.boxPadY - XB.grow; // --xk-box-pad-thick-y
 	const RISE = Number.isFinite(M.rise) ? M.rise : 14;
 
 	const trace = buildTrace(INPUT);
@@ -175,18 +196,23 @@ export function createStage(mountEl) {
 	for (const b of beats) withPos(b.ev.state);
 	const maxStack = Math.max(...beats.map((b) => b.ev.state.stack.length));
 
-	// 상자 색: 테두리, 글자, 바탕(검정에 상태 색을 조금 섞는다)
-	const toneOf = (border, text, tint, fill) => ({
-		border,
+	// 칸의 상태 → 글자색과 상자 모양. 상자 모양은 kit putBox 의 인자다 (kit/README.md "박스"):
+	//   kind: 종류 색, on: 강조 정도(0 평소 · 1 강조), hot: 강조색, fill: 배경색 세기(0..1).
+	// 평소(base · out)에는 종류 색을 낮춘 테두리만 있고, 강조된 칸(pivot · focus · fixed)은 강조색 테두리에
+	// 같은 색 배경이 깔린다. 테두리 굵기와 배경색의 불투명도는 kit 토큰(--xk-box-*)이 정한다
+	const toneOf = (text, kind, hot, fill = 0) => ({
 		text,
-		fill: mixColor(C.bg, tint, fill),
+		kind,
+		on: hot ? 1 : 0,
+		hot, // 평소 칸에는 없다 (undefined)
+		fill,
 	});
 	const TONE = {
-		base: toneOf(C.lineStrong, C.fg, C.fg, 0),
-		out: toneOf(C.line, C.faint, C.faint, 0),
-		pivot: toneOf(C.accent, C.accent, C.accent, 0.16),
-		focus: toneOf(C.yellow, C.yellow, C.yellow, 0.13),
-		fixed: toneOf(C.green, C.green, C.green, 0.1),
+		base: toneOf(C.fg, KIND.cell),
+		out: toneOf(C.faint, CELL_OUT),
+		pivot: toneOf(C.accent, KIND.cell, "accent", 1),
+		focus: toneOf(C.yellow, KIND.cell, "yellow", 1),
+		fixed: toneOf(C.green, KIND.cell, "green", FIXED_FILL),
 	};
 
 	// ── glow (명세 2-1절). 색을 쓰는 상자 · 글자만 그 색으로 빛난다. 세기는 kit glowShadow 가
@@ -308,9 +334,9 @@ export function createStage(mountEl) {
 	const cx = (k) => slot0 + k * PITCH + BOX / 2;
 	// 통로 높이: 상자 하나를 완전히 넘을 만큼
 	const LIFT = BOX + LANE_PAD;
-	// 비교 라벨: caption 크기 글자 한 줄 + box-pad + 테두리
+	// 비교 라벨: caption 크기 글자 한 줄 + box-pad-thick + 굵은 테두리 (합은 얇은 테두리 때와 같다)
 	const LABEL_H = Math.ceil(
-		theme.size.caption * theme.leading + 2 * (SP.boxPadY + SP.border),
+		theme.size.caption * theme.leading + 2 * (BOX_PAD_Y + XB.border),
 	);
 	const POINTER_Y = LABEL_H + 12;
 	const boxY = POINTER_Y + POINTER_H + 10 + LIFT;
@@ -324,7 +350,8 @@ export function createStage(mountEl) {
 	// ── main
 	const root = node(frame.main, "div", "qs-main");
 
-	const label = node(root, "div", "qs-cmp");
+	// 테두리 굵기 · 색 · 배경색은 kit 의 .xk-box 와 putBox 가 정한다. class 는 seek 전의 평소 모양(종류 색)이다
+	const label = node(root, "div", `xk-box xk-box-${KIND.label} qs-cmp`);
 	const labelExpr = node(label, "span", "qs-cmp-expr");
 	node(label, "span", "qs-cmp-sep", "·");
 	const labelRes = node(label, "span", "qs-cmp-res");
@@ -354,7 +381,8 @@ export function createStage(mountEl) {
 	}
 
 	const boxes = INPUT.map((v) => {
-		const el = node(root, "div", "qs-box");
+		// 배열 칸은 회색 종류라 종류 색 class 가 없다 (KIND.cell)
+		const el = node(root, "div", "xk-box qs-box");
 		el.style.width = px(BOX);
 		el.style.height = px(BOX);
 		node(el, "span", "qs-box-num", String(v));
@@ -373,14 +401,22 @@ export function createStage(mountEl) {
 	legend.style.height = px(LEGEND_H);
 	// 범례는 main 맨 아래. 배열 묶음(구역 괄호까지)과 겹치지 않는 자리를 보장한다
 	legend.style.top = px(Math.max(top + blockH, H - LEGEND_H));
-	for (const [cls, text] of [
+	// 범례의 표본 칸은 배열 칸과 같은 표(TONE)로 그려서 실제 칸의 테두리 · 배경색과 늘 같다.
+	// t 에 따라 바뀌지 않으므로 여기서 한 번만 쓴다 (seek 는 건드리지 않는다)
+	for (const [tone, text] of [
 		["pivot", "pivot"],
 		["focus", "비교 · swap 중"],
 		["fixed", "제자리 확정"],
 		["out", "현재 구간 밖"],
 	]) {
 		const item = node(legend, "span", "qs-legend-item");
-		node(item, "span", `qs-legend-mark qs-legend-${cls}`);
+		const mark = node(item, "span", "xk-box qs-legend-mark");
+		const look = TONE[tone];
+		putBox(mark, look.kind, look.on, {
+			hot: look.hot,
+			base: "bg",
+			fill: look.fill,
+		});
 		node(item, "span", "qs-legend-text", text);
 	}
 
@@ -768,10 +804,22 @@ export function createStage(mountEl) {
 			const f = boxFlash(id, t);
 			const fk = f ? f.k : 0;
 			const fc = f ? f.color : C.fg;
-			const border = mixColor(a.border, b.border, fx);
-			// 확정 칸은 바탕도 바로 초록 기운으로 둔다 (주황 기운과 섞이면 탁해진다)
-			const fill = toneB === "fixed" ? b.fill : mixColor(a.fill, b.fill, fx);
-			put(el, "borderColor", mixColor(border, fc, fk));
+			// 상자 모양: 직전 상태 → 현재 상태를 fx 로 옮겨 간다. 평소 ↔ 강조는 강조 정도(on)와 배경색 세기(fill)가,
+			// 구간 안 ↔ 밖은 종류 색(두 회색)이 바뀐다. 강조색이 서로 다르면 색을 섞되, 확정 칸은 테두리 · 바탕도
+			// 바로 초록이다 (주황 기운과 섞이면 탁해진다)
+			const kind = a.kind === b.kind ? b.kind : mixColor(a.kind, b.kind, fx);
+			let hot = b.hot ?? a.hot;
+			if (toneB !== "fixed" && a.hot && b.hot && a.hot !== b.hot)
+				hot = mixColor(a.hot, b.hot, fx);
+			// flash 는 그 세기만큼 강조색을 flash 색으로, 강조 정도와 배경색 세기를 1 쪽으로 당겼다가 놓는다
+			// (평소 칸이면 평소 모양으로, 확정 칸이면 옅은 배경색으로 돌아온다)
+			if (f) hot = hot ? mixColor(hot, fc, fk) : fc;
+			// 바탕(bg)을 채워, 통로를 지나는 칸이 뒤의 포인터 선 · index 숫자를 가린다
+			putBox(el, kind, lerp(lerp(a.on, b.on, fx), 1, fk), {
+				hot,
+				base: "bg",
+				fill: lerp(lerp(a.fill, b.fill, fx), 1, fk),
+			});
 			// 확정 칸의 글자는 섞지 않고 바로 초록이다 (주황 → 초록 중간색은 탁하다). flash 동안만 살짝 밝힌다.
 			// 그 밖의 글자는 상태 색을 보간하고 flash 색(노랑) 쪽으로 끌어당긴다.
 			const text =
@@ -779,7 +827,6 @@ export function createStage(mountEl) {
 					? mixColor(b.text, C.fg, 0.25 * fk)
 					: mixColor(mixColor(a.text, b.text, fx), fc, 0.5 * fk);
 			put(el, "color", text);
-			put(el, "backgroundColor", mixColor(fill, fc, 0.14 * fk));
 			// 평소 glow(상태 색) 위에 flash glow 를 한 겹 더 얹는다 (k 는 평소 1, flash 순간 1 을 넘는다).
 			const g = mixGlow(boxGlow(prev, id, p0, t), boxGlow(cur, id, p1, t), fx);
 			const fg = f ? { ...f, k: f.k * f.gain } : null;
@@ -886,8 +933,7 @@ export function createStage(mountEl) {
 			put(label, "width", px(0));
 			put(label, "transform", move(0, 8));
 			put(label, "opacity", "0");
-			put(label, "borderColor", C.lineStrong);
-			put(label, "boxShadow", NO_GLOW);
+			putBox(label, KIND.label, 0, { hot: "yellow", base: "bg", glow: 0 });
 			put(labelRes, "textShadow", NO_GLOW);
 			return;
 		}
@@ -896,18 +942,18 @@ export function createStage(mountEl) {
 		put(labelRes, "text", parts.res);
 		// "작은 쪽으로" 는 작은 쪽 구역(파랑)으로 간다는 뜻이라 같은 파랑이다
 		put(labelRes, "color", src.label.le ? C.blue : C.dim);
-		// 글자 폭(추정) + 좌우 box-pad + 테두리. 글자와 테두리 사이가 box-pad 안팎으로 남는다
+		// 글자 폭(추정) + 좌우 box-pad-thick + 굵은 테두리 (합은 얇은 테두리 때와 같다).
+		// 글자와 테두리 사이가 box-pad 안팎으로 남는다
 		const w =
 			textWidth(`${parts.expr} · ${parts.res}`, theme.size.caption) +
-			2 * (SP.boxPadX + SP.border);
+			2 * (BOX_PAD_X + XB.border);
 		const center = clamp(cx(src.part.j), w / 2 + 2, W - w / 2 - 2);
 		put(label, "width", px(w));
 		put(label, "transform", move(center - w / 2, (1 - a) * 8));
 		put(label, "opacity", num(a));
-		// 라벨이 뜨는 순간 테두리가 노랗게 빛났다가 회색으로 돌아온다.
+		// 라벨이 뜨는 순간(비교 한 번) 테두리 · 배경색 · glow 가 노랗게 켜졌다가 평소 모양(종류 색 테두리)으로 돌아온다.
 		const f = flash(t, cmpAt);
-		put(label, "borderColor", mixColor(C.lineStrong, C.yellow, f));
-		put(label, "boxShadow", glowShadow("yellow", "md", f));
+		putBox(label, KIND.label, f, { hot: "yellow", base: "bg", glow: f });
 		put(
 			labelRes,
 			"textShadow",

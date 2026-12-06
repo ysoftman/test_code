@@ -21,6 +21,7 @@ import {
 	progress,
 	pulse,
 	put,
+	putBox,
 	readTheme,
 	stepAt,
 	tween,
@@ -256,6 +257,21 @@ const CAPTIONS = [
 	],
 ].map(([start, end, html]) => ({ start, end, html }));
 
+// 상자의 종류 색 (kit/README.md "박스"). 같은 종류는 이 편에서 늘 같은 색이고, 평소에는 이 색을 낮춘 테두리만 보인다.
+// 자막 핵심어 · 글자색과 같은 뜻으로 골랐다: blue 는 사용자 공간의 입력 · 요청, cyan 은 hook · 경로 · map.
+// accent 와 상태 색(green · red · yellow)은 종류 색으로 쓰지 않고 강조될 때의 색으로만 쓴다.
+// 고치지 않는 커널 코드는 주인공이 아니라 회색(dim)이고, verifier 도 상태 색으로 자주 바뀌어서 회색이다.
+// 뜻 없는 색 가운데 indigo 는 blue(user space)와, pink 는 violet 과, orange 는 accent 강조와 헷갈려 쓰지 않는다
+const KIND = {
+	user: "blue", // user space 에 있는 것: 프로세스, 내가 만든 파일(.c · .o), 내가 치는 명령, map 을 읽는 도구
+	path: "cyan", // 커널 안에서 이벤트가 지나는 hook(tracepoint)과 값이 쌓이는 map
+	prog: "violet", // 커널에 올린 eBPF 프로그램. 지금 움직일 때는 accent 로 강조한다
+	kernel: "dim", // 고치지 않는 커널 코드(하위 시스템)와 verifier
+	cell: "dim", // 줄지어 나오는 칸 (레지스터 대응)
+};
+// 종류 색 class. 회색은 kit 의 기본값이라 class 가 없다
+const kindCls = (kind) => (kind === "dim" ? "xk-box" : `xk-box xk-box-${kind}`);
+
 // ───────── 배치 도구 ─────────
 
 // 상자 폭은 안에 들어갈 글자 수로 정한다. kit 코드 창 fit 과 같은 방식이다: 라틴은 Fira Code 의 0.6em,
@@ -326,6 +342,10 @@ export function createStage(mountEl) {
 	const BODY = theme.size.body;
 	const { border: BD, panePad: PANE_PAD, boxPadX: PAD_X } = theme.space;
 	const PAD_Y = theme.space.boxPadY;
+	// 요소 상자(xk-box)는 테두리가 BOX.grow 만큼 굵고 안쪽 여백이 그만큼 줄어든다 (stage.css 의 --xk-box-pad-thick).
+	// 테두리 + 여백의 합(바깥선에서 글자까지)은 얇은 테두리 때와 같아서, 아래의 크기 식(fitW · CHIP_H · titledH ·
+	// TABLE_H)은 요소 상자와 kit 창(xk-pane)에 같이 쓴다. 상자 안쪽 좌표만 BOX.grow 를 뺀다 (ROW_TOP)
+	const BOX = theme.box;
 	// 제목이 윗선에 얹힌 상자의 위쪽 안 여백 (kit.css 의 xk-pane 과 같은 식)
 	const PANE_TOP = Math.max(PANE_PAD, (SMALL * theme.leading) / 2 + BD);
 	// 글자 폭 + 좌우 여백 + 테두리
@@ -352,6 +372,8 @@ export function createStage(mountEl) {
 	const TP_W = fitW(textW(TP_TEXT, BODY), PANE_PAD);
 	const PROG_W = fitW(textW("count_open", BODY), PANE_PAD);
 	const TABLE_H = Math.ceil(TABLE_TOP + 4 * ROW_H + PAD_Y + 2 * BD);
+	// 표 줄의 top 은 상자 안쪽(테두리 안) 좌표라 굵어진 테두리만큼 뺀다. 바깥선 기준으로는 TABLE_TOP 그대로다
+	const ROW_TOP = TABLE_TOP - BOX.grow;
 	const MAP_W = fitW(textW(MAP_HEAD, BODY));
 	const OPEN_W = fitW(textW(OPEN_HEAD, BODY));
 
@@ -415,7 +437,7 @@ export function createStage(mountEl) {
 				y: subsysY,
 				w: subsysW,
 				h: subsysH,
-				cls: "eb-box eb-subsys is-grid",
+				cls: `${kindCls(KIND.kernel)} eb-box eb-subsys is-grid`,
 			},
 		};
 	})();
@@ -447,7 +469,7 @@ export function createStage(mountEl) {
 				y: mapBottom - titledH(CHIP_H),
 				w: prog.x + prog.w,
 				h: titledH(CHIP_H),
-				cls: "eb-box eb-subsys",
+				cls: `${kindCls(KIND.kernel)} eb-box eb-subsys`,
 			},
 			// 프로세스는 syscall 선과의 사이가 main 15% 보다 좁게 내려 놓는다
 			procY: syscallY - PROC_H - Math.floor(H * 0.14),
@@ -583,6 +605,7 @@ export function createStage(mountEl) {
 	const emitAts = PROCS.map((_, p) =>
 		events.filter((e) => e.proc === p).map((e) => e.at),
 	);
+	const arriveAts = events.map((e) => e.arrive);
 	const runAts = events.map((e) => e.runAt);
 	const allMapAts = events.map((e) => e.mapAt);
 	const finalCounts = PROCS.map((_, p) => mapAts[p].length);
@@ -735,7 +758,7 @@ export function createStage(mountEl) {
 	const procs = PROCS.map((p, i) => {
 		const el = box(
 			sys,
-			"eb-box eb-proc",
+			`${kindCls(KIND.user)} eb-box eb-proc`,
 			L1.procX[i],
 			L1.procY,
 			PROC_W,
@@ -770,7 +793,14 @@ export function createStage(mountEl) {
 	const kernelLabel = box(sys, "eb-band-label", 0, L1.kernelY);
 	kernelLabel.textContent = "kernel";
 
-	const tpBox = box(sys, "eb-box eb-tp", 0, L1.tp.y, TP_W, BOX_H);
+	const tpBox = box(
+		sys,
+		`${kindCls(KIND.path)} eb-box eb-tp`,
+		0,
+		L1.tp.y,
+		TP_W,
+		BOX_H,
+	);
 	paneTitle(tpBox, "tracepoint");
 	node(tpBox, "div", "eb-box-main", TP_TEXT);
 	// 01 에서 프로그램이 사용자 공간에서 hook 자리까지 지나온 길. 상자 밑에 깔려 상자가 지나간 만큼만 보인다
@@ -786,7 +816,7 @@ export function createStage(mountEl) {
 	node(slot, "div", "eb-slot-text", "hook");
 	const progBox = box(
 		sys,
-		"eb-box eb-prog",
+		`${kindCls(KIND.prog)} eb-box eb-prog`,
 		L1.prog.x,
 		L1.prog.y,
 		PROG_W,
@@ -804,7 +834,9 @@ export function createStage(mountEl) {
 		L1.subsys.h,
 	);
 	paneTitle(subsys, "고치지 않는 커널 코드");
-	for (const name of SUBSYS) node(subsys, "span", "eb-chip", name);
+	for (const name of SUBSYS) {
+		node(subsys, "span", `${kindCls(KIND.kernel)} eb-chip`, name);
+	}
 
 	const connY = L5.tp.y + BOX_H / 2;
 	const connTp = box(sys, "eb-conn", TP_W, connY, L5.prog.x - TP_W);
@@ -815,9 +847,10 @@ export function createStage(mountEl) {
 		connY,
 		L5.map.x - L5.prog.x - PROG_W,
 	);
+	// map 은 늘 평소 모양이라 종류 색 class 만 붙인다 (t 에 따라 바뀌는 상자는 seek 에서 putBox 로 쓴다)
 	const mapBox = box(
 		sys,
-		"eb-box eb-map",
+		`${kindCls(KIND.path)} eb-box eb-map`,
 		L5.map.x,
 		L5.map.y,
 		L5.map.w,
@@ -852,7 +885,7 @@ export function createStage(mountEl) {
 	readLabel.textContent = "bpf() 로 map 읽기";
 	const openBox = box(
 		sys,
-		"eb-box eb-open",
+		`${kindCls(KIND.user)} eb-box eb-open`,
 		L5.open.x,
 		L5.open.y,
 		L5.open.w,
@@ -863,7 +896,7 @@ export function createStage(mountEl) {
 	openHead.textContent = OPEN_HEAD;
 	const openRows = openOrder.map((p, i) => {
 		const row = node(openBox, "div", "eb-table-row");
-		row.style.top = px(TABLE_TOP + ROW_H * (i + 1));
+		row.style.top = px(ROW_TOP + ROW_H * (i + 1));
 		row.textContent = `${String(PROCS[p].pid).padEnd(7)}${PROCS[p].name.padEnd(10)}${String(finalCounts[p]).padStart(7)}`;
 		return row;
 	});
@@ -904,18 +937,34 @@ export function createStage(mountEl) {
 
 	// ───────── DOM: 02 파이프라인 ─────────
 
-	// 위 줄: 칩은 글자 폭에 맞추고, 화살표가 그 사이를 채운다
-	const topRow = (parent, leftW, rightW) => ({
-		left: box(parent, "eb-box eb-chip-box", 0, 0, leftW, TOP_H),
+	// 위 줄: 칩은 글자 폭에 맞추고, 화살표가 그 사이를 채운다. 칩의 종류 색은 왼쪽 · 오른쪽을 따로 받는다
+	const topRow = (parent, leftW, rightW, leftKind, rightKind) => ({
+		left: box(
+			parent,
+			`${kindCls(leftKind)} eb-box eb-chip-box`,
+			0,
+			0,
+			leftW,
+			TOP_H,
+		),
 		arrow: box(parent, "eb-conn", leftW + 16, ARROW_Y, W - rightW - leftW - 32),
 		label: box(parent, "eb-conn-label", leftW + 16, 0, W - rightW - leftW - 32),
-		right: box(parent, "eb-box eb-chip-box", W - rightW, 0, rightW, TOP_H),
+		right: box(
+			parent,
+			`${kindCls(rightKind)} eb-box eb-chip-box`,
+			W - rightW,
+			0,
+			rightW,
+			TOP_H,
+		),
 	});
 	const pipe = layer();
 	const pipeRow = topRow(
 		pipe,
 		fitW(textW("count.bpf.c", BODY)),
 		fitW(textW("count.bpf.o", BODY) + CHIP_GAP + textW("BPF bytecode", SMALL)),
+		KIND.user,
+		KIND.user,
 	);
 	const srcChip = pipeRow.left;
 	node(srcChip, "span", "eb-chip-main", "count.bpf.c");
@@ -1017,6 +1066,8 @@ export function createStage(mountEl) {
 		load,
 		fitW(textW("❯", BODY) + CHIP_GAP + textW("sudo ./opencount", BODY)),
 		fitW(textW("verifier", BODY) + CHIP_GAP + textW("kernel", SMALL)),
+		KIND.user,
+		KIND.kernel,
 	);
 	const loaderChip = loadRow.left;
 	node(loaderChip, "span", "eb-chip-prompt", "❯");
@@ -1076,7 +1127,7 @@ export function createStage(mountEl) {
 	const regMap = box(jit, "xk-pane eb-regmap", 0, REGMAP_Y, W, REGMAP_H);
 	paneTitle(regMap, "레지스터 대응");
 	const regMapChips = REG_MAP.map(([b, x]) => {
-		const chip = node(regMap, "span", "eb-chip");
+		const chip = node(regMap, "span", `${kindCls(KIND.cell)} eb-chip`);
 		node(chip, "span", "", b);
 		node(chip, "span", "eb-dim", " = ");
 		node(chip, "span", "", x);
@@ -1261,8 +1312,11 @@ export function createStage(mountEl) {
 	// (layer 와 자식에 같은 창의 applyAppear 를 겹치면 뜨는 거리가 두 배, 불투명도가 p² 가 된다)
 	const showLayer = (el, t, start, end = Number.POSITIVE_INFINITY) =>
 		put(el, "visibility", t >= start && t < end ? "inherit" : "hidden");
-	// "지금 강조 중인가" 는 불리언으로 정하고 색은 강조색 아니면 기본색이다. flash 는 glow 세기에만 쓴다 (12절).
-	// at(하나 또는 배열) 부터 dur 동안 강조 중이다
+	// 선 · 글자의 "지금 강조 중인가" 는 불리언으로 정하고 색은 강조색 아니면 기본색이다. flash 는 glow 세기에만 쓴다 (12절).
+	// at(하나 또는 배열) 부터 dur 동안 강조 중이다.
+	// 요소 상자는 putBox 가 그린다: 평소에는 종류 색을 낮춘 테두리만, 강조될 때는 강조색 테두리와 배경색이 켜진다.
+	// 순간 강조는 flash 값을 그대로 넣어 강조색에서 평소 색으로 부드럽게 돌려놓는다 (kit/README.md "박스").
+	// 상자는 모두 바탕(bg)을 채워 뒤의 선(지나온 길 · hook 자리 · 화살표)을 가린다
 	const isHot = (t, at, dur = M.flash) =>
 		(Array.isArray(at) ? at : [at]).some((a) => t >= a && t < a + dur);
 	// clipPath 로 그어지는 선: 위로 뜨지 않고 같은 곡선으로 나타나고 사라지기만 한다
@@ -1295,20 +1349,18 @@ export function createStage(mountEl) {
 		procs.forEach((el, i) => {
 			at(el, L.procX[i], L.procY);
 			applyAppear(el, t, w0 + 0.15 + i * M.stagger * 2, w1);
-			// openat() 을 부르는 순간 테두리가 blue 가 되고 짧게 빛난다 (사용자 공간의 요청).
-			// 거기서 나온 이벤트 점과 tracepoint · map 은 커널 안의 데이터 흐름이라 cyan 이다
+			// openat() 을 부르는 순간 테두리와 배경색이 종류 색(blue, 사용자 공간의 요청)으로 켜졌다가 돌아오고
+			// 짧게 빛난다. 거기서 나온 이벤트 점과 tracepoint · map 은 커널 안의 데이터 흐름이라 cyan 이다
 			const f = run ? flash(t, emitAts[i]) : 0;
-			const on = run && isHot(t, emitAts[i]);
-			put(el, "borderColor", on ? "var(--xk-blue)" : "");
-			put(el, "boxShadow", glowShadow("blue", "sm", f));
+			putBox(el, KIND.user, f, { base: "bg", glow: f, glowSize: "sm" });
 		});
 		applyAppear(question, t, TL.questionIn, run ? -1 : S.compile);
 
 		// tracepoint 와 hook 자리
 		at(tpBox, 0, L.tp.y);
 		applyAppear(tpBox, t, run ? w0 + 0.2 : TL.tpIn, w1);
-		const arrivals = run ? events.map((e) => e.arrive) : [];
-		put(tpBox, "borderColor", isHot(t, arrivals) ? "var(--xk-cyan)" : "");
+		// 이벤트 점이 닿는 순간 종류 색(cyan, 이벤트가 지나는 hook)으로 켜졌다가 돌아온다
+		putBox(tpBox, KIND.path, run ? flash(t, arriveAts) : 0, { base: "bg" });
 		at(subsys, L.subsys.x, L.subsys.y);
 		put(subsys, "width", px(L.subsys.w));
 		put(subsys, "height", px(L.subsys.h));
@@ -1360,22 +1412,31 @@ export function createStage(mountEl) {
 			put(el, "color", evtHot ? "var(--xk-cyan)" : "");
 		}
 		applyAppear(evtLabel, t, run ? -1 : evtIn + 0.3, run ? -1 : w1);
-		// 지금 봐야 할 것: 01 은 꽂힌 뒤, 05 는 이벤트가 몰아치는 동안 lg 로 숨 쉰다
+		// 프로그램 상자는 "지금 움직이는 것" 이라 accent 테두리와 배경색으로 강조한다 (종류 색 violet 은 평소에만).
+		// 지금 봐야 할 것: 01 은 꽂힌 뒤, 05 는 이벤트가 몰아치는 동안 lg 로 숨 쉰다.
+		// 05 에서 이벤트가 끝나면 평소 모양(violet 테두리, 배경색 · glow 없음)으로 돌아가고, 초점은 map 을 읽는 도구로 넘어간다
 		let glowSize = "md";
 		let k = progOn ? 1 : 0;
+		let progHot = 1;
 		if (!run && t >= flyEnd) {
 			glowSize = "lg";
 			k = 0.7 + 0.3 * pulse(t - flyEnd) + flash(t, flyEnd);
 		} else if (run && t >= TL.events) {
-			// 이벤트가 끝나면 lg → md 로 줄인다. 크기가 한 번에 바뀌면 튀어 보여 M.exit 동안 섞는다
+			// 이벤트가 끝나면 강조를 끈다. 한 번에 바뀌면 튀어 보여 M.exit 동안 섞는다 (glow 는 lg → md 로 줄며 꺼진다)
 			const u = tween(t, lastMapAt + 0.6, M.exit);
 			glowSize = lerp(theme.glow.lg, theme.glow.md, u);
 			const kLg = 0.7 + 0.3 * pulse(t - TL.events) + 0.5 * flash(t, runAts);
-			k = lerp(kLg, 0.5, u);
+			k = lerp(kLg, 0, u);
+			progHot = 1 - u;
 		} else if (run) {
 			k = 0.8 + flash(t, TL.attach);
 		}
-		put(progBox, "boxShadow", glowShadow("accent", glowSize, k));
+		putBox(progBox, KIND.prog, progHot, {
+			hot: "accent",
+			base: "bg",
+			glow: k,
+			glowSize,
+		});
 
 		// 05: tracepoint → 프로그램 → map 연결선. 이벤트가 지나가는 순간 cyan 으로 빛난다
 		const c1 = run ? tween(t, TL.attach, M.enter, ease.inOutCubic) : 0;
@@ -1400,7 +1461,7 @@ export function createStage(mountEl) {
 			const slotIndex = insertOrder.indexOf(p);
 			const ins = run ? insertAt[p] : Number.POSITIVE_INFINITY;
 			applyAppear(r.row, t, ins);
-			put(r.row, "top", px(TABLE_TOP + ROW_H * (slotIndex + 1)));
+			put(r.row, "top", px(ROW_TOP + ROW_H * (slotIndex + 1)));
 			const n = mapAts[p].filter((a) => t >= a).length;
 			put(r.val, "text", String(n).padStart(6));
 			const f = run ? flash(t, mapAts[p]) : 0;
@@ -1439,11 +1500,14 @@ export function createStage(mountEl) {
 		openRows.forEach((row, i) => {
 			applyAppear(row, t, run ? openAt + 0.4 + i * 0.15 : -1);
 		});
-		// 다 채워진 표가 이 단계의 결과다 (green). 주황은 지금 도는 프로그램 하나에만 남긴다
-		const openK =
-			run && t >= openFullAt ? 0.7 + 0.3 * pulse(t - openFullAt) : 0;
-		put(openBox, "borderColor", openK > 0 ? "var(--xk-green)" : "");
-		put(openBox, "boxShadow", glowShadow("green", "lg", openK));
+		// 다 채워진 표가 이 단계의 결과다 (green 테두리 · 배경색 · lg). 주황은 지금 도는 프로그램 하나에만 쓴다
+		const openFull = run && t >= openFullAt;
+		putBox(openBox, KIND.user, openFull ? 1 : 0, {
+			hot: "green",
+			base: "bg",
+			glow: openFull ? 0.7 + 0.3 * pulse(t - openFullAt) : 0,
+			glowSize: "lg",
+		});
 
 		applyAppear(note, t, run ? -1 : TL.questionIn + 0.4, run ? -1 : w1);
 		applyAppear(note2, t, run ? TL.events : -1, run ? w1 : -1);
@@ -1460,14 +1524,12 @@ export function createStage(mountEl) {
 		put(pipeArrow, "color", pipeHot ? "var(--xk-blue)" : "");
 		applyAppear(pipeLabel, t, TL.arrowIn + 0.1, S.verify);
 		applyAppear(objChip, t, TL.objIn, S.verify);
-		// 새로 나온 .o 가 이 단계의 주인공이다. 나오는 순간 반짝이고 은은하게 남는다.
-		// 주황은 지금 보는 줄 · 레지스터에 남긴다
-		put(objChip, "borderColor", "var(--xk-blue)");
-		put(
-			objChip,
-			"boxShadow",
-			glowShadow("blue", "md", 0.6 + flash(t, TL.objIn)),
-		);
+		// 새로 나온 .o 가 이 단계의 주인공이다. 종류 색(blue) 테두리와 배경색으로 강조하고, 나오는 순간 반짝인 뒤
+		// 은은하게 빛난다. 주황은 지금 보는 줄 · 레지스터에 남긴다
+		putBox(objChip, KIND.user, 1, {
+			base: "bg",
+			glow: 0.6 + flash(t, TL.objIn),
+		});
 	}
 
 	function drawList(list, t, w0, w1, hlSched, revealRows) {
@@ -1545,18 +1607,18 @@ export function createStage(mountEl) {
 		);
 		put(loadResult, "--xk-glow-k", num(0.6 + flash(t, [failAt, passAt])));
 		applyAppear(verifierChip, t, TL.load1 + 0.3, S.jit);
-		// verifier 가 검사하는 동안 yellow(검사 중), 끝나면 결과 색. 주황은 지금 따라가는 줄에 남긴다
+		// verifier 가 검사하는 동안 yellow(검사 중), 끝나면 결과 색의 테두리와 배경색. 검사가 시작되기 전에는
+		// 평소 모양(회색 테두리)이다. 주황은 지금 따라가는 줄에 남긴다
 		const [vText, vTone] = valueAt(verdictSched, t, ["", ""]);
 		const working = t >= TL.walk1 && vText === "검사 중";
 		const vColor =
 			vTone === "bad" ? "red" : vTone === "good" ? "green" : "yellow";
-		const vOn = working || vTone;
-		put(verifierChip, "borderColor", vOn ? `var(--xk-${vColor})` : "");
-		put(
-			verifierChip,
-			"boxShadow",
-			glowShadow(vColor, "md", vOn ? 0.6 + flash(t, [failAt, passAt]) : 0),
-		);
+		const vOn = working || Boolean(vTone);
+		putBox(verifierChip, KIND.kernel, vOn ? 1 : 0, {
+			hot: vColor,
+			base: "bg",
+			glow: vOn ? 0.6 + flash(t, [failAt, passAt]) : 0,
+		});
 
 		applyAppear(checkPane, t, TL.loadIn + 0.2, S.jit);
 		for (const c of checkRows) {

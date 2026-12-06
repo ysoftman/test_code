@@ -85,7 +85,7 @@
         overflow-wrap: break-word;
         -webkit-font-smoothing: antialiased;
       }
-      /* 네비바 아래 첫 글자까지의 간격을 doc.css 페이지와 같게 둔다 (page 위 여백 32 + 8 = 40, 좁은 화면 24 + 8 = 32) */
+      /* 네비바 아래 첫 글자까지의 간격을 doc.css 페이지와 같게 둔다 (page 위 여백 32 + 8 = 40, 760px 이하 좁은 화면 24 + 8 = 32) */
       h1 {
         margin: 8px 0 24px;
         font-family: inherit;
@@ -209,11 +209,11 @@
         transition: none !important;
       }
 
-      /* 좁은 화면에서는 열을 맞출 폭이 없어 한 편을 세 줄(디렉터리 / 제목 / 설명)로 쌓는다 */
-      @media (max-width: 760px) {
-        .page {
-          padding: 24px 20px 48px;
-        }
+      /* 열을 맞출 폭이 모자라면 한 편을 세 줄(디렉터리 / 제목 / 설명)로 쌓는다.
+         디렉터리 · 제목 열은 가장 긴 글자 폭을 그대로 차지해서, 화면이 좁아지면 설명 열만 줄어든다.
+         840px 는 열을 맞춘 상태에서 설명이 두 줄을 넘지 않는 가장 좁은 폭(실측 820px)에 스크롤바 폭만큼 여유를 더한 값이다.
+         더 긴 디렉터리 이름 · 제목 · 설명을 넣으면 이 폭을 다시 잰다 */
+      @media (max-width: 840px) {
         .list {
           display: block;
         }
@@ -232,6 +232,12 @@
         .row .title,
         .row .desc {
           grid-column: 2;
+        }
+      }
+      /* 본문 여백은 세 줄 쌓기보다 좁은 화면에서만 줄인다 (위 h1 주석의 24 + 8 = 32 가 이 값이다) */
+      @media (max-width: 760px) {
+        .page {
+          padding: 24px 20px 48px;
         }
       }
     </style>
@@ -265,7 +271,7 @@
         <span class="sym" aria-hidden="true">❯</span> ls explainers/
       </p>
       <!-- 새 편을 추가하면 아래 목록에 <li> 한 줄을 더합니다. 디렉터리 이름(name) · 제목(title) · 한 줄 설명(desc) 순서입니다.
-           줄 순서는 알파벳이 아니라 주제 흐름(ML → LLM 응용 → 알고리즘 → 시스템)을 따르므로, 가까운 주제 옆에 넣습니다. -->
+           줄 순서는 알파벳이 아니라 주제 흐름(ML → LLM 응용 → 알고리즘 → 분산 시스템 → 시스템)을 따르므로, 가까운 주제 옆에 넣습니다. -->
       <ul class="list">
         <li>
           <a class="row" href="./cnn/">
@@ -302,6 +308,26 @@
             <span class="name">quicksort/</span>
             <span class="title">QuickSort</span>
             <span class="desc">pivot 기준 partition 과 재귀</span>
+          </a>
+        </li>
+        <li>
+          <a class="row" href="./consistent-hashing/">
+            <span class="mark" aria-hidden="true">❯</span>
+            <span class="name">consistent-hashing/</span>
+            <span class="title">Consistent Hashing</span>
+            <span class="desc"
+              >서버가 늘거나 줄어도 일부 key 만 옮기는 hash ring</span
+            >
+          </a>
+        </li>
+        <li>
+          <a class="row" href="./kraft/">
+            <span class="mark" aria-hidden="true">❯</span>
+            <span class="name">kraft/</span>
+            <span class="title">KRaft</span>
+            <span class="desc"
+              >Kafka controller 의 Raft leader 선출과 metadata 복제</span
+            >
           </a>
         </li>
         <li>

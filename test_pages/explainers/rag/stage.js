@@ -10,9 +10,11 @@ import {
 	alphaColor,
 	appear,
 	applyAppear,
+	boxStyle,
 	createCodePane,
 	createFrame,
 	createLog,
+	drawBox,
 	drawHalo,
 	ease,
 	flash,
@@ -24,6 +26,7 @@ import {
 	progress,
 	pulse,
 	put,
+	putBox,
 	readTheme,
 	setupCanvas,
 	stepAt,
@@ -228,6 +231,18 @@ const PICK_MARK = "선택";
 // Claude Code 스피너 글자. t 로 고르므로 결정적이다.
 const SPINNER = ["·", "✢", "✳", "✶", "✻", "✽"];
 
+// 상자의 종류 색 (kit/README.md "박스"). 같은 종류는 이 편에서 늘 같은 색이고, 평소에는 이 색을 낮춘 테두리만 보인다.
+// 상태 색(green · red · yellow)과 accent 는 종류 색으로 쓰지 않는다. 강조될 때만 쓴다: embedding 중인 chunk 카드와
+// 생성 중인 LLM 칩은 "지금 봐야 할 것" 이라 accent, 질문 상자와 날아가는 벡터 카드는 제 종류 색 그대로 강조된다.
+// cyan 과 blue 는 뜻이 정해진 색이라 그 뜻인 종류에만 쓴다 (cyan 은 저장소 · 데이터 흐름, blue 는 입력 · 질문).
+// 순위표 줄 · 막대, 평면의 점, 날아가는 prompt 줄은 테두리 상자가 아니라서 종류 색이 없다
+const KIND = {
+	doc: "violet", // 문서와 거기서 잘라 낸 chunk 카드
+	store: "cyan", // 저장소: vector DB 평면, 그리로 저장되러 날아가는 벡터 카드(canvas)
+	query: "blue", // 질문 상자. 질문 · 쿼리는 이 편 안에서 늘 blue 다
+	flow: "indigo", // 05 의 생성 흐름 칩 (prompt.txt → LLM → answer)
+};
+
 // 평면 라벨 "#4 0.93" 의 폭. 글꼴 로드 전후로 배치가 달라지지 않게 고정값을 쓴다.
 const LABEL_W = 96;
 const LABEL_GAP = 16;
@@ -267,24 +282,31 @@ export function createStage(mountEl) {
 
 	// ───────── 미리 계산: 배치 ─────────
 
-	// 왼쪽 열 (문서 → 질문과 순위표), 오른쪽 평면 (vector DB). 상자 여백은 theme 토큰(space)을 쓴다.
+	// 왼쪽 열 (문서 → 질문과 순위표), 오른쪽 평면 (vector DB). 상자 여백은 theme 토큰(space · box)을 쓴다.
+	// 요소 상자(평면 · 문서 · chunk 카드 · 질문 상자 · 흐름 칩)는 테두리가 굵다 (BOX.border). 굵어진 만큼(BOX.grow)
+	// 안쪽 여백을 줄여서, 바깥선에서 내용까지의 거리(테두리 + 여백)와 상자의 바깥 크기는 얇은 테두리 때와 같다.
+	// side · 코드 창 · 로그 · 각주 윗선 같은 kit 부품과 구분선의 선은 SP.border 그대로다
 	const SP = theme.space;
+	const BOX = theme.box;
+	const PAD_Y = SP.boxPadY - BOX.grow; // --xk-box-pad-thick-y
 	const BODY = theme.size.body;
 	const LEAD = theme.leading;
 	// 상자 제목(.xk-pane-title, small 글자)은 윗선 가운데에 얹힌다. TOP 은 제목이 윗선 위로 나온 만큼,
-	// TITLE_IN 은 윗선에서 제목 아래 끝까지 (kit 상자와 같은 식: 제목 줄 높이의 절반 + 테두리)
+	// TITLE_IN 은 윗선에서 제목 아래 끝까지 (kit 상자와 같은 식: 제목 줄 높이의 절반 + 얇은 테두리).
+	// 요소 상자에서는 바깥 윗선에서 잰 값으로 쓴다 (굵은 테두리 BOX.border + 안쪽 TOP − BOX.grow 와 같다)
 	const TOP = (SMALL * LEAD) / 2;
 	const TITLE_IN = TOP + SP.border;
 	const GAP = 40;
 	const LEFT_MIN = 520; // 순위표와 카드가 들어갈 왼쪽 열의 최소 폭
-	const PLANE_PAD = SP.panePad;
-	const PLANE_HEAD = TITLE_IN + SP.boxPadY;
-	// 평면 아래 각주 두 줄 (윗선 + 위아래 box-pad)
-	const NOTE_H = 2 * SMALL * LEAD + 2 * SP.boxPadY + SP.border;
+	// 평면 안쪽(테두리 안)의 여백. 위쪽은 제목 아래 끝에서 box-pad 만큼 더 비운다
+	const PLANE_PAD = SP.panePad - BOX.grow;
+	const PLANE_HEAD = TITLE_IN + PAD_Y;
+	// 평면 아래 각주 두 줄 (얇은 윗선 + 위 box-pad + 아래는 굵은 테두리만큼 줄인 box-pad)
+	const NOTE_H = 2 * SMALL * LEAD + SP.boxPadY + PAD_Y + SP.border;
 	const PLANE_FOOT = NOTE_H + SP.boxPadY;
 	const planeH = H - TOP;
-	const innerH = planeH - 2 * SP.border - PLANE_HEAD - PLANE_FOOT;
-	const innerMaxW = W - GAP - LEFT_MIN - 2 * (PLANE_PAD + SP.border);
+	const innerH = planeH - 2 * BOX.border - PLANE_HEAD - PLANE_FOOT;
+	const innerMaxW = W - GAP - LEFT_MIN - 2 * (PLANE_PAD + BOX.border);
 
 	// 질문 점에서의 거리가 (1 - 유사도) 에 비례하는 좌표를 평면 안에 맞춘다.
 	// 라벨은 점의 바깥쪽 (질문 점 반대편) 가로 방향에 둔다.
@@ -320,14 +342,14 @@ export function createStage(mountEl) {
 	const unit = lo;
 	const ext = extents(unit);
 	const innerW = ext.x1 - ext.x0;
-	const planeW = innerW + 2 * (PLANE_PAD + SP.border);
+	const planeW = innerW + 2 * (PLANE_PAD + BOX.border);
 	const plane = { x: W - planeW, y: TOP, w: planeW, h: planeH };
 	const LEFT_W = plane.x - GAP;
 	const qPos = {
-		x: plane.x + SP.border + PLANE_PAD - ext.x0,
+		x: plane.x + BOX.border + PLANE_PAD - ext.x0,
 		y:
 			plane.y +
-			SP.border +
+			BOX.border +
 			PLANE_HEAD +
 			(innerH - (ext.y1 - ext.y0)) / 2 -
 			ext.y0,
@@ -344,7 +366,9 @@ export function createStage(mountEl) {
 	// scale 배 해서 main 에 놓는다. 01 에서는 main 가운데에 크게, 02 에서는 왼쪽 열 폭에 맞춰 줄이며 민다.
 	// 미는 시각은 02 단계 시작과 같다 (명세 11절: 단계 경계 = 실제 장면 시작).
 	// 줄: 자르기 전에는 붙어 있는 문단, 자른 뒤에는 간격이 벌어진 카드. 02 에서는 왼쪽 열 높이를 채운다.
-	const CARD_H = Math.round(SMALL * 1.2 + 2 * SP.boxPadY + 2 * SP.border);
+	// 카드는 문서 상자의 바깥 왼쪽 위를 기준으로 놓는다 (ROW0 · DOC_H 는 바깥선에서 잰 값이라 테두리 굵기와 무관하다).
+	// 문서 묶음은 scale 배로 그려지므로 문서 상자와 카드의 테두리도 화면에서는 BOX.border × 배율로 보인다
+	const CARD_H = Math.round(SMALL * 1.2 + 2 * PAD_Y + 2 * BOX.border);
 	const ROW0 = TITLE_IN + SP.boxPadY;
 	const PITCH0 = CARD_H;
 	const PITCH1 = CARD_H + SP.boxPadY;
@@ -399,7 +423,7 @@ export function createStage(mountEl) {
 	const landAt = flyAt.map((f) => f + MO.move);
 
 	// 질문 상자와 순위표. 순위표는 왼쪽 열의 남은 높이를 줄 수로 나눠 채우고, 막대는 열 폭을 채운다.
-	const Q_H = TITLE_IN + BODY * LEAD + SP.boxPadY + SP.border;
+	const Q_H = TITLE_IN + BODY * LEAD + PAD_Y + BOX.border;
 	const Q_TEXT_Y = TOP + TITLE_IN + (BODY * LEAD) / 2; // 질문 글자 줄 가운데
 	const QVEC_Y = TOP + Q_H + 12;
 	const RANK_HEAD_Y = QVEC_Y + SMALL * LEAD + 12;
@@ -586,8 +610,14 @@ export function createStage(mountEl) {
 		return e;
 	};
 
-	// vector DB 평면
-	const planeEl = box("rag-box rag-plane", plane.x, plane.y, plane.w, plane.h);
+	// vector DB 평면. 늘 평소 모양인 상자는 종류 색 class 만 붙인다 (t 에 따라 바뀌는 상자는 seek 에서 쓴다)
+	const planeEl = box(
+		`xk-box xk-box-${KIND.store} rag-box rag-plane`,
+		plane.x,
+		plane.y,
+		plane.w,
+		plane.h,
+	);
 	const planeTitle = node(planeEl, "div", "xk-pane-title");
 	node(planeTitle, "span", "rag-fg", "vector DB");
 	node(planeTitle, "span", "rag-dim", " · 가까울수록 뜻이 비슷하다");
@@ -597,14 +627,20 @@ export function createStage(mountEl) {
 		"실제 embedding 은 수백~수천 차원이다. 여기서는 이해를 위해 2차원으로 그렸다.";
 
 	// 문서. 위치와 배율은 seek 가 translate · scale 로 넣는다 (기준점은 왼쪽 위).
-	const docEl = box("rag-box rag-doc", 0, 0, docW, DOC_H);
+	const docEl = box(
+		`xk-box xk-box-${KIND.doc} rag-box rag-doc`,
+		0,
+		0,
+		docW,
+		DOC_H,
+	);
 	const docTitle = node(docEl, "div", "xk-pane-title");
 	node(docTitle, "span", "rag-fg", DOC_NAME);
 	node(docTitle, "span", "rag-dim", " · 가상의 팀 핸드북");
 
 	const cuts = CHUNKS.slice(1).map(() => box("rag-cut", 0, 0, docW - 20));
 	const cards = CHUNKS.map((c) => {
-		const card = box("rag-card", 0, 0, null, CARD_H);
+		const card = box(`xk-box xk-box-${KIND.doc} rag-card`, 0, 0, null, CARD_H);
 		const id = node(card, "span", "rag-card-id", `#${c.id}`);
 		const text = node(card, "span", "rag-card-text", c.text);
 		const vec = node(card, "span", "rag-card-vec", vecPreview(c.vec));
@@ -612,7 +648,13 @@ export function createStage(mountEl) {
 	});
 
 	// 질문, 질문 벡터, 순위표. 질문 상자는 글자 폭에 맞춘다 (폭을 주지 않는다).
-	const qBox = box("rag-box rag-q", 0, TOP, null, Q_H);
+	const qBox = box(
+		`xk-box xk-box-${KIND.query} rag-box rag-q`,
+		0,
+		TOP,
+		null,
+		Q_H,
+	);
 	const qTitle = node(qBox, "div", "xk-pane-title");
 	node(qTitle, "span", "rag-dim", "question");
 	node(qBox, "span", "rag-mark", "❯ ");
@@ -658,7 +700,9 @@ export function createStage(mountEl) {
 	node(ansQ, "span", "rag-mark", "❯ ");
 	node(ansQ, "span", "rag-dim", QUESTION.text);
 	const flow = node(ansEl, "div", "rag-flow");
-	const flowPrompt = node(flow, "span", "rag-chip");
+	// 세 칩은 같은 종류(생성 흐름)다. prompt.txt 와 answer 칩은 늘 평소 모양이라 class 만 붙인다
+	const CHIP = `xk-box xk-box-${KIND.flow} rag-chip`;
+	const flowPrompt = node(flow, "span", CHIP);
 	node(flowPrompt, "span", "rag-fg", "prompt.txt");
 	node(flowPrompt, "span", "rag-dim", ` context ${TOP_K} + question`);
 	// 두 화살표가 세 상자 뒤에 남는 폭을 똑같이 나눠 가져, 흐름 줄이 main 폭 전체에 걸친다.
@@ -671,11 +715,11 @@ export function createStage(mountEl) {
 		return a;
 	};
 	const flowArrow1 = arrow();
-	const flowLlm = node(flow, "span", "rag-chip rag-chip-llm");
+	const flowLlm = node(flow, "span", `${CHIP} rag-chip-llm`);
 	const flowSpin = node(flowLlm, "span", "rag-spin", "✻");
 	node(flowLlm, "span", "rag-fg", " LLM");
 	const flowArrow2 = arrow();
-	const flowOut = node(flow, "span", "rag-chip");
+	const flowOut = node(flow, "span", CHIP);
 	node(flowOut, "span", "rag-fg", "answer");
 	// 토큰 수 자리를 늘 같은 글자 수로 채운다 (고정폭 글꼴). 상자 폭이 t 에 따라 바뀌면 화살표 길이가 흔들린다.
 	const flowCount = node(flowOut, "span", "rag-dim rag-flow-count", "");
@@ -817,7 +861,8 @@ export function createStage(mountEl) {
 	function measure() {
 		// chunk 카드 폭 (문서 좌표): 글자 폭 + 번호 칸 + box-pad. 숨은 측정용 카드로 잰 뒤 지운다.
 		// 카드는 글자 끝에서 box-pad 만큼만 떨어지게 각자 폭을 갖고, 문서 상자는 가장 긴 카드에 맞춘다.
-		const probe = node(main, "div", "rag-card rag-probe");
+		// 측정용 카드도 같은 요소 상자(.xk-box)라 테두리 굵기와 안쪽 여백이 실제 카드와 같다
+		const probe = node(main, "div", "xk-box rag-card rag-probe");
 		node(probe, "span", "rag-card-id", "#0");
 		const probeText = node(probe, "span", "rag-card-text", "");
 		const widthOf = (text) => {
@@ -1000,7 +1045,9 @@ export function createStage(mountEl) {
 		put(docEl, "translate", `${num(docX)}px ${num(doc.y)}px`);
 		put(docEl, "scale", num(doc.s));
 		put(docEl, "width", `${num(docW - ID_W + idW)}px`);
-		put(docEl, "borderColor", alphaColor(C.lineStrong, 1 - split));
+		// 문서 상자는 chunk 로 갈라지며 테두리만 사라진다 (제목은 남는다). 색은 kit boxStyle 의 평소 테두리 그대로이고
+		// 여기서는 불투명도만 곱한다. chunk 카드의 테두리는 같은 만큼 나타난다 (아래)
+		put(docEl, "borderColor", alphaColor(boxStyle(KIND.doc).border, 1 - split));
 		for (let i = 0; i < cuts.length; i++) {
 			const at = cutAt(i);
 			const p = tween(t, at, TL.cutDur, ease.inOutCubic);
@@ -1035,7 +1082,7 @@ export function createStage(mountEl) {
 			const m = progress(t, embedAt[i], embedAt[i] + TL.morph);
 			const textOut = ease.outCubic(Math.min(1, m * 2));
 			const vecIn = ease.outCubic(Math.max(0, m * 2 - 1));
-			// 테두리는 비행 시작부터 canvas 가 그리므로 DOM 쪽은 바로 끈다 (상자 이중선 방지).
+			// 상자(테두리 · 배경색)는 비행 시작부터 canvas 가 그리므로 DOM 쪽은 바로 끈다 (상자 이중선 방지).
 			const active = t >= embedAt[i] - 0.2 && t < flyAt[i];
 			const flying = t >= flyAt[i];
 			put(k.card, "visibility", on ? "inherit" : "hidden");
@@ -1046,16 +1093,16 @@ export function createStage(mountEl) {
 				"width",
 				`${num(lerp(cardW[i] - ID_W + idW, vecW[i], ease.inOutCubic(m)))}px`,
 			);
+			// 자르기 전에는 문단이라 테두리가 없고, 잘리면서 종류 색을 낮춘 테두리가 나타난다 (kit boxStyle 의 색에
+			// 불투명도만 곱한다). embedding 중인 카드 하나만 "지금 봐야 할 것" 이라 accent 테두리와 배경색이 켜진다
+			const cardBox = boxStyle(KIND.doc, active ? 1 : 0, { hot: "accent" });
 			put(
 				k.card,
 				"borderColor",
-				flying
-					? "transparent"
-					: active
-						? C.accent
-						: alphaColor(C.lineStrong, split),
+				alphaColor(cardBox.border, flying ? 0 : split),
 			);
-			// embedding 중인 카드 하나만 accent 로 빛난다 (회색 카드는 빛나지 않는다)
+			put(k.card, "backgroundColor", cardBox.fill);
+			// embedding 중인 카드 하나만 accent 로 빛난다 (평소 카드는 빛나지 않는다)
 			put(
 				k.card,
 				"boxShadow",
@@ -1077,13 +1124,12 @@ export function createStage(mountEl) {
 		// 03~04: 질문, 질문 벡터, 순위표
 		applyAppear(qBox, t, TL.qIn, END_MAIN);
 		const qHot = t < TL.qFly + MO.move;
-		// 질문은 이 편 안에서 늘 blue 다 (질문 상자 · 질문 벡터 · 평면의 질문 점 · prompt 의 question 줄)
-		put(qBox, "borderColor", qHot ? C.blue : C.lineStrong);
-		put(
-			qBox,
-			"boxShadow",
-			glowShadow("blue", "md", qHot ? 0.5 + flash(t, TL.qIn + 0.2) : 0),
-		);
+		// 질문은 이 편 안에서 늘 blue 다 (질문 상자 · 질문 벡터 · 평면의 질문 점 · prompt 의 question 줄).
+		// 질문 점이 평면에 닿을 때까지는 질문 상자가 지금 일하는 것이라 종류 색 그대로의 테두리 · 배경색 · glow 가
+		// 켜지고, 그 뒤에는 색을 낮춘 테두리만 남는다
+		putBox(qBox, KIND.query, qHot ? 1 : 0, {
+			glow: qHot ? 0.5 + flash(t, TL.qIn + 0.2) : 0,
+		});
 		applyAppear(qVec, t, TL.qVec, END_MAIN);
 		applyAppear(rankHead, t, TL.rankIn, END_MAIN);
 		for (const row of rankRows) {
@@ -1153,7 +1199,9 @@ export function createStage(mountEl) {
 		const done = t >= genEnd;
 		put(flowSpin, "text", done ? "⏺" : SPINNER[Math.floor(t * 8) % 6]);
 		put(flowSpin, "color", done ? C.green : C.accent);
-		put(flowLlm, "borderColor", generating ? C.accent : C.lineStrong);
+		// 생성하는 동안 LLM 칩은 05 의 "지금 봐야 할 것" 이라 accent 테두리와 배경색이 켜진다 (불리언으로 고른다).
+		// glow 는 두 겹이라 putBox 에 맡기지 않고 아래에서 따로 넣는다
+		putBox(flowLlm, KIND.flow, generating ? 1 : 0, { hot: "accent" });
 		// 생성하는 동안 LLM 상자가 숨 쉬듯 빛난다. 끝나면 완료 점이 green 으로 한 번 빛난다.
 		// 05 의 "지금 봐야 할 것" 이라 lg (이때 평면의 질문 점은 화면에 없다). 넓게 번지는 lg 에 가까운 md 를 겹쳐
 		// 축소해 봐도 상자가 켜져 보이게 한다. 세기는 QuickSort pivot 과 같은 0.7..1 로 숨 쉰다.
@@ -1437,20 +1485,27 @@ export function createStage(mountEl) {
 			const cy = lerp(sy, d.y, p) - Math.sin(Math.PI * p) * 16;
 			const w = lerp(vecW[i] * doc.s, DOT_R * 2, shrink);
 			const h = lerp(CARD_H * doc.s, DOT_R * 2, shrink);
-			roundRect(
-				cx - w / 2,
-				cy - h / 2,
+			// DOM 카드와 같은 상자(모서리 · 굵기에 문서 배율을 곱한 값)에서 출발해 점(반지름 DOT_R)이 된다
+			const rect = {
+				x: cx - w / 2,
+				y: cy - h / 2,
 				w,
 				h,
-				lerp(theme.radius, DOT_R, shrink),
-			);
+				r: lerp(theme.radius * doc.s, DOT_R, shrink),
+			};
 			// 속은 카드 글자가 다 사라진 뒤(반쯤 줄었을 때)부터 채운다. 글자 뒤에 색 막대가 깔리지 않게.
+			roundRect(rect.x, rect.y, rect.w, rect.h, rect.r);
 			ctx.fillStyle = alphaColor(C.cyan, progress(shrink, 0.5, 1));
 			ctx.fill();
-			// vector DB 로 저장되는 흐름이라 cyan 이다. 테두리만 빛나고, 점이 되어 갈수록 빛도 사라진다
-			ctx.strokeStyle = alphaColor(C.cyan, 1 - shrink);
-			ctx.lineWidth = 1.5;
-			withGlow(ctx, "cyan", "sm", 1 - shrink, () => ctx.stroke());
+			// vector DB 로 저장되는 흐름이라 cyan 이다 (KIND.store). 지금 움직이는 것이라 테두리가 종류 색 그대로이고
+			// 배경색이 깔리며 바깥으로 빛난다. 점이 되어 갈수록 상자(테두리 · 배경색 · 빛)는 흐려져 사라진다
+			ctx.globalAlpha = fade * (1 - shrink);
+			drawBox(ctx, rect, KIND.store, 1, {
+				glow: 1,
+				glowSize: "sm",
+				width: lerp(BOX.border * doc.s, BOX.border, shrink),
+			});
+			ctx.globalAlpha = fade;
 		}
 
 		// 점과 라벨
