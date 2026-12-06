@@ -183,7 +183,7 @@ const CAPTIONS = [
 	{
 		start: 51.2,
 		end: 57,
-		html: '답은 context 를 따르고, 문장 끝의 <em class="green">근거 번호</em>로 어느 chunk 에서 왔는지 확인할 수 있다.',
+		html: '답은 context 를 따르고, 문장 끝의 <em class="green">근거 번호</em>로 어느 chunk&nbsp;에서 왔는지 확인할 수 있다.',
 	},
 	{
 		start: 57,

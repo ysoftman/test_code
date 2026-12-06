@@ -187,7 +187,7 @@ const CAPTIONS = [
 	[
 		17.7,
 		21.9,
-		'r10 은 읽기 전용 frame pointer 이고, 스택도 최대 <em class="red">512 바이트</em>로 작다.',
+		'r10 은 읽기 전용 frame pointer 이고, 스택도 최대&nbsp;<em class="red">512 바이트</em>로 작다.',
 	],
 	[
 		21.9,
@@ -232,7 +232,7 @@ const CAPTIONS = [
 	[
 		56.3,
 		61.9,
-		'사용자 공간 도구는 <em class="blue">bpf()</em> 로 map 을 읽어 표로 보여 준다. 대상 프로세스는 그대로 둔다.',
+		'사용자 공간 도구는 <em class="blue">bpf()</em> 로 map 을 읽어 표로 보여&nbsp;준다. 대상 프로세스는 그대로 둔다.',
 	],
 	[
 		61.9,

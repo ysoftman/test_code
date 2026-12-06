@@ -248,12 +248,12 @@ const CAPTIONS = [
 	{
 		start: 12.9,
 		end: 16.8,
-		html: '내용은 <em class="cyan">etcd</em> 에 저장한다. etcd 와 직접 말하는 건 API server 뿐이다.',
+		html: '내용은 <em class="cyan">etcd</em> 에 저장한다. etcd 와 직접 말하는 건 API&nbsp;server 뿐이다.',
 	},
 	{
 		start: 16.8,
 		end: 21.3,
-		html: "<em>Deployment controller</em> 가 watch 로 보고 ReplicaSet 을 만든다.",
+		html: "<em>Deployment controller</em> 가 watch 로 보고 ReplicaSet&nbsp;을 만든다.",
 	},
 	{
 		start: 21.3,
@@ -308,7 +308,7 @@ const CAPTIONS = [
 	{
 		start: 64.9,
 		end: 68.45,
-		html: 'Pod 는 다시 만들어지면 IP 가 바뀐다. 그래서 <em class="cyan">Service</em> 를 만든다.',
+		html: 'Pod 는 다시 만들어지면 IP 가 바뀐다. 그래서 <em class="cyan">Service</em>&nbsp;를 만든다.',
 	},
 	{
 		start: 68.45,
@@ -318,7 +318,7 @@ const CAPTIONS = [
 	{
 		start: TL.proxyHot,
 		end: TL.proxyCold,
-		html: "<em>kube-proxy</em> 나 eBPF(Cilium&nbsp;등)가 요청을 Ready Pod 로 나눈다.",
+		html: "<em>kube-proxy</em> 나 eBPF(Cilium&nbsp;등)가 요청을 Ready&nbsp;Pod&nbsp;로 나눈다.",
 	},
 	{
 		start: TL.proxyCold,
@@ -328,7 +328,7 @@ const CAPTIONS = [
 	{
 		start: S.recap + 0.1,
 		end: 84.8,
-		html: "Kubernetes 는 원하는 상태를 적어 두면 controller 들이 <em>계속</em> 실제 상태를 맞춰 간다.",
+		html: "Kubernetes 는 원하는 상태를 적어 두면 controller&nbsp;들이 <em>계속</em> 실제 상태를 맞춰 간다.",
 	},
 	{
 		// end 를 duration 뒤로 두어 끝 화면(t = duration)에도 마지막 캡션이 남게 한다

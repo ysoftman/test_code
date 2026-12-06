@@ -235,7 +235,8 @@ const CAPTIONS = [
 	{
 		start: T.peAdd,
 		end: S.qkv,
-		html: '<em class="cyan">positional encoding</em> 으로 위치 정보를 더한다. attention 자체에는 순서 개념이 없다',
+		// "attention 자체" 가 줄 끝에서 갈리지 않게 묶는다. 묶으면 문장 경계에서 줄이 바뀐다
+		html: '<em class="cyan">positional encoding</em> 으로 위치 정보를 더한다. <span class="tf-nowrap">attention 자체에는</span> 순서 개념이 없다',
 	},
 	{
 		start: S.qkv,
@@ -255,7 +256,8 @@ const CAPTIONS = [
 	{
 		start: S.score,
 		end: T.scale,
-		html: 'it 의 <em class="blue">query</em> 를 모든 token 의 key 와 내적한다 (QK<sup>T</sup> 의 한 행)',
+		// "한 행" 이 줄 끝에서 갈리지 않게 괄호째 묶는다
+		html: 'it 의 <em class="blue">query</em> 를 모든 token 의 key 와 내적한다 <span class="tf-nowrap">(QK<sup>T</sup> 의 한 행)</span>',
 	},
 	{
 		start: T.scale,
@@ -342,7 +344,8 @@ const CAPTIONS = [
 	{
 		start: S.recap,
 		end: T.cost,
-		html: 'Transformer 는 attention 으로 앞에 나온 <em class="green">모든 token</em> 을 한 번에 잇는다',
+		// "한 번에" 가 줄 끝에서 갈리지 않게 묶는다
+		html: 'Transformer 는 attention 으로 앞에 나온 <em class="green">모든 token</em> 을 <span class="tf-nowrap">한 번에</span> 잇는다',
 	},
 	{
 		// end 를 duration 뒤로 두어 끝 화면(t = duration)에도 캡션이 남게 한다

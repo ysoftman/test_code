@@ -75,7 +75,8 @@
   line-height: 1.5;
   white-space: nowrap;
 }
-/* em 이 아닌 하이픈 든 용어(post-norm 등)도 줄 끝에서 둘로 갈리지 않게 한다. 자막 em 은 kit 이 이미 막는다 */
+/* 자막에서 줄 끝에 걸려 둘로 갈리면 안 되는 묶음을 감싼다: 하이픈 든 용어(post-norm), em 과 그 조사("animal 을"),
+   단어 묶음("한 번에", "한 행"). em 안쪽은 kit 이 이미 막지만 em 밖의 조사 · 단어까지는 막지 않는다 */
 .tf .tf-nowrap {
   white-space: nowrap;
 }
