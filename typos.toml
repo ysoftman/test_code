@@ -87,6 +87,9 @@ extend-exclude = [
   "test_pages/inkworks/kit/*",
   # pixelcore 엔진 원본 사본 (iy · lod · thr 등 약어 식별자 오탐)
   "test_pages/pixelcore/demo/engine/*",
+  # anidoodle 엔진이 내보낸 minify 된 필름 · 모듈 번들 (ot · ue 같은 짧은 식별자 오탐)
+  "test_pages/anidoodle/films/*",
+  "test_pages/anidoodle/interactive/*",
 ]
 
 
