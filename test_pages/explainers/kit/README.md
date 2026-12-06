@@ -7,11 +7,11 @@ explainers 에 새 편을 만드는 사람을 위한 규칙이다. 배포에서�
 - `<편>/index.html`: `quicksort/index.html` 을 복사해 제목과 description 만 바꾼다. `../kit/theme.css` · `../kit/player.css` · `./stage.css` 를 링크하고 `mountPlayer(document.getElementById("player"), import("./stage.js"), { title })` 를 부른다.
 - `<편>/stage.js`: `createStage(mountEl)` 을 export 한다. 길어지면 `data.js` 같은 하위 모듈로 나눈다.
 - `<편>/stage.css`: selector 를 전부 편 class 아래로 스코프한다. `createStage` 가 `mountEl.classList.add(...)` 로 붙인다 (`.cnn` · `.tf` · `.rag` · `.qs` · `.ebpf` · `.k8s`).
-- 다 만들면 `explainers/index.html` 목록(주제 흐름 순서)과 `explainers/README.md` 표에 한 줄씩 더한다. 루트 `test_pages/index.html` 카드는 "… 등" 문구라 고치지 않아도 된다.
+- 다 만들면 `explainers/index.html` 목록(주제 흐름 순서)에 한 줄 더한다. 루트 `test_pages/index.html` 카드는 "… 등" 문구라 고치지 않아도 된다.
 
 ## createStage 계약
 
-- 돌려주는 값: `{ duration, steps, seek, ready }`
+- 돌려주는 값: `{ duration, steps, seek, ready, cues? }`. `cues` 는 효과음 큐 목록이다 (아래 "효과음").
 - `steps`: `[{ id, label: "01", title, start, end, poster? }]`. 0 부터 `duration` 까지 끊김 없이 이어지는 구간이다. `start` 는 실제 장면이 시작하는 시각과 정확히 같게 두고 반올림하지 않는다.
 - `poster` (선택): 정지 상태에서 단계로 이동할 때 보여 줄 시각. 없으면 `start + motion.enter` 직후. 재생 중에는 `start` 로 간다. 멈춘 상태에서 단계로 옮기면 poster 를 보여 주고, 그대로 재생하면 그 단계 `start` 부터 재생한다 (처음부터 · Home 은 0초부터). 그 사이에 스크럽 · ←/→ 로 시각을 옮기면 옮긴 자리부터 재생한다.
 - `seek(t)`: t 초의 화면을 동기적으로 그린다.
@@ -92,6 +92,58 @@ explainers 에 새 편을 만드는 사람을 위한 규칙이다. 배포에서�
 - 바탕 glow, 화면 전체 bloom 은 넣지 않는다. canvas 그림자는 수십 개 이하의 강조 요소에만 쓴다.
 - 읽어야 할 보조 문구(면책 문구, 사실 설명)는 `dim` 이상을 쓴다. `faint` 는 장식이나 단위처럼 읽지 않아도 되는 것에만 쓴다.
 
+## 효과음
+
+소리는 화면의 일부가 아니다. `seek(t)` 와 결정성 규칙은 그대로이고, 소리는 플레이어가 재생 중에만 낸다. 기본은 꺼짐이다.
+
+### 공통 소리 6개
+
+id 는 `kit.js` 의 `SFX_IDS` 와 같다. 파일은 `kit/sfx/<id>.webm` 과 `kit/sfx/<id>.mp3` 이다. 파일은 `explainers/_sfx/build.py` 가 earshot 으로 만든다 (`_sfx/` 는 배포에서 빠진다).
+
+| id | 언제 | 누가 |
+|---|---|---|
+| `step` | 단계가 바뀔 때 (`steps[].start`, t=0 제외) | 플레이어가 낸다. 편은 넣지 않는다 |
+| `tick` | 값 하나가 바뀜, 포인터 한 칸 이동, 비교 한 번 (yellow · accent 의 작은 flash) | 편의 `cues` |
+| `pop` | 새 요소가 나타남 (새 칸 · 상자 · token · Pod) | 편의 `cues` |
+| `move` | 데이터가 이동함 (점 · 메시지 · 조각이 날아감, cyan 흐름) | 편의 `cues` |
+| `ok` | 통과 · 선택 · 확정 · 최종 결과 (green) | 편의 `cues` |
+| `err` | 거절 · 버림 · 실패 · 위험 (red) | 편의 `cues` |
+
+### `cues` 계약
+
+- 형식: `cues: [{ t, id, gain? }]`. 없으면 `step` 소리만 난다.
+  - `t`: 초. `0 ≤ t ≤ duration`, 오름차순(같은 값은 괜찮다). 타임라인 상수로 계산한 부동소수(80.39999… 등)라도 된다. 플레이어는 범위 · 순서 · 이동 자리 비교에서 1µs 차이를 같은 시각으로 본다.
+  - `id`: `tick` · `pop` · `move` · `ok` · `err` 중 하나. `step` 은 쓰지 않는다.
+  - `gain`: 0.3 ~ 1, 기본 1 (1 이면 키를 빼도 된다). 마스터 음량(0.5)에 곱한다.
+- 플레이어는 큐 객체를 읽기만 하고 고쳐 쓰지 않는다. freeze 하지 않아도 된다.
+- `createStage` 때 한 번 계산하는 상수 배열이다. 난수 · 시계를 쓰지 않는다. `t` 는 그 사건의 시각 연출(flash · 등장 · 비행 시작)과 같은 타임라인 상수에서 계산하고, 숫자를 따로 다시 적지 않는다.
+- "지금 봐야 할 사건" 에만 단다. lg glow · flash 가 붙는 순간이 기준이다.
+- 밀도
+  - 큐 사이는 최소 0.25초(1x 기준)다.
+  - 어느 1초 구간에도 큐는 2개 이하다 (플레이어의 `step` 포함).
+  - 같은 사건이 여러 번 반복되면 대표 1~2번에만 달고, 나머지는 빼거나 `gain` 을 낮춘다.
+- 소리를 달지 않는 것: 코드 타이핑, 자막 등장, heartbeat · pulse 같은 반복 장식, 등장 모션만 있는 보조 문구.
+- 잘못된 큐(모르는 id, 앞 큐보다 이른 t, 범위 밖 t · gain)는 그 큐만 건너뛰고, 페이지를 열 때 콘솔에 경고 한 줄로 모아 알린다. 소리가 꺼져 있어도 검사하므로 콘솔을 보면 바로 안다.
+
+### 플레이어 동작
+
+- 토글: 컨트롤 바의 소리 버튼(`꺼짐` · `켜짐` 글자, `aria-pressed`)과 키 `m`. 설정은 localStorage `xk-sound`(`"on"` · `"off"`)에 기억한다.
+- 꺼져 있으면 AudioContext 를 만들지 않고 소리 파일도 받지 않는다(요청 0).
+- 켜면 그 조작 안에서 AudioContext 를 만들고 6개 파일을 받아 decode 한다.
+  - webm(Opus)을 먼저 쓴다. `canPlayType` 이 Opus 를 못 튼다고 하거나 받기 · decode 에 실패하면 mp3 를 쓴다.
+  - `step` 파일이 두 형식 모두 안 되면 나머지는 받지 않는다.
+- localStorage 가 켜짐이면 페이지를 연 뒤 첫 클릭이나 키 입력에서 AudioContext 를 만든다. 그 전에는 조용히 있다 (버튼 글자 `켜짐` 이 흐리게 보이고 title 이 이유를 말한다). 브라우저는 조작 없이 만든 AudioContext 를 막고 콘솔에 경고하기 때문이다.
+- 쓸 수 없으면(Web Audio 없음, 파일을 받지 못함, 오디오 출력을 열지 못함) 버튼을 `aria-disabled` 로 두고 이유를 title 로 보인다. 설정은 꺼짐으로 바꾼다. 콘솔에는 아무것도 찍지 않는다 (404 요청 자체는 브라우저가 네트워크 오류로 보인다).
+- 예약
+  - 재생 중 시계가 앞으로 지나가는 구간의 큐만 낸다. 매 프레임 앞으로 0.15초(벽시계) 안에 올 큐를 AudioContext 시각에 예약한다.
+  - 한 큐는 한 번만 난다. 반복 재생에서는 바퀴마다 한 번씩이고, 끝 → 0 경계를 넘는 큐도 미리 예약한다.
+  - 재생 속도(0.5x · 2x)는 간격만 바꾼다. 음 높이는 그대로다.
+  - 정지 · seek · 속도 바꿈 · 반복 바꿈 · 슬라이더 누름 때는 화면이 아직 닿지 않은 예약을 거둔다. 이미 시작된 소리는 끊지 않고 낸 것으로 친다.
+- 건너뛰기: 스크럽, ←/→, 단계 칩 · 숫자키, Home · 처음부터, `?t=` 시작, 반복으로 0 으로 돌아감.
+  - 지나간 큐를 몰아서 내지 않는다.
+  - 이동한 자리에 놓인 큐는 낸다. 예: 재생 중 단계 칩을 누르면 그 단계의 `step` 소리가 난다.
+  - 이동 직후 첫 프레임(약 16ms 안)에 낸다.
+
 ## 검증 체크리스트
 
 - 결정성 쌍: 같은 t 를 다른 경로(처음부터 차례로, 거꾸로, 건너뛰기)로 seek 한 뒤 DOM(innerHTML) 과 canvas 픽셀이 같다.
@@ -99,4 +151,5 @@ explainers 에 새 편을 만드는 사람을 위한 규칙이다. 배포에서�
 - 자막 읽기 속도: 모든 자막의 노출 구간이 `공백 뺀 글자 수 / 12 + 0.75` 초 이상이다.
 - 단계 내용을 고친 뒤 그 단계의 poster 가 여전히 대표 화면이다 (등장과 핵심어 강조색 전환이 끝난 시각).
 - 콘솔 오류 · 경고가 0 이다.
+- `cues`: 오름차순 · id · 범위 · 밀도 규칙을 지키고, 콘솔에 `stage.cues` 경고가 없다. 큐마다 그 시각에 화면에서 무엇이 빛나는지 적어 둔다.
 - lint: `biome check --write <js>`, `bunx prettier --write <html·css>`, `rumdl fmt --extend-disable MD013 <md>`, `typos <파일>`.

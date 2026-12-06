@@ -93,6 +93,7 @@ const SLOW = [
 ];
 const SLIDE = 0.3; // 창이 한 칸 옮겨 가는 시간
 const FILL_DELAY = 0.25; // 합이 나온 뒤 출력 칸이 채워지기까지
+const POOL_PICK = 0.25; // pooling 블록을 가리킨 뒤 최댓값 칸이 뽑히기까지 (효과음 큐도 이 시각을 쓴다)
 
 const T = {
 	inputIn: 0.2,
@@ -1001,11 +1002,12 @@ export function createStage(mountEl) {
 	const poolFocus = (t) =>
 		tween(t, T.poolInset, 0.4) * (1 - tween(t, T.morph - 0.4, 0.4));
 
+	// 03 에서 k 번째 feature map 이 나타나기 시작하는 시각 (효과음 큐도 이 시각을 쓴다)
+	const mapInAt = (k) => T.filtersIn + k * motion.stagger * 2;
+
 	function mapAlpha(t, k) {
 		if (k === 0) return fade(t, T.convUi);
-		return (
-			fade(t, T.filtersIn + k * motion.stagger * 2) * (1 - 0.7 * poolFocus(t))
-		);
+		return fade(t, mapInAt(k)) * (1 - 0.7 * poolFocus(t));
 	}
 
 	// pooling 뒤 6x6 은 원래 자리 가운데로 모인다. 그 이동 진행도 (이름 라벨도 따라간다)
@@ -1217,7 +1219,7 @@ export function createStage(mountEl) {
 				const lv = toLevel(val);
 				const b = (r >> 1) * 2 + (col >> 1);
 				const isBest = isMax[0][(zoom4.r + r) * CONV + zoom4.c + col] === 1;
-				const won = isBest && t >= T.blocks[b] + 0.25;
+				const won = isBest && t >= T.blocks[b] + POOL_PICK;
 				const cx = ix + col * cw + gapX(col);
 				const cy = insetY + r * ch + gapY(r);
 				ctx.globalAlpha = a * o;
@@ -1234,7 +1236,7 @@ export function createStage(mountEl) {
 				if (won) {
 					// 2x2 에서 최댓값으로 뽑히는 순간 번쩍이고, 뒤에는 은은하게 남는다. 골라져 남는 값이라 green
 					// (굵은 글자와 위 "max" 가 색 없이도 뜻을 말한다)
-					const lit = flash(t, T.blocks[b] + 0.25);
+					const lit = flash(t, T.blocks[b] + POOL_PICK);
 					ctx.globalAlpha = a * o;
 					halo(PICK, "md", 0.6 + 1.4 * lit, ring(cx, cy, cw - 2, ch - 2, 3), 2);
 					glow(PICK, "sm", 1 + lit, () =>
@@ -1442,6 +1444,8 @@ export function createStage(mountEl) {
 		c2.globalAlpha = 1;
 	});
 	const fcGrowEnd = T.fcLines + 143 * FC_STAGGER + FC_GROW;
+	// 입력 묶음 g 의 선이 나타나기 시작하는 시각 (묶음 가운데 선 기준. 효과음 큐도 0 번 묶음 시각을 쓴다)
+	const fcGroupAt = (g) => T.fcLines + (g * FC_Q + (FC_Q - 1) / 2) * FC_STAGGER;
 	function drawFcLayer(cv, alpha) {
 		if (alpha <= 0.003) return;
 		ctx.globalAlpha = alpha;
@@ -1461,8 +1465,7 @@ export function createStage(mountEl) {
 			if (t >= fcGrowEnd) drawFcLayer(fcAll, before);
 			else {
 				for (let g = 0; g < FC_GROUPS; g++) {
-					const mid = g * FC_Q + (FC_Q - 1) / 2;
-					const grow = tween(t, T.fcLines + mid * FC_STAGGER, FC_GROW);
+					const grow = tween(t, fcGroupAt(g), FC_GROW);
 					drawFcLayer(fcGroups[g], before * grow);
 				}
 			}
@@ -1730,6 +1733,41 @@ export function createStage(mountEl) {
 		];
 	}
 
+	// ── 효과음 큐 (명세 15절) ──
+	// 화면과 무관하고 player 가 재생 중에만 낸다. t 는 위 연출이 쓰는 시각 상수 · 식에서 그대로 계산해
+	// 소리가 번쩍임 · 등장 · 이동의 시작과 어긋나지 않게 한다. 단계 시작에는 player 가 step 을 내므로
+	// 그 앞뒤 0.25초는 비운다. 같은 사건이 되풀이되면 첫 번만 크게 두고 나머지는 gain 을 낮춘다
+	const CUES = [
+		// 01 입력 격자 등장, 확대할 5×5 자리 표시(accent), 확대 창이 열림
+		{ t: T.inputIn, id: "pop", gain: 0.7 },
+		{ t: T.zoomBox, id: "tick" },
+		{ t: T.zoomOpen, id: "pop" },
+		// 02 창이 처음 놓임, 첫 곱이 번쩍임, 세 위치의 합이 출력 칸에 들어감(flash), 전체 훑기 시작
+		{ t: SLOW[0].at, id: "tick" },
+		{ t: SLOW[0].prod, id: "tick", gain: 0.5 },
+		...slowFill.map((t, k) => ({ t, id: "pop", gain: k === 0 ? 1 : 0.6 })),
+		{ t: T.scan[0], id: "tick", gain: 0.5 },
+		// 03 새 feature map 세 장 등장(첫 장 기준), 동시 훑기 시작, ReLU 가 음수 칸을 red 로 번쩍이며 0 으로 지움
+		{ t: mapInAt(1), id: "pop" },
+		{ t: T.scan3[0], id: "tick", gain: 0.6 },
+		{ t: reluRowAt(0), id: "err" },
+		// 04 확대 창 등장, 2×2 블록마다 최댓값이 green 으로 뽑힘, 6×6 으로 모임
+		{ t: T.poolInset, id: "pop" },
+		...T.blocks.map((at, b) => ({
+			t: at + POOL_PICK,
+			id: "ok",
+			gain: [1, 0.6, 0.45, 0.45][b],
+		})),
+		{ t: T.morph, id: "move" },
+		// 05 flatten 으로 한 줄로 날아감, 144 → 10 선 다발(첫 묶음), 확률 막대, 답 7 확정(green, lg)
+		{ t: T.flatten, id: "move" },
+		{ t: fcGroupAt(0), id: "move", gain: 0.6 },
+		{ t: T.softmax, id: "pop", gain: 0.7 },
+		{ t: T.winner, id: "ok" },
+		// 06 정리 줄 등장
+		{ t: T.recapIn, id: "pop", gain: 0.6 },
+	].sort((a, b) => a.t - b.t);
+
 	let lastT = 0;
 	function seek(tRaw) {
 		const t = clamp(Number(tRaw) || 0, 0, DURATION);
@@ -1790,6 +1828,7 @@ export function createStage(mountEl) {
 			end,
 			poster,
 		})),
+		cues: CUES,
 		seek,
 		ready,
 	};

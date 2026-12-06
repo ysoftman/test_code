@@ -606,6 +606,8 @@ export function createStage(mountEl) {
 			),
 		};
 	});
+	// 한 판에서 node n 의 후보 칸이 나타나는 시각 (node 마다 조금씩 늦게). 그리기와 효과음 큐가 같이 쓴다
+	const ghostAt = (r, n) => r.filter + n * MO.stagger;
 
 	// 메시지가 도착한 시각 (대상별). 도착하는 순간 그 상자가 반짝인다
 	const arrivals = { bar: [TL.fly1 + FLY_DUR, TL.fly2 + FLY_DUR] };
@@ -857,7 +859,9 @@ export function createStage(mountEl) {
 		className: "k8s-canvas",
 	});
 
-	// 06: 정리
+	// 06: 정리. 줄 i 가 나타나는 시각과, 그 줄의 + · − 기호가 반짝이는 시각 (그리기와 효과음 큐가 같이 쓴다)
+	const recapAt = (i) => TL.recapIn + 0.15 + i * MO.stagger * 3;
+	const recapMarkAt = (i) => recapAt(i) + 0.1;
 	const recapEl = box(main, "k8s-recap", 0, 14, W);
 	const recapRows = [];
 	for (const group of RECAP) {
@@ -1241,7 +1245,7 @@ export function createStage(mountEl) {
 				put(g.el, "boxShadow", glowShadow("green", "md", 0));
 				return;
 			}
-			const at = r.filter + n * MO.stagger;
+			const at = ghostAt(r, n);
 			const p = slotPos(n, r.slots[n]);
 			const enter = tween(t, at, MO.enter);
 			const leave = tween(t, r.land, MO.exit, ease.inCubic);
@@ -1436,13 +1440,17 @@ export function createStage(mountEl) {
 	function drawRecap(t) {
 		applyAppear(recapEl, t, TL.recapIn);
 		recapRows.forEach((row, i) => {
-			const at = TL.recapIn + 0.15 + i * MO.stagger * 3;
+			const at = recapAt(i);
 			applyAppear(row.el, t, at);
 			if (row.mark) {
 				put(
 					row.mark,
 					"textShadow",
-					glowShadow(row.tone, "sm", t >= at ? 0.5 + flash(t, at + 0.1) : 0),
+					glowShadow(
+						row.tone,
+						"sm",
+						t >= at ? 0.5 + flash(t, recapMarkAt(i)) : 0,
+					),
 				);
 			}
 		});
@@ -1712,6 +1720,53 @@ export function createStage(mountEl) {
 		return items;
 	}
 
+	// ───────── 효과음 큐 (명세 15절) ─────────
+	// 소리는 화면의 일부가 아니라 seek 는 이 배열을 읽지 않는다. 플레이어가 재생 중에 지나가는 큐만 낸다.
+	// 시각은 그 사건을 그리는 타임라인 값(TL · MSGS · POD_TIMES · rounds · REQS …)을 그대로 쓴다.
+	// 단계가 바뀌는 소리(step)는 플레이어가 steps[].start 에서 내므로 넣지 않고, 단계 시작 ±0.25초는 비운다.
+	// 되풀이되는 사건(scheduler 의 세 판, 요청 16번)은 첫 번째만 제 세기로 두고 나머지는 줄이거나 뺀다.
+	// apiserver 메시지 점 · heartbeat · 타이핑 · 로그 줄 · 자막에는 달지 않는다
+	const replicasMarkAt = WEB_MARKS.find(([, l]) => l === WEB_LINE.replicas)[0];
+	const healRound = rounds.find((r) => r.pod === "d");
+	const cutNode = healRound.scores.findIndex((s) => s == null);
+	const firstRecap = (tone) => recapRows.findIndex((r) => r.tone === tone);
+	const CUES = [
+		// 01: 선언형 상자가 "지금 봐야 할 것" 으로 나타나고, replicas 줄 강조와 함께 값 3 이 반짝인다
+		{ t: TL.cardR, id: "pop" },
+		{ t: replicasMarkAt, id: "tick", gain: 0.7 },
+		// 02: web.yaml 이 apiserver 로 날아가 받히고, etcd 에 저장되고, controller 가 watch 로 받아 Pod 를 만든다
+		{ t: TL.fly1, id: "move" },
+		{ t: TL.fly1 + FLY_DUR, id: "tick", gain: 0.6 },
+		{ t: STORED.deployment, id: "tick" },
+		{ t: MSGS[1].arrive, id: "tick", gain: 0.8 },
+		{ t: POD_TIMES.a.create, id: "pop" },
+		{ t: POD_TIMES.c.create, id: "pop", gain: 0.5 },
+		// 03: scheduler 가 판마다 node 를 고르고, kubelet 이 받아 띄워 ready 3 이 된다
+		...rounds
+			.filter((r) => r !== healRound)
+			.map((r, i) => ({ t: r.pick, id: "ok", gain: i === 0 ? 1 : 0.6 })),
+		{ t: MSGS.find((m) => m.to[0] === "n").at, id: "move" },
+		{ t: POD_TIMES.a.creating, id: "tick", gain: 0.7 },
+		{ t: POD_TIMES.c.running, id: "ok" },
+		// 04: node-2 NotReady, Pod 지움, 관찰 → 비교, 새 Pod, node-2 제외 · node-3 선택, 다시 ready 3
+		{ t: TL.notReady, id: "err" },
+		{ t: TL.evict, id: "err" },
+		{ t: LOOPS[0].at[1], id: "tick", gain: 0.6 },
+		{ t: POD_TIMES.d.create, id: "pop" },
+		{ t: ghostAt(healRound, cutNode), id: "err", gain: 0.8 },
+		{ t: healRound.pick, id: "ok", gain: 0.8 },
+		{ t: POD_TIMES.d.running, id: "ok" },
+		// 05: svc.yaml 이 날아가고, Service 가 나타나 Ready Pod 를 endpoint 로 잡고, 요청이 나뉘어 간다
+		{ t: TL.fly2, id: "move" },
+		{ t: TL.svcIn, id: "pop" },
+		{ t: TL.endpoints, id: "ok", gain: 0.7 },
+		{ t: REQS[0].at, id: "move", gain: 0.8 },
+		{ t: REQS[1].at, id: "move", gain: 0.4 },
+		// 06: 장점(+)과 한계(−) 목록의 첫 기호가 반짝인다
+		{ t: recapMarkAt(firstRecap("good")), id: "ok", gain: 0.6 },
+		{ t: recapMarkAt(firstRecap("bad")), id: "err", gain: 0.6 },
+	].sort((x, y) => x.t - y.t);
+
 	const ready = loadFonts([
 		STEPS,
 		CAPTIONS,
@@ -1734,5 +1789,5 @@ export function createStage(mountEl) {
 	]);
 
 	seek(0);
-	return { duration: DURATION, steps: STEPS, seek, ready };
+	return { duration: DURATION, steps: STEPS, seek, ready, cues: CUES };
 }

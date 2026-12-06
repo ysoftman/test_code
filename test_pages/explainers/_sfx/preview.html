@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>explainers 효과음 후보</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="../kit/theme.css" />
+    <style>
+      /* 색 · 글꼴은 kit/theme.css 변수만 쓴다. explainers 와 같은 검정 · 모노 모양 */
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        --pv-mark: color-mix(
+          in srgb,
+          var(--xk-accent) calc(var(--xk-mark-alpha) * 100%),
+          transparent
+        );
+        --pv-glow-c: color-mix(
+          in srgb,
+          var(--xk-accent)
+            calc(min(1, var(--xk-glow-alpha) * var(--xk-glow)) * 100%),
+          transparent
+        );
+        --pv-glow: 0 0 calc(var(--xk-glow-sm) * var(--xk-glow)) var(--pv-glow-c);
+      }
+      html,
+      body {
+        background: var(--xk-bg);
+      }
+      body {
+        margin: 0;
+        color: var(--xk-fg);
+        font-family: var(--xk-font-mono);
+        font-size: 15px;
+        line-height: 1.6;
+        font-variant-ligatures: none;
+        word-break: keep-all;
+        overflow-wrap: break-word;
+        -webkit-font-smoothing: antialiased;
+      }
+      .page {
+        max-width: 1280px;
+        margin: 0 auto;
+        padding: 32px 32px 64px;
+      }
+      h1 {
+        margin: 0 0 12px;
+        font-size: 24px;
+        font-weight: 600;
+        line-height: 1.3;
+      }
+      h1 .sym {
+        color: var(--xk-accent);
+        text-shadow: var(--pv-glow);
+      }
+      h2 {
+        margin: 40px 0 12px;
+        font-size: 17px;
+        font-weight: 600;
+      }
+      p {
+        margin: 0 0 8px;
+      }
+      .dim {
+        color: var(--xk-dim);
+      }
+      code {
+        font-family: inherit;
+        color: var(--xk-fg);
+      }
+      button {
+        font: inherit;
+        color: var(--xk-fg);
+        background: transparent;
+        border: var(--xk-border) solid var(--xk-line-strong);
+        border-radius: var(--xk-radius-sm);
+        padding: 2px 10px;
+        cursor: pointer;
+      }
+      button:hover {
+        border-color: var(--xk-accent);
+        color: var(--xk-accent);
+      }
+      button:focus-visible,
+      input:focus-visible {
+        outline: 1px solid var(--xk-accent);
+        outline-offset: 2px;
+      }
+      button:disabled {
+        color: var(--xk-faint);
+        border-color: var(--xk-line);
+        cursor: default;
+      }
+      #status {
+        color: var(--xk-dim);
+      }
+      #status.on {
+        color: var(--xk-green);
+      }
+      #status.bad {
+        color: var(--xk-red);
+      }
+
+      /* 후보 표: 행 = id, 열 = 세트. 좁은 화면에서는 표만 가로로 넘긴다 */
+      .grid-wrap {
+        margin-top: 20px;
+        overflow-x: auto;
+      }
+      .grid {
+        width: 100%;
+        min-width: 960px;
+        border-collapse: collapse;
+        table-layout: fixed;
+      }
+      .grid th,
+      .grid td {
+        border: var(--xk-border) solid var(--xk-line);
+        padding: 10px 12px;
+        vertical-align: top;
+        text-align: left;
+      }
+      .grid thead th {
+        font-weight: 400;
+      }
+      .grid col.idcol {
+        width: 220px;
+      }
+      .set-name {
+        font-weight: 600;
+      }
+      .set-key {
+        color: var(--xk-accent);
+      }
+      .set-says {
+        margin: 4px 0 8px;
+        font-size: 13px;
+        color: var(--xk-dim);
+      }
+      .id {
+        font-weight: 600;
+        color: var(--xk-cyan);
+      }
+      .id-ko {
+        display: block;
+        margin-top: 2px;
+        font-size: 13px;
+        font-weight: 400;
+        color: var(--xk-dim);
+      }
+      .cell {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        column-gap: 10px;
+        align-items: start;
+      }
+      .cell .play {
+        padding: 2px 8px;
+      }
+      .design {
+        display: block;
+        overflow-wrap: anywhere;
+      }
+      .meta {
+        display: block;
+        font-size: 13px;
+        color: var(--xk-dim);
+      }
+      .pick {
+        display: inline-flex;
+        gap: 6px;
+        align-items: center;
+        margin-top: 4px;
+        font-size: 13px;
+        color: var(--xk-dim);
+        cursor: pointer;
+      }
+      .pick input {
+        margin: 0;
+        accent-color: var(--xk-accent);
+      }
+      td.chosen {
+        background: linear-gradient(90deg, var(--pv-mark), transparent 80%);
+      }
+      td.chosen .pick {
+        color: var(--xk-accent);
+      }
+      td.playing .design {
+        color: var(--xk-accent);
+        text-shadow: var(--pv-glow);
+      }
+
+      /* 선택 결과 줄 */
+      .result {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 12px;
+        align-items: center;
+        margin-top: 20px;
+        padding: 12px;
+        border: var(--xk-border) solid var(--xk-line-strong);
+        border-radius: var(--xk-radius);
+      }
+      #line {
+        font-size: 16px;
+        color: var(--xk-green);
+        user-select: all;
+      }
+      #copied {
+        font-size: 13px;
+        color: var(--xk-dim);
+      }
+
+      /* earshot 답 기록 */
+      details {
+        margin: 6px 0;
+      }
+      summary {
+        cursor: pointer;
+        color: var(--xk-dim);
+      }
+      pre {
+        margin: 6px 0 12px;
+        padding: 8px 12px;
+        font-family: inherit;
+        font-size: 13px;
+        line-height: 1.5;
+        white-space: pre-wrap;
+        color: var(--xk-dim);
+        background: var(--xk-surface);
+        border-left: var(--xk-mark) solid var(--xk-line-strong);
+      }
+      ul.asks {
+        margin: 0;
+        padding-left: 20px;
+      }
+      ul.asks li {
+        margin: 4px 0;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <h1><span class="sym">❯</span> explainers 효과음 후보</h1>
+      <p>
+        <a href="https://github.com/Leonxlnx/earshot" class="dim">earshot</a>
+        <span id="ver" class="dim"></span> 으로 만든 공통 효과음 6종의 후보
+        3세트다. 세트마다 6개가 한 가족처럼 들리게 짰다. ▶ 로 듣고, id 마다
+        마음에 드는 칸을 하나씩 고른 뒤 아래 "선택 결과" 줄을 복사해 알려 주면
+        그대로 반영한다. 세트를 섞어 골라도 음량은 맞춰 두었다.
+      </p>
+      <p class="dim">
+        "이어 듣기" 는 실제 쓰임처럼 step → tick → tick → move → pop → ok → err
+        를 0.5초 간격으로 낸다. 소리는 처음 누를 때 켜진다.
+      </p>
+      <p id="status">소리: 꺼짐</p>
+
+      <div class="grid-wrap">
+        <table class="grid" id="grid">
+          <colgroup>
+            <col class="idcol" />
+            <col />
+            <col />
+            <col />
+          </colgroup>
+          <thead></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <div class="result">
+        <span class="dim">선택 결과</span>
+        <code id="line"></code>
+        <button type="button" id="copy">복사</button>
+        <button type="button" id="play-picks">선택으로 이어 듣기</button>
+        <button type="button" id="reset">지금 picks.json 으로 되돌리기</button>
+        <span id="copied" aria-live="polite"></span>
+      </div>
+      <p class="dim" style="margin-top: 8px">
+        지금 고른 것 (picks.json, kit/sfx 에 들어 있는 것):
+        <code id="provisional"></code>
+      </p>
+
+      <h2>측정 기준</h2>
+      <p class="dim" id="rules"></p>
+
+      <h2>earshot 에 준 말과 답</h2>
+      <div id="answers"></div>
+
+      <h2>물어봤지만 쓰지 않은 것</h2>
+      <ul class="asks" id="asks"></ul>
+    </main>
+    <script type="module" src="./preview.js"></script>
+  </body>
+</html>

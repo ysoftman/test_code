@@ -412,6 +412,69 @@ function round1(x) {
 	return Math.round(x * 10) / 10;
 }
 
+// ───────────────────────── 효과음 큐 ─────────────────────────
+
+// 명세 15절의 밀도 규칙. player 가 steps[].start 에서 내는 단계 소리(t=0 제외)도 함께 센다.
+const CUE_GAP = 0.25; // 소리 사이 최소 간격. 단계 시작 앞뒤도 이만큼 비운다
+const CUE_WINDOW = 1; // 이 길이 안에 소리가 2개를 넘지 않는다
+// 규칙 때문에 빼야 할 때 남기는 순서: 확정 → 이동 → 등장 → 비교
+const CUE_RANK = { ok: 0, err: 0, move: 1, pop: 2, tick: 3 };
+
+/*
+ * 효과음 큐 [{ t, id, gain }] (t 오름차순). t 는 화면 연출이 쓰는 beat 시각 그대로다.
+ * stage.js 의 비교 flash, swap 이동, pivot 강조, 확정 flash 가 모두 beat.start 에서 시작한다.
+ * - 첫 partition: pivot 등장 pop, 비교 tick, swap move. 천천히 도는 앞 3번은 크게, 빠른 구간은 작게.
+ * - 두 번째 partition: pivot pop 과 swap move 만 작게 (재귀가 같은 일을 되풀이한다는 걸 들려준다).
+ * - 그 뒤 재귀는 사건이 빽빽해서 칸이 제자리에 확정되는 ok 만 남긴다.
+ * introAt: 배열 상자가 나타나기 시작하는 시각 (stage.js 가 정한다).
+ */
+export function buildCues({ beats, steps, duration }, { introAt }) {
+	const cand = [{ t: introAt, id: "pop", gain: 0.6 }];
+	const add = (t, id, gain) => cand.push({ t, id, gain });
+	let fixedBefore = 0;
+	for (const b of beats) {
+		const e = b.ev;
+		const p = e.partIndex;
+		const slow = p === 0 && e.iter < SLOW_ITERS;
+		if (e.type === "pivot" && p <= 1) add(b.start, "pop", p === 0 ? 1 : 0.7);
+		if (e.type === "cmp" && p === 0) add(b.start, "tick", slow ? 1 : 0.4);
+		if (e.type === "swap" && p <= 1)
+			add(b.start, "move", p === 1 ? 0.5 : slow ? 1 : 0.6);
+		// 첫 partition 의 마지막 swap 은 단계 03 이 시작하는 순간이라 단계 소리가 대신한다 (간격 규칙에서 빠진다)
+		if (e.type === "final" && p <= 1) add(b.start, "move", 0.6);
+		const fixed = e.state.fixed.filter(Boolean).length;
+		if (fixed > fixedBefore) {
+			// 첫 pivot 확정과 마지막 칸(정렬 끝)은 크게, 재귀 안의 pivot 확정은 조금 작게,
+			// 길이 1 구간이 저절로 확정되는 순간은 더 작게
+			const last = fixed === e.state.fixed.length;
+			let gain = 0.5;
+			if (last || (e.type === "ret" && p === 0)) gain = 1;
+			else if (e.type === "ret") gain = 0.8;
+			add(b.start, "ok", gain);
+		}
+		fixedBefore = fixed;
+	}
+
+	const bells = steps.map((s) => s.start).filter((t) => t > 0);
+	const kept = [];
+	const fits = (t) => {
+		if (t < 0 || t > duration) return false;
+		const all = [...bells, ...kept.map((c) => c.t), t].sort((x, y) => x - y);
+		for (let k = 0; k + 1 < all.length; k++)
+			if (all[k + 1] - all[k] < CUE_GAP) return false;
+		for (let k = 0; k + 2 < all.length; k++)
+			if (all[k + 2] - all[k] <= CUE_WINDOW) return false;
+		return true;
+	};
+	const byRank = cand
+		.slice()
+		.sort(
+			(a, b) => CUE_RANK[a.id] - CUE_RANK[b.id] || b.gain - a.gain || a.t - b.t,
+		);
+	for (const c of byRank) if (fits(c.t)) kept.push(c);
+	return kept.sort((a, b) => a.t - b.t);
+}
+
 // 이미 정렬된 배열에서 같은 코드가 몇 번 비교하고 얼마나 깊어지는지 (정리 단계에 쓰는 실측값)
 export function measure(input) {
 	const tr = buildTrace(input);

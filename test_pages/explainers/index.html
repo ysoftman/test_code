@@ -8,9 +8,23 @@
       content="CNN · QuickSort · RAG 같은 기술 개념을 단계별 애니메이션으로 설명하는 페이지 모음"
     />
     <title>Explainers</title>
+    <script>
+      (() => {
+        let saved = null;
+        try {
+          saved = localStorage.getItem("theme");
+        } catch {}
+        const os = matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.dataset.theme =
+          saved || (os ? "dark" : "light");
+      })();
+    </script>
+    <link rel="stylesheet" href="../common/doc.css" />
     <link rel="stylesheet" href="./kit/theme.css" />
     <style>
-      /* 색과 글꼴은 kit/theme.css 변수만 쓴다. 디자인을 바꿀 때 theme.css 하나만 고치면 이 페이지도 같이 바뀌게 하기 위해서다 */
+      /* 색과 글꼴은 kit/theme.css 변수만 쓴다. 디자인을 바꿀 때 theme.css 하나만 고치면 이 페이지도 같이 바뀌게 하기 위해서다.
+         맨 위 네비바만 test_pages 공통(common/doc.css)과 그 라이트·다크 테마를 따르고, 본문은 테마와 무관하게 늘 검정 터미널 모양이다.
+         doc.css 가 body · h1 · a · .page 에 거는 전역 스타일은 아래 규칙이 뒤에서 덮는다 */
       * {
         box-sizing: border-box;
       }
@@ -42,6 +56,24 @@
       }
       body {
         margin: 0;
+      }
+      /* 본문 링크만 고친다. 네비바와 skip 링크는 doc.css 모양 그대로 둔다 (:where 는 선택자 우선순위를 a 하나로 유지한다) */
+      :where(.page) a {
+        color: inherit;
+        text-decoration: none;
+        overflow-wrap: inherit;
+      }
+      :where(.page) a:focus-visible {
+        outline: 1px solid var(--xk-accent);
+        outline-offset: 2px;
+      }
+      /* 본문 글꼴과 글자색은 body 가 아니라 .page 에 건다. body 에 걸면 네비바가 doc.css 의 body 값 대신
+         이 값을 물려받아 다른 페이지 네비바와 조건이 달라진다 */
+      .page {
+        display: block;
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 32px 32px 64px;
         color: var(--xk-fg);
         font-family: var(--xk-font-mono);
         font-size: 15px;
@@ -51,35 +83,14 @@
         overflow-wrap: break-word;
         -webkit-font-smoothing: antialiased;
       }
-      a {
-        color: inherit;
-        text-decoration: none;
-      }
-      a:focus-visible {
-        outline: 1px solid var(--xk-accent);
-        outline-offset: 2px;
-      }
-      .page {
-        max-width: 1080px;
-        margin: 0 auto;
-        padding: 32px 32px 64px;
-      }
-      .back {
-        color: var(--xk-dim);
-        transition:
-          color var(--list-out) ease-out,
-          text-shadow var(--list-out) ease-out;
-      }
-      .back:hover,
-      .back:focus-visible {
-        color: var(--xk-accent);
-        text-shadow: var(--list-glow);
-      }
+      /* 네비바 아래 첫 글자까지의 간격을 doc.css 페이지와 같게 둔다 (page 위 여백 32 + 8 = 40, 좁은 화면 24 + 8 = 32) */
       h1 {
-        margin: 40px 0 24px;
+        margin: 8px 0 24px;
+        font-family: inherit;
         font-size: 28px;
         font-weight: 600;
         line-height: 1.3;
+        letter-spacing: normal;
       }
       .prompt {
         margin: 0;
@@ -184,7 +195,6 @@
         transition-duration: var(--list-in);
       }
       @media (prefers-reduced-motion: reduce) {
-        .back,
         .row::before,
         .row :is(.mark, .name, .desc) {
           transition: none;
@@ -195,9 +205,6 @@
       @media (max-width: 760px) {
         .page {
           padding: 24px 20px 48px;
-        }
-        h1 {
-          margin-top: 32px;
         }
         .list {
           display: block;
@@ -222,9 +229,28 @@
     </style>
   </head>
   <body>
-    <main class="page">
-      <a class="back" href="../">← test_pages</a>
-
+    <a class="skip" href="#main">본문으로 건너뛰기</a>
+    <header class="navbar">
+      <div class="nav-inner">
+        <div class="nav-brand">
+          <a class="nav-back" href="../">← test_pages</a>
+          <span class="nav-sep">/</span>
+          <span class="nav-title">explainers</span>
+        </div>
+        <div class="nav-actions">
+          <button
+            class="theme-btn"
+            id="theme-btn"
+            type="button"
+            aria-label="Toggle theme"
+          >
+            <span id="theme-icon" aria-hidden="true"></span>
+            <span id="theme-text">Dark</span>
+          </button>
+        </div>
+      </div>
+    </header>
+    <main class="page" id="main">
       <h1>Explainers</h1>
 
       <p class="prompt">
@@ -296,5 +322,26 @@
         <span class="sym">❯</span> <span class="cursor"></span>
       </p>
     </main>
+    <script>
+      (() => {
+        const root = document.documentElement;
+        const icon = document.getElementById("theme-icon");
+        const text = document.getElementById("theme-text");
+        const apply = (theme) => {
+          root.dataset.theme = theme;
+          icon.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="${theme === "dark" ? "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" : "M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"}"/></svg>`;
+          text.textContent = theme === "dark" ? "Light" : "Dark";
+          window.dispatchEvent(new Event("themechange"));
+        };
+        apply(root.dataset.theme);
+        document.getElementById("theme-btn").addEventListener("click", () => {
+          const next = root.dataset.theme === "dark" ? "light" : "dark";
+          apply(next);
+          try {
+            localStorage.setItem("theme", next);
+          } catch {}
+        });
+      })();
+    </script>
   </body>
 </html>

@@ -239,11 +239,35 @@ body {
   height: 14px;
   fill: currentColor;
 }
-.xp-icon-line {
+.xp-icon-line,
+.xp-icon .xp-i-stroke {
   fill: none;
   stroke: currentColor;
   stroke-width: 1.5;
   stroke-linecap: square;
+}
+
+/* 소리 토글: 아이콘 옆에 상태(꺼짐 · 켜짐)를 글자로도 보인다. 켜짐 모양은 반복 토글과 같다 */
+.xp-sound {
+  gap: 6px;
+  width: auto;
+  padding: 0 10px;
+}
+.xp-sound[aria-pressed="false"] .xp-i-sound-on,
+.xp-sound[aria-pressed="true"] .xp-i-sound-off {
+  display: none;
+}
+/* 켜 두었지만 아직 소리가 나지 않는 동안(첫 조작 전, 받는 중)은 상태 글자만 흐리게 둔다 */
+.xp-sound:is([data-sound="waiting"], [data-sound="loading"]) .xp-sound-text {
+  color: var(--xk-dim);
+}
+/* 쓸 수 없을 때(Web Audio 없음, 파일 없음): 누를 수 없다. 이유는 title 로 보인다 */
+.xp-sound[aria-disabled="true"],
+.xp-sound[aria-disabled="true"]:hover {
+  border-color: var(--xk-line);
+  color: var(--xk-faint);
+  box-shadow: none;
+  cursor: not-allowed;
 }
 
 .xp-time {
@@ -439,7 +463,8 @@ body {
   .xp:not(:fullscreen) .xp-frame {
     width: 100%;
   }
-  /* 1행: 재생 · 처음 · 스크럽, 2행: 시간 … 속도 · 반복 · 전체 화면. ::before 가 줄을 끊는다 */
+  /* 1행: 재생 · 처음 · 스크럽 · 소리, 2행: 시간 … 속도 · 반복 · 전체 화면. ::before 가 줄을 끊는다.
+     소리 토글은 글자가 있어 2행에 두면 390px 폭에서 3행으로 넘친다 */
   .xp-bar {
     flex-wrap: wrap;
     /* 줄 사이 10px, 칸 사이 6px. gap 한 값으로 쓰면 row-gap 까지 덮어쓴다 */
@@ -450,11 +475,14 @@ body {
     flex-basis: 100%;
     order: 2;
   }
-  .xp-scrub {
+  .xp-scrub,
+  .xp-sound {
     order: 1;
+  }
+  .xp-scrub {
     min-width: 0;
   }
-  .xp-bar > :not(.xp-play, .xp-restart, .xp-scrub) {
+  .xp-bar > :not(.xp-play, .xp-restart, .xp-scrub, .xp-sound) {
     order: 3;
   }
   .xp .xp-time {

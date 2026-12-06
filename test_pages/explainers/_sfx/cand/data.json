@@ -1,0 +1,726 @@
+{
+ "earshot": "1.0.0",
+ "commit": "7a7f7c5c70d4a763a1eca4b3666af7c77e313f97",
+ "ids": [
+  {
+   "id": "step",
+   "ko": "단계 전환 (장 넘김). player 가 단계 시작에 낸다"
+  },
+  {
+   "id": "tick",
+   "ko": "값 하나 바뀜 · 포인터 한 칸 이동 · 비교 한 번"
+  },
+  {
+   "id": "pop",
+   "ko": "새 요소 등장 (Pod 생성, token 추가, 새 칸 · 상자)"
+  },
+  {
+   "id": "move",
+   "ko": "데이터 이동 (점 · 메시지 · 조각이 날아감)"
+  },
+  {
+   "id": "ok",
+   "ko": "통과 · 선택 · 확정 · 최종 결과"
+  },
+  {
+   "id": "err",
+   "ko": "거절 · 버림 · 실패 · 위험"
+  }
+ ],
+ "target": {
+  "step": -20.0,
+  "tick": -20.0,
+  "pop": -16.0,
+  "move": -16.0,
+  "ok": -16.0,
+  "err": -16.0
+ },
+ "window": 0.1,
+ "tpMax": -1.0,
+ "cap": {
+  "step": 0.45,
+  "tick": 0.25,
+  "pop": 0.45,
+  "move": 0.6,
+  "ok": 0.45,
+  "err": 0.45
+ },
+ "sets": [
+  {
+   "key": "A",
+   "name": "나무 · 손",
+   "says": "earshot ui 세트 바탕. 손이 물건에 하는 일을 녹음에서 배운 소리 (종이, 나무, 코르크, 막대, 카메라 셔터, 노크). 악기 음이 없다",
+   "theme": null,
+   "sounds": {
+    "step": {
+     "want": "back",
+     "args": {
+      "seed": 0
+     },
+     "design": "back/turn",
+     "ko": "ui 세트의 back: 책장을 넘기는 소리를 어둡게 거꾸로. next/page 는 가장 큰 순간이 0.33 초 뒤라 단계 시작보다 늦게 들려 이쪽을 골랐다",
+     "summary": "A-step.wav: back/turn (0.51 s, peak at 0.05 s, -14 LUFS, clean) [back]\nalso: back/leaf, back/step, menu/back",
+     "also": [
+      "back/leaf",
+      "back/step",
+      "menu/back"
+     ],
+     "raw": {
+      "dur": 0.51,
+      "lufs": -14.5
+     },
+     "file": "cand/A/step",
+     "peakCut": 0.0,
+     "dur": 0.446,
+     "lufs": -19.9,
+     "lufsM": -23.6,
+     "tp": -6.6,
+     "onset": 0.018,
+     "peakAt": 0.247,
+     "mp3": {
+      "lufs": -20.3,
+      "tp": -6.6
+     },
+     "bytes": {
+      "webm": 4506,
+      "mp3": 4032
+     }
+    },
+    "tick": {
+     "want": "a soft wooden tick",
+     "args": {
+      "sound": "tick/wood",
+      "seed": 0
+     },
+     "design": "tick/wood",
+     "ko": "음이 되지 않아야 하는 탭용 나무 틱. 말로는 tick/soft(0.04 초, 최소 길이보다 짧음)가 나와 also 의 tick/wood 를 이름으로 골랐다",
+     "summary": "A-tick.wav: tick/wood (0.15 s, peak at 0.00 s, C6, -19 LUFS, clean) [named]",
+     "also": [],
+     "raw": {
+      "dur": 0.15,
+      "lufs": -19.2
+     },
+     "file": "cand/A/tick",
+     "peakCut": 0.0,
+     "dur": 0.089,
+     "lufs": -19.9,
+     "lufsM": -25.9,
+     "tp": -4.6,
+     "onset": 0.0,
+     "peakAt": 0.005,
+     "mp3": {
+      "lufs": -20.5,
+      "tp": -5.1
+     },
+     "bytes": {
+      "webm": 1732,
+      "mp3": 1152
+     }
+    },
+    "pop": {
+     "want": "receive",
+     "args": {
+      "seed": 0
+     },
+     "design": "receive/cork",
+     "ko": "ui 세트의 receive: 작은 병에서 코르크를 뽑는 짧고 빈 퐁",
+     "summary": "A-pop.wav: receive/cork (0.41 s, peak at 0.03 s, -14 LUFS, clean) [receive]\nalso: notify/knock, swoosh/in, receive/drop",
+     "also": [
+      "notify/knock",
+      "swoosh/in",
+      "receive/drop"
+     ],
+     "raw": {
+      "dur": 0.41,
+      "lufs": -14.0
+     },
+     "file": "cand/A/pop",
+     "peakCut": 0.0,
+     "dur": 0.322,
+     "lufs": -16.1,
+     "lufsM": -21.9,
+     "tp": -7.1,
+     "onset": 0.0,
+     "peakAt": 0.038,
+     "mp3": {
+      "lufs": -16.5,
+      "tp": -7.9
+     },
+     "bytes": {
+      "webm": 3173,
+      "mp3": 3072
+     }
+    },
+    "move": {
+     "want": "data sent",
+     "args": {
+      "seed": 0
+     },
+     "design": "send/swoosh",
+     "ko": "ui 세트의 send: 가는 막대를 빠르게 휘두르는 바람 소리",
+     "summary": "A-move.wav: send/swoosh (0.33 s, peak at 0.03 s, -18 LUFS, clean) [sent]\nalso: send/lift, glitch/data, pro_glitch/data\nnot understood: data",
+     "also": [
+      "send/lift",
+      "glitch/data",
+      "pro_glitch/data"
+     ],
+     "raw": {
+      "dur": 0.33,
+      "lufs": -17.7
+     },
+     "file": "cand/A/move",
+     "peakCut": 0.0,
+     "dur": 0.284,
+     "lufs": -16.1,
+     "lufsM": -22.0,
+     "tp": -2.4,
+     "onset": 0.009,
+     "peakAt": 0.037,
+     "mp3": {
+      "lufs": -16.4,
+      "tp": -2.7
+     },
+     "bytes": {
+      "webm": 2824,
+      "mp3": 2688
+     }
+    },
+    "ok": {
+     "want": "a soft success sound",
+     "args": {
+      "seed": 0
+     },
+     "design": "success/shutter",
+     "ko": "ui 세트의 success: 카메라 셔터의 짧은 두 마디 찰칵",
+     "summary": "A-ok.wav: success/shutter (0.36 s, peak at 0.10 s, -15 LUFS, clean) [success]\nalso: complete/shutter, success/click, complete/chop",
+     "also": [
+      "complete/shutter",
+      "success/click",
+      "complete/chop"
+     ],
+     "raw": {
+      "dur": 0.36,
+      "lufs": -14.6
+     },
+     "file": "cand/A/ok",
+     "peakCut": 0.0,
+     "dur": 0.295,
+     "lufs": -16.0,
+     "lufsM": -19.8,
+     "tp": -2.9,
+     "onset": 0.002,
+     "peakAt": 0.1,
+     "mp3": {
+      "lufs": -16.1,
+      "tp": -3.1
+     },
+     "bytes": {
+      "webm": 3879,
+      "mp3": 2880
+     }
+    },
+    "err": {
+     "want": "an error sound",
+     "args": {
+      "seed": 0
+     },
+     "design": "error/knock",
+     "ko": "ui 세트의 error: 문을 두 번 무겁게 두드리고 둘째가 더 낮다",
+     "summary": "A-err.wav: error/knock (0.58 s, peak at 0.19 s, -15 LUFS, clean) [error]\nalso: error/chop, glitch/short, error/fall",
+     "also": [
+      "error/chop",
+      "glitch/short",
+      "error/fall"
+     ],
+     "raw": {
+      "dur": 0.58,
+      "lufs": -14.6
+     },
+     "file": "cand/A/err",
+     "peakCut": 0.0,
+     "dur": 0.45,
+     "lufs": -16.0,
+     "lufsM": -19.3,
+     "tp": -2.5,
+     "onset": 0.002,
+     "peakAt": 0.195,
+     "mp3": {
+      "lufs": -16.4,
+      "tp": -2.7
+     },
+     "bytes": {
+      "webm": 4124,
+      "mp3": 4032
+     }
+    }
+   }
+  },
+  {
+   "key": "B",
+   "name": "유리 · 디지털",
+   "says": "earshot digital 테마 (glass_pluck 음색, B 장조, 마른 방). ui 세트에 테마를 주면 나오는 음 있는 figure 들. earshot 은 유리 · 합성 음색이 인터페이스 소리로 귀 평가가 낮았다고 적어 두었다",
+   "theme": "digital",
+   "sounds": {
+    "step": {
+     "want": "next",
+     "args": {
+      "sound": "next/step",
+      "seed": 0
+     },
+     "design": "next/step",
+     "ko": "테마 ui 세트의 next: 음 하나가 위로 한 걸음",
+     "summary": "B-step.wav: next/step (0.31 s, peak at 0.06 s, B5, glass_pluck, -14 LUFS, clean) [named]",
+     "also": [],
+     "raw": {
+      "dur": 0.31,
+      "lufs": -14.3
+     },
+     "file": "cand/B/step",
+     "peakCut": 0.0,
+     "dur": 0.292,
+     "lufs": -20.0,
+     "lufsM": -24.9,
+     "tp": -8.9,
+     "onset": 0.0,
+     "peakAt": 0.063,
+     "mp3": {
+      "lufs": -20.5,
+      "tp": -10.0
+     },
+     "bytes": {
+      "webm": 4459,
+      "mp3": 2880
+     }
+    },
+    "tick": {
+     "want": "a soft glass tick",
+     "args": {
+      "ring": -1,
+      "seed": 0
+     },
+     "design": "tick/glass",
+     "ko": "유리 재료 틱. 울림을 가장 짧게(ring -1) 해서 0.7 초 → 0.2 초",
+     "summary": "B-tick.wav: tick/glass (0.21 s, peak at 0.01 s, B5, -14 LUFS, clean) [tick]\nalso: tick/soft, tick/metal, tick/wood",
+     "also": [
+      "tick/soft",
+      "tick/metal",
+      "tick/wood"
+     ],
+     "raw": {
+      "dur": 0.21,
+      "lufs": -14.3
+     },
+     "file": "cand/B/tick",
+     "peakCut": 0.0,
+     "dur": 0.145,
+     "lufs": -20.0,
+     "lufsM": -26.0,
+     "tp": -9.3,
+     "onset": 0.0,
+     "peakAt": 0.005,
+     "mp3": {
+      "lufs": -20.5,
+      "tp": -8.9
+     },
+     "bytes": {
+      "webm": 2607,
+      "mp3": 1728
+     }
+    },
+    "pop": {
+     "want": "tap",
+     "args": {
+      "sound": "tap/tone",
+      "seed": 0
+     },
+     "design": "tap/tone",
+     "ko": "테마 ui 세트의 tap: 짧은 음 하나",
+     "summary": "B-pop.wav: tap/tone (0.21 s, peak at 0.00 s, B5, glass_pluck, -16 LUFS, clean) [named]",
+     "also": [],
+     "raw": {
+      "dur": 0.21,
+      "lufs": -15.8
+     },
+     "file": "cand/B/pop",
+     "peakCut": 0.0,
+     "dur": 0.193,
+     "lufs": -16.0,
+     "lufsM": -22.0,
+     "tp": -4.2,
+     "onset": 0.0,
+     "peakAt": 0.005,
+     "mp3": {
+      "lufs": -16.4,
+      "tp": -4.0
+     },
+     "bytes": {
+      "webm": 2974,
+      "mp3": 2112
+     }
+    },
+    "move": {
+     "want": "send",
+     "args": {
+      "sound": "send/lift",
+      "dur": 0.45,
+      "seed": 0
+     },
+     "design": "send/lift",
+     "ko": "테마 ui 세트의 send: 위로 들어 올리는 짧은 음형. 0.56 → 0.45 초",
+     "summary": "B-move.wav: send/lift (0.45 s, peak at 0.12 s, B4, glass_pluck, -14 LUFS, clean) [named]",
+     "also": [],
+     "raw": {
+      "dur": 0.45,
+      "lufs": -14.0
+     },
+     "file": "cand/B/move",
+     "peakCut": 0.0,
+     "dur": 0.438,
+     "lufs": -16.0,
+     "lufsM": -19.9,
+     "tp": -6.7,
+     "onset": 0.0,
+     "peakAt": 0.126,
+     "mp3": {
+      "lufs": -16.4,
+      "tp": -7.1
+     },
+     "bytes": {
+      "webm": 6446,
+      "mp3": 4032
+     }
+    },
+    "ok": {
+     "want": "success",
+     "args": {
+      "sound": "success/rise",
+      "dur": 0.45,
+      "seed": 0
+     },
+     "design": "success/rise",
+     "ko": "테마 ui 세트의 success: 올라가는 두 음. 0.63 → 0.45 초",
+     "summary": "B-ok.wav: success/rise (0.45 s, peak at 0.19 s, B4, glass_pluck, -14 LUFS, clean) [named]",
+     "also": [],
+     "raw": {
+      "dur": 0.45,
+      "lufs": -14.0
+     },
+     "file": "cand/B/ok",
+     "peakCut": 0.0,
+     "dur": 0.448,
+     "lufs": -16.0,
+     "lufsM": -19.2,
+     "tp": -6.8,
+     "onset": 0.0,
+     "peakAt": 0.187,
+     "mp3": {
+      "lufs": -16.4,
+      "tp": -7.5
+     },
+     "bytes": {
+      "webm": 6619,
+      "mp3": 4032
+     }
+    },
+    "err": {
+     "want": "error",
+     "args": {
+      "sound": "error/fall",
+      "dur": 0.4,
+      "seed": 0
+     },
+     "design": "error/fall",
+     "ko": "테마 ui 세트의 error: 내려가는 음형. 0.45 → 0.4 초",
+     "summary": "B-err.wav: error/fall (0.40 s, peak at 0.00 s, B3, glass_pluck, -14 LUFS, clean) [named]",
+     "also": [],
+     "raw": {
+      "dur": 0.4,
+      "lufs": -14.0
+     },
+     "file": "cand/B/err",
+     "peakCut": 0.0,
+     "dur": 0.377,
+     "lufs": -16.0,
+     "lufsM": -20.3,
+     "tp": -7.3,
+     "onset": 0.0,
+     "peakAt": 0.006,
+     "mp3": {
+      "lufs": -16.4,
+      "tp": -7.6
+     },
+     "bytes": {
+      "webm": 5002,
+      "mp3": 3456
+     }
+    }
+   }
+  },
+  {
+   "key": "C",
+   "name": "작은 클릭",
+   "says": "earshot film 세트의 작은 소리 바탕. 마우스 버튼 · 키 윗면 · 작은 스위치 · 가는 바람처럼 짧고 마른 소리. 대부분 0.3 초 이하",
+   "theme": null,
+   "sounds": {
+    "step": {
+     "want": "a click",
+     "args": {
+      "sound": "click/cursor",
+      "seed": 0
+     },
+     "design": "click/cursor",
+     "ko": "film 세트의 click: 마우스 버튼 하나를 누르고 떼는 소리 전체",
+     "summary": "C-step.wav: click/cursor (0.13 s, peak at 0.01 s, -22 LUFS, clean) [named]",
+     "also": [],
+     "raw": {
+      "dur": 0.13,
+      "lufs": -21.8
+     },
+     "file": "cand/C/step",
+     "peakCut": 0.0,
+     "dur": 0.12,
+     "lufs": -20.2,
+     "lufsM": -26.2,
+     "tp": -1.7,
+     "onset": 0.0,
+     "peakAt": 0.008,
+     "mp3": {
+      "lufs": -20.9,
+      "tp": -1.6
+     },
+     "bytes": {
+      "webm": 2106,
+      "mp3": 1344
+     }
+    },
+    "tick": {
+     "want": "a tick",
+     "args": {
+      "seed": 0
+     },
+     "design": "tick/key",
+     "ko": "film 세트의 tick: 기계식 키의 밝은 윗부분만",
+     "summary": "C-tick.wav: tick/key (0.07 s, peak at 0.00 s, -20 LUFS, clean) [tick]\nalso: tick/soft, tick/metal, tick/wood",
+     "also": [
+      "tick/soft",
+      "tick/metal",
+      "tick/wood"
+     ],
+     "raw": {
+      "dur": 0.07,
+      "lufs": -20.4
+     },
+     "file": "cand/C/tick",
+     "peakCut": 0.0,
+     "dur": 0.05,
+     "lufs": -20.0,
+     "lufsM": -26.0,
+     "tp": -3.1,
+     "onset": 0.0,
+     "peakAt": 0.008,
+     "mp3": {
+      "lufs": -21.1,
+      "tp": -4.6
+     },
+     "bytes": {
+      "webm": 1401,
+      "mp3": 960
+     }
+    },
+    "pop": {
+     "want": "a new item appears",
+     "args": {
+      "sound": "thump/appear",
+      "seed": 0
+     },
+     "design": "thump/appear",
+     "ko": "부드러운 킥 드럼 + 아주 작은 마우스 클릭, 50 ms 에서 자름. 말로는 추측(chips/stack)이 나와 also 의 thump/appear 를 골랐다",
+     "summary": "C-pop.wav: thump/appear (0.06 s, peak at 0.01 s, -19 LUFS, clean) [named]",
+     "also": [],
+     "raw": {
+      "dur": 0.06,
+      "lufs": -19.3
+     },
+     "file": "cand/C/pop",
+     "peakCut": 0.4,
+     "dur": 0.056,
+     "lufs": -16.5,
+     "lufsM": -22.5,
+     "tp": -1.3,
+     "onset": 0.0,
+     "peakAt": 0.018,
+     "mp3": {
+      "lufs": -16.8,
+      "tp": -1.8
+     },
+     "bytes": {
+      "webm": 1732,
+      "mp3": 960
+     }
+    },
+    "move": {
+     "want": "a tiny swish",
+     "args": {
+      "seed": 0
+     },
+     "design": "flick/thin",
+     "ko": "1.5 kHz 아래가 없는 아주 짧고 가는 바람",
+     "summary": "C-move.wav: flick/thin (0.21 s, peak at 0.05 s, -14 LUFS, clean) [swish]\nalso: flick/paper, swish/blade, swish/bright",
+     "also": [
+      "flick/paper",
+      "swish/blade",
+      "swish/bright"
+     ],
+     "raw": {
+      "dur": 0.21,
+      "lufs": -14.1
+     },
+     "file": "cand/C/move",
+     "peakCut": 0.0,
+     "dur": 0.215,
+     "lufs": -16.0,
+     "lufsM": -22.0,
+     "tp": -5.7,
+     "onset": 0.027,
+     "peakAt": 0.075,
+     "mp3": {
+      "lufs": -16.3,
+      "tp": -6.0
+     },
+     "bytes": {
+      "webm": 2932,
+      "mp3": 2112
+     }
+    },
+    "ok": {
+     "want": "a success sound",
+     "args": {
+      "sound": "success/click",
+      "seed": 0
+     },
+     "design": "success/click",
+     "ko": "film 세트의 success: 짧은 확인 클릭",
+     "summary": "C-ok.wav: success/click (0.31 s, peak at 0.01 s, -17 LUFS, clean) [named]",
+     "also": [],
+     "raw": {
+      "dur": 0.31,
+      "lufs": -17.3
+     },
+     "file": "cand/C/ok",
+     "peakCut": 0.3,
+     "dur": 0.26,
+     "lufs": -16.3,
+     "lufsM": -22.0,
+     "tp": -2.5,
+     "onset": 0.004,
+     "peakAt": 0.013,
+     "mp3": {
+      "lufs": -16.7,
+      "tp": -1.5
+     },
+     "bytes": {
+      "webm": 3086,
+      "mp3": 2496
+     }
+    },
+    "err": {
+     "want": "an error sound",
+     "args": {
+      "sound": "glitch/short",
+      "seed": 0
+     },
+     "design": "glitch/short",
+     "ko": "전기 버저 · 전자 스위치 · 마우스 클릭 조각을 빨라지는 게이트로. 말로는 error/knock(A 와 같음)이 나와 also 의 glitch/short 를 골랐다",
+     "summary": "C-err.wav: glitch/short (0.32 s, peak at 0.05 s, -15 LUFS, clean) [named]",
+     "also": [],
+     "raw": {
+      "dur": 0.32,
+      "lufs": -14.8
+     },
+     "file": "cand/C/err",
+     "peakCut": 0.0,
+     "dur": 0.307,
+     "lufs": -16.0,
+     "lufsM": -21.9,
+     "tp": -5.1,
+     "onset": 0.0,
+     "peakAt": 0.05,
+     "mp3": {
+      "lufs": -16.5,
+      "tp": -5.1
+     },
+     "bytes": {
+      "webm": 4780,
+      "mp3": 2880
+     }
+    }
+   }
+  }
+ ],
+ "asks": [
+  {
+   "want": "a page turning to the next chapter",
+   "id": "step",
+   "design": "page/turn",
+   "summary": "ask.wav: page/turn (1.11 s, peak at 0.41 s, -18 LUFS, clean) [next, page turning]\nalso: paper/page, paper/ball, paper/rip\nnot understood: chapter",
+   "dur": 1.11,
+   "ko": "1.11 초에 가장 큰 순간이 0.41 초. 너무 길고 늦다. chapter 는 이해하지 못했다 (not understood)"
+  },
+  {
+   "want": "next",
+   "id": "step",
+   "design": "next/page",
+   "summary": "ask.wav: next/page (0.54 s, peak at 0.33 s, -15 LUFS, clean) [next]\nalso: keyboard/laptop, paper/page, next/step",
+   "dur": 0.54,
+   "ko": "가장 큰 순간이 0.33 초 (seed 0 · 1 · 2 모두). 단계 시작보다 늦게 들린다"
+  },
+  {
+   "want": "a soft wooden tick",
+   "id": "tick",
+   "design": "tick/soft",
+   "summary": "ask.wav: tick/soft (0.04 s, peak at 0.00 s, -20 LUFS, clean) [tick, soft]\nalso: tick/wood, clock/tick, tick/metal",
+   "dur": 0.04,
+   "ko": "0.04 초. 최소 길이 0.05 초보다 짧다"
+  },
+  {
+   "want": "a new item appears",
+   "id": "pop",
+   "design": "chips/stack",
+   "summary": "ask.wav: chips/stack (0.63 s, peak at 0.43 s, -15 LUFS, clean) [new item]\nalso (the pick is a guess: another kind of sound fits almost as well): thump/appear (a short soft low thump), bottle/open (a bottle cap prised off with a hiss of ...), teleport/in (a magical sparkle appearing with a soft ...). Name one with sound=<id>",
+   "dur": 0.63,
+   "ko": "칩 쌓는 소리. earshot 이 추측이라고 답했다 (다른 종류의 소리도 거의 같은 점수)"
+  },
+  {
+   "want": "a thin stick swung through the air",
+   "id": "move",
+   "design": "swish/stick",
+   "summary": "ask.wav: swish/stick (0.69 s, peak at 0.15 s, -14 LUFS, clean) [stick, air]\nalso (the pick is a guess: earshot makes no thin stick swung; swish/stick is only the nearest sound it has): title/bag (a stick swung into a heavy bag dropped ...), swing/heavy (a low heavy whoosh of a club swung ...), flick/thin (a tiny thin swish). Name one with sound=<id>\nbuild it from parts: earshot recipe --example\nor let earshot draft, hear and tune it: earshot build \"a thin stick swung through the air\"\nnot followed: \"thin\"; this sound has no control of its brightness or size and plays as designed\nnot understood: swung",
+   "dur": 0.69,
+   "ko": "추측. earshot 은 thin stick swung 을 만들지 않는다며 가장 가까운 소리를 줬다"
+  },
+  {
+   "want": "a rejection, two low dull knocks",
+   "id": "err",
+   "design": "door/knock",
+   "summary": "ask.wav: door/knock (0.51 s, peak at 0.02 s, -17 LUFS, clean) [knocks]\nplayed: 2 events as a knock at 5.4 a second; one event: events=1 or \"a single ...\"\nalso (the pick is a guess: earshot makes no rejection; door/knock is only the nearest sound it has): knock/door (knuckles knocking three times on a ...), tock/wood (a tiny wooden tick), cupboard/shut (a wooden cupboard door closing). Name one with sound=<id>\nbuild it from parts: earshot recipe --example\nor let earshot draft, hear and tune it: earshot build \"a rejection, two low dull knocks\"\nnot understood: rejection",
+   "dur": 0.51,
+   "ko": "추측. earshot 은 rejection 을 만들지 않는다며 가장 가까운 소리(문 노크)를 줬다"
+  },
+  {
+   "want": "a low muted double click for an error",
+   "id": "err",
+   "design": "click/double",
+   "summary": "ask.wav: click/double (0.10 s, peak at 0.00 s, -21 LUFS, clean) [double, click]\nalso (the pick is a guess: another kind of sound fits almost as well): switch/small (a small switch flipped), error/double (the same low note struck twice quickly), error/fall (two low notes falling by a minor third). Name one with sound=<id>\nnot followed: \"low\", \"muted\"; this sound has no control of its brightness, ring or size and plays as designed",
+   "dur": 0.1,
+   "ko": "추측이고, low · muted 는 따르지 못한다고 답했다 (not followed)"
+  },
+  {
+   "want": "a short soft digital blip",
+   "id": "pop",
+   "design": "countdown/beep",
+   "summary": "ask.wav: countdown/beep (0.36 s, peak at 0.03 s, A5, -14 LUFS, clean) [blip]\nalso: blip/soft, pro_typing_key/blip, menu/back\nnot followed: material digital; this sound has no material to set and plays as designed",
+   "dur": 0.36,
+   "ko": "음 높이 있는 삐 소리. material digital 은 따르지 못한다고 답했다 (not followed)"
+  }
+ ]
+}

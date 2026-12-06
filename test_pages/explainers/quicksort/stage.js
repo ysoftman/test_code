@@ -26,7 +26,14 @@ import {
 	readTheme,
 	tween,
 } from "../kit/kit.js";
-import { buildTimeline, buildTrace, CODE, INPUT, measure } from "./trace.js";
+import {
+	buildCues,
+	buildTimeline,
+	buildTrace,
+	CODE,
+	INPUT,
+	measure,
+} from "./trace.js";
 
 const N = INPUT.length;
 
@@ -43,6 +50,8 @@ const GAP_RATIO = 0.12; // 칸 사이 틈 / 칸 크기
 
 // side(코드 창 테두리 포함)가 나타나며 코드가 타이핑되기 시작하는 시각. 그 전에는 빈 상자를 그리지 않는다
 const SIDE_AT = 0.2;
+// 배열 상자가 왼쪽부터 차례로 올라오기 시작하는 시각 (첫 효과음 pop 도 이 시각이다)
+const BOXES_AT = 0.2;
 // beat 마다 색 · 투명도가 바뀌는 시간 (빠른 beat 에서는 beat 길이 안에 끝낸다)
 const FX_DUR = 0.24;
 // 정리 단계에서 호출 트리 첫 줄이 들어오기 시작하는 시각 (정리 단계 시작 기준)
@@ -139,6 +148,8 @@ export function createStage(mountEl) {
 
 	const trace = buildTrace(INPUT);
 	const { beats, steps, duration, marks } = buildTimeline(trace);
+	// 효과음 큐 (명세 15절). 화면과 같은 beat 시각에서 한 번 만든다. seek 는 쓰지 않는다
+	const cues = buildCues({ beats, steps, duration }, { introAt: BOXES_AT });
 	const mine = measure(INPUT);
 	const worst = measure(trace.sorted);
 
@@ -734,7 +745,7 @@ export function createStage(mountEl) {
 		for (let id = 0; id < N; id++) {
 			const el = boxes[id];
 			// 등장: 왼쪽부터 차례로 아래에서 올라온다.
-			const enter = tween(t, 0.2 + id * M.stagger, M.enter);
+			const enter = tween(t, BOXES_AT + id * M.stagger, M.enter);
 			const p0 = prev.posOf[id];
 			const p1 = cur.posOf[id];
 			const moving = !!swapIds && swapIds.includes(id);
@@ -1079,5 +1090,5 @@ export function createStage(mountEl) {
 	]);
 
 	seek(0);
-	return { duration, steps, seek, ready, frameAt };
+	return { duration, steps, seek, ready, frameAt, cues };
 }

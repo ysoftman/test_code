@@ -172,6 +172,52 @@ const T = {
 	cost: 88.8,
 };
 const FLY_DUR = 0.8;
+// 04: W_O 를 곱한 attn(x)_it 가 나타나며 반짝이는 시각. drawHeads 와 효과음 큐가 같이 쓴다
+const WO_OUT = T.wo + 0.3;
+
+// ───────────────────────── 효과음 큐 (계약 §15) ─────────────────────────
+// 소리는 화면의 일부가 아니다. seek 는 이 목록을 보지 않고, player 가 재생 중에 지나가는 큐만 낸다.
+// t 는 그 사건을 그리는 코드가 쓰는 시각표 값 그대로다. flash · lg glow · 초록 확정 · 빨강 버림 ·
+// 이동이 시작되는 "지금 봐야 할" 순간에만 단다. 단계 시작(player 의 step 소리) ±0.25초 안에는 두지 않고,
+// 같은 사건의 반복(token 칩 9개, q·k 값 9개, Q · K · V 세 열, sublayer 넷)은 대표만 달거나 gain 을 낮춘다
+const CUES = [
+	// 01
+	{ t: T.tokens, id: "pop", gain: 0.8 }, // token 칩 9개 등장
+	{ t: T.embed, id: "pop", gain: 0.6 }, // embedding 8칸 열 등장
+	{ t: T.peAdd, id: "tick", gain: 0.7 }, // pos 가 cyan 으로 반짝이며 E → E + PE 로 값이 바뀜
+	{ t: T.itFocus, id: "tick", gain: 0.6 }, // it 열 · 칩이 query 파랑으로 켜짐
+	// 02. k · v 열 등장은 q 열과 같은 사건이라 생략한다
+	{ t: T.fill[0], id: "pop", gain: 0.6 }, // q 열 등장
+	{ t: T.qFocus, id: "tick", gain: 0.6 }, // q_it 파랑 테두리 flash
+	{ t: T.kFocus, id: "tick", gain: 0.6 }, // k_animal 초록 테두리 flash
+	{ t: T.match, id: "tick" }, // q_it · k_animal 내적 값 (노랑)
+	// 03
+	{ t: T.dots, id: "tick", gain: 0.5 }, // q·k 값이 차례로 나옴 (첫 값만)
+	{ t: T.scale, id: "tick", gain: 0.7 }, // ÷ √d_k 값이 노랑으로 반짝
+	{ t: T.mask, id: "err" }, // 미래 위치가 빨강 −∞ 로 가려짐
+	{ t: T.softmax, id: "pop", gain: 0.6 }, // softmax 막대 등장
+	{ t: T.heatFocus, id: "ok" }, // heatmap 의 it → animal 칸 초록 lg glow
+	// 04
+	{ t: T.wlines, id: "move", gain: 0.8 }, // 가중치 선이 o_it 로 모여듦
+	{ t: T.wout, id: "pop", gain: 0.8 }, // o_it 주황 flash
+	{ t: T.head2, id: "pop", gain: 0.6 }, // head 2 heatmap 등장
+	{ t: T.concat, id: "move", gain: 0.7 }, // 두 head 의 o 가 concat 으로 내려감
+	{ t: WO_OUT, id: "pop", gain: 0.7 }, // attn(x)_it 주황 flash
+	// 05. sublayer 상자와 그 줄이 하나씩 주황으로 켜진다. Add & Norm 은 gain 을 낮춘다
+	{ t: T.rows[1], id: "tick", gain: 0.7 }, // Masked Multi-Head Attention
+	{ t: T.rows[2], id: "tick", gain: 0.5 }, // Add & Norm
+	{ t: T.rows[3], id: "tick", gain: 0.7 }, // Feed Forward
+	{ t: T.rows[4], id: "tick", gain: 0.5 }, // Add & Norm
+	{ t: T.stack, id: "pop", gain: 0.8 }, // × N 괄호 flash
+	// 06
+	{ t: T.probs, id: "pop", gain: 0.6 }, // softmax 막대 등장
+	{ t: T.pick, id: "ok" }, // tired 초록 lg glow (확정)
+	{ t: T.fly, id: "move", gain: 0.9 }, // tired 가 문장 끝으로 날아감
+	{ t: T.fly + FLY_DUR, id: "pop", gain: 0.7 }, // 문장 끝에 붙음 (로그 Append)
+	// 07. 두 번째 장점 · 한계 줄은 같은 사건이라 생략한다
+	{ t: T.summary[0], id: "ok", gain: 0.6 }, // 장점 + (초록)
+	{ t: T.summary[2], id: "err", gain: 0.6 }, // 한계 − (빨강)
+];
 
 // 캡션 상자는 main 과 같은 폭(side 500 일 때 1284px)이다. 40px 글자로 한글 약 32자가 한 줄이다. 두 줄을 넘지 않게 쓴다.
 // 자막 경계는 그 자막이 말하는 대상이 화면에서 강조되는 시각에 맞춘다
@@ -1486,8 +1532,8 @@ export function createStage(mountEl) {
 			);
 			ctx.globalAlpha = 1;
 			miniMatrix(mid + 16, CC.my - 28, W_O, 10, 7, SWO, wA * 0.9);
-			const k = flash(t, T.wo + 0.3);
-			const aa = wA * tween(t, T.wo + 0.3, motion.enter);
+			const k = flash(t, WO_OUT);
+			const aa = wA * tween(t, WO_OUT, motion.enter);
 			ctx.globalAlpha = aa;
 			text(`attn(x)_${TOKENS[QUERY]}`, CC.x, CC.ay - 12, C.fg);
 			const fh = CC.h + 8;
@@ -2157,6 +2203,8 @@ export function createStage(mountEl) {
 			end,
 			poster,
 		})),
+		// player 가 고쳐도 다음 createStage 의 목록이 바뀌지 않게 복사해 넘긴다
+		cues: CUES.map((cue) => ({ ...cue })),
 		seek,
 		ready,
 	};

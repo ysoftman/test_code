@@ -6,6 +6,17 @@
 // theme.css 의 --xk-stage-width / --xk-stage-height 와 같아야 한다 (명세 5절 고정값)
 export const STAGE = { width: 1920, height: 1080, fps: 30 };
 
+// 공통 효과음 id (계약 15절). 파일은 kit/sfx/<id>.webm · .mp3 이다. step 은 플레이어가 단계 경계에서
+// 스스로 내고, 편의 cues 에는 나머지 다섯 개만 쓴다
+export const SFX_IDS = Object.freeze([
+	"step",
+	"tick",
+	"pop",
+	"move",
+	"ok",
+	"err",
+]);
+
 // ───────────────────────── theme ─────────────────────────
 
 const COLOR_KEYS = [

@@ -1184,6 +1184,75 @@ export function createStage(mountEl) {
 		fit: true,
 	});
 
+	// ───────── 미리 계산: 장면 안 시각 (그리기와 효과음 큐가 함께 쓴다) ─────────
+
+	// 01: 이벤트 화살표가 그어지기 시작하는 시각, 프로그램 상자가 hook 자리에 꽂히는 시각
+	const evtIn = TL.tpIn + 0.3;
+	const flyEnd = TL.flyStart + M.move + 0.2;
+	// 03: 처음 코드가 빠진 뒤 고친 코드가 들어오는 시각
+	const fixIn = TL.fix + M.exit;
+	// 04: BPF → x86 쌍이 한 줄씩 나오는 시각
+	const pairAt = JIT_PAIRS.map((_, i) => TL.pairIn + i * TL.pairGap);
+	// 05: 사용자 공간 도구의 표가 나오는 시각과 줄이 다 찬 시각
+	const openAt = TL.read + 0.3;
+	const openFullAt = openAt + 0.4 + openRows.length * 0.15;
+	// 06: hook 표 줄이 나오는 시각. "← 이번 예" 는 줄이 나온 뒤 한 번 더 빛난다
+	const hookAt = HOOKS.map((_, i) => TL.hooksIn + 0.15 + i * M.stagger * 3);
+	const hookMarkAt = hookAt.map((a) => a + 0.5);
+	// 07: 정리 항목이 차례로 올라오는 시각. 기호(+ −)는 항목보다 조금 늦게 빛난다
+	const recapAt = recapItems.map(
+		(_, i) => TL.recapIn + 0.15 + i * M.stagger * 3,
+	);
+	const recapMarkAt = (m) => recapAt[m.index] + 0.1;
+
+	// ───────── 효과음 큐 (계약 15절) ─────────
+
+	// 소리는 화면의 일부가 아니다. seek 는 cues 를 읽지 않고, 플레이어가 재생 중에 지나가는 큐만 낸다.
+	// t 는 그 사건을 그리는 시각표에서 그대로 가져온다 (flash · lg · 색이 바뀌는 순간). 단계 소리(step)는 플레이어가 낸다.
+	// 되풀이되는 사건(verifier 가 한 줄씩 따라가기, JIT 쌍, 이벤트 점)은 대표만 달고 나머지는 작게 하거나 뺀다
+	const firstEvent = events[0];
+	const firstAdd = events.find((e) => !e.isNew);
+	const firstBurst = events.find((e) => !e.slow);
+	const currentHook = HOOKS.findIndex((h) => h.current);
+	const goodMark = recapMarks.find((m) => m.tone === "good");
+	const badMark = recapMarks.find((m) => m.tone === "bad");
+	const cues = [
+		// 01: 이벤트 경로가 cyan 으로 그어진다 → 프로그램 상자가 내려온다 → hook 자리에 꽂혀 lg 로 빛난다
+		{ t: evtIn, id: "move", gain: 0.6 },
+		{ t: TL.flyStart, id: "move" },
+		{ t: flyEnd, id: "pop" },
+		// 02: clang 화살표 → .o 등장 (blue flash) → 지금 보는 레지스터가 r0 → r1~r5 → r10 으로 옮겨 간다
+		{ t: TL.arrowIn, id: "move" },
+		{ t: TL.objIn, id: "pop" },
+		{ t: TL.hlR0, id: "tick" },
+		{ t: TL.hlArgs, id: "tick" },
+		{ t: TL.hlFp, id: "tick" },
+		// 03: bpf(BPF_PROG_LOAD) → 거절 EACCES (red) → 고친 코드 → 경로 1 · 경로 2 → 통과 prog fd (green)
+		{ t: TL.load1, id: "move" },
+		{ t: failAt, id: "err" },
+		{ t: fixIn, id: "pop" },
+		{ t: branch1, id: "tick" },
+		{ t: branch2, id: "tick" },
+		{ t: passAt, id: "ok" },
+		// 04: BPF → x86 쌍. 일곱 쌍 가운데 셋에 하나만, 첫 쌍 뒤로는 작게
+		...pairAt
+			.filter((_, i) => i % 3 === 0)
+			.map((t, k) => ({ t, id: "tick", gain: k === 0 ? 1 : 0.5 })),
+		// 05: 첫 이벤트 점 → map 에 새 줄 → 이미 있는 PID 에 +1 → 몰아치기 시작 → bpf() 로 읽기 → 표 완성 (green lg)
+		{ t: firstEvent.at, id: "move" },
+		{ t: firstEvent.mapAt, id: "pop" },
+		{ t: firstAdd.mapAt, id: "tick" },
+		{ t: firstBurst.at, id: "move", gain: 0.6 },
+		{ t: TL.read, id: "move" },
+		{ t: openFullAt, id: "ok" },
+		// 06: "← 이번 예" (tracepoint) 가 빛난다 → bpftrace 한 줄 상자
+		{ t: hookMarkAt[currentHook], id: "tick" },
+		{ t: TL.oneLinerIn, id: "pop", gain: 0.7 },
+		// 07: 장점의 첫 + (green), 한계의 첫 − (red)
+		{ t: recapMarkAt(goodMark), id: "ok", gain: 0.7 },
+		{ t: recapMarkAt(badMark), id: "err", gain: 0.5 },
+	].sort((a, b) => a.t - b.t);
+
 	// ───────── 그리기 ─────────
 
 	// layer 는 보이기 · 숨기기만 한다. 등장 · 퇴장 모션은 안의 요소가 각자 한다
@@ -1244,9 +1313,8 @@ export function createStage(mountEl) {
 		put(subsys, "class", L.subsys.cls);
 		applyAppear(subsys, t, w0 + 0.5, w1);
 
-		// 프로그램 상자: 01 에서는 프로세스 줄에서 나타나 syscall 선을 지나 hook 자리에 꽂힌다.
+		// 프로그램 상자: 01 에서는 프로세스 줄에서 나타나 syscall 선을 지나 hook 자리에 꽂힌다 (flyEnd).
 		// 05 에서는 처음부터 붙어 있다
-		const flyEnd = TL.flyStart + M.move + 0.2;
 		// hook 자리는 상자가 꽂힐 때까지 과녁으로 남는다. 내려앉는 상자는 배경이 불투명해 밑의 글자를 가린다
 		applyAppear(slot, t, TL.slotIn, run ? -1 : flyEnd);
 		// applyAppear 는 transform 을 덮어쓰므로 appear 값으로 직접 넣는다
@@ -1282,7 +1350,6 @@ export function createStage(mountEl) {
 		fade(trail, t, run ? -1 : TL.flyStart, run ? -1 : w1);
 		// 이벤트 화살표는 tracepoint 와 함께 위에서 아래로 그어진다.
 		// 이벤트가 지나는 경로라 그어지는 동안(닿은 직후까지) cyan 이다
-		const evtIn = TL.tpIn + 0.3;
 		const ev = run ? 0 : tween(t, evtIn, M.move, ease.inOutCubic);
 		const evtHot = !run && isHot(t, evtIn, M.move + M.flash);
 		for (const el of evtArrows) {
@@ -1364,16 +1431,15 @@ export function createStage(mountEl) {
 		const readHot = run && isHot(t, TL.read, M.move + M.flash);
 		put(readConn, "color", readHot ? "var(--xk-blue)" : "");
 		applyAppear(readLabel, t, run ? TL.read + 0.2 : -1, run ? w1 : -1);
-		const openAt = TL.read + 0.3;
 		applyAppear(openBox, t, run ? openAt : -1, run ? w1 : -1);
 		// 상자 안의 줄은 들어올 때만 따로 움직이고, 퇴장은 상자가 한다
 		applyAppear(openHead, t, run ? openAt + 0.2 : -1);
 		openRows.forEach((row, i) => {
 			applyAppear(row, t, run ? openAt + 0.4 + i * 0.15 : -1);
 		});
-		const shown = openAt + 0.4 + openRows.length * 0.15;
 		// 다 채워진 표가 이 단계의 결과다 (green). 주황은 지금 도는 프로그램 하나에만 남긴다
-		const openK = run && t >= shown ? 0.7 + 0.3 * pulse(t - shown) : 0;
+		const openK =
+			run && t >= openFullAt ? 0.7 + 0.3 * pulse(t - openFullAt) : 0;
 		put(openBox, "borderColor", openK > 0 ? "var(--xk-green)" : "");
 		put(openBox, "boxShadow", glowShadow("green", "lg", openK));
 
@@ -1542,7 +1608,6 @@ export function createStage(mountEl) {
 		// 상자 안의 머리줄 · 세로선 · 줄은 들어올 때만 따로 움직이고, 퇴장은 상자가 한다
 		applyAppear(jitHead, t, TL.jitIn + 0.1);
 		applyAppear(jitDivider, t, TL.jitIn + 0.2);
-		const pairAt = JIT_PAIRS.map((_, i) => TL.pairIn + i * TL.pairGap);
 		let current = -1;
 		pairAt.forEach((at, i) => {
 			if (t >= at && t < TL.regMapIn) current = i;
@@ -1564,10 +1629,9 @@ export function createStage(mountEl) {
 		showLayer(hooks, t, TL.hooksIn, S.recap);
 		applyAppear(hookHead, t, TL.hooksIn, S.recap);
 		hookRows.forEach((h, i) => {
-			const at = TL.hooksIn + 0.15 + i * M.stagger * 3;
-			applyAppear(h.row, t, at, S.recap);
+			applyAppear(h.row, t, hookAt[i], S.recap);
 			if (h.mark) {
-				put(h.mark, "--xk-glow-k", num(0.6 + flash(t, at + 0.5)));
+				put(h.mark, "--xk-glow-k", num(0.6 + flash(t, hookMarkAt[i])));
 			}
 		});
 		toolEls.forEach((el, i) => {
@@ -1583,14 +1647,14 @@ export function createStage(mountEl) {
 	function drawRecap(t) {
 		showLayer(recap, t, TL.recapIn);
 		recapItems.forEach((el, i) => {
-			applyAppear(el, t, TL.recapIn + 0.15 + i * M.stagger * 3);
+			applyAppear(el, t, recapAt[i]);
 		});
 		for (const m of recapMarks) {
-			const at = TL.recapIn + 0.15 + m.index * M.stagger * 3;
+			const at = recapAt[m.index];
 			put(
 				m.el,
 				"textShadow",
-				glowShadow(m.tone, "sm", t >= at ? 0.5 + flash(t, at + 0.1) : 0),
+				glowShadow(m.tone, "sm", t >= at ? 0.5 + flash(t, recapMarkAt(m)) : 0),
 			);
 		}
 	}
@@ -1598,8 +1662,8 @@ export function createStage(mountEl) {
 	function drawCode(t) {
 		// 03 에서 코드를 고칠 때 처음 코드가 빠지고 고친 코드가 들어온다
 		const draftOut = tween(t, TL.fix, M.exit, ease.inCubic);
-		const finalIn = tween(t, TL.fix + M.exit, M.enter);
-		const draftOn = t < TL.fix + M.exit;
+		const finalIn = tween(t, fixIn, M.enter);
+		const draftOn = t < fixIn;
 		put(draftCode.el, "display", draftOn ? "" : "none");
 		put(finalCode.el, "display", draftOn ? "none" : "");
 		put(draftCode.el, "opacity", num(1 - draftOut));
@@ -1718,5 +1782,5 @@ export function createStage(mountEl) {
 	]);
 
 	seek(0);
-	return { duration: DURATION, steps: STEPS, seek, ready };
+	return { duration: DURATION, steps: STEPS, seek, ready, cues };
 }

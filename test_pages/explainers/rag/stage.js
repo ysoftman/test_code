@@ -389,6 +389,10 @@ export function createStage(mountEl) {
 	const rowY = (i, s, m) =>
 		ROW0 + i * lerp(PITCH0, lerp(PITCH1, docGeo.p2, m), s);
 
+	// 01 의 i 번째 자르는 선, 03 의 i 번째 비교선이 그어지기 시작하는 시각 (seek 와 효과음 큐가 함께 쓴다)
+	const cutAt = (i) => TL.cutStart + i * TL.cutGap;
+	const cmpAt = (i) => TL.cmpStart + i * TL.cmpGap;
+
 	// chunk 별 embedding 시각
 	const embedAt = CHUNKS.map((_, i) => TL.embedStart + i * TL.embedGap);
 	const flyAt = embedAt.map((e) => e + TL.flyDelay);
@@ -712,6 +716,9 @@ export function createStage(mountEl) {
 	const recapItems = [];
 	// 표시 기호(+ / −)와 그 색. 항목이 나타나는 순간 그 색으로 짧게 빛난다.
 	const recapMarks = [];
+	// i 번째 정리 줄(제목 포함)이 나타나는 시각과 그 줄의 표시 기호가 빛나는 시각 (seek 와 효과음 큐가 함께 쓴다)
+	const recapAt = (i) => TL.recapIn + 0.15 + i * MO.stagger * 3;
+	const recapMarkAt = (i) => recapAt(i) + 0.1;
 	for (const group of RECAP) {
 		const head = node(recapEl, "div", "rag-recap-title", group.title);
 		recapItems.push(head);
@@ -995,7 +1002,7 @@ export function createStage(mountEl) {
 		put(docEl, "width", `${num(docW - ID_W + idW)}px`);
 		put(docEl, "borderColor", alphaColor(C.lineStrong, 1 - split));
 		for (let i = 0; i < cuts.length; i++) {
-			const at = TL.cutStart + i * TL.cutGap;
+			const at = cutAt(i);
 			const p = tween(t, at, TL.cutDur, ease.inOutCubic);
 			const fade = 1 - tween(t, TL.split, MO.exit);
 			const on = t >= at && fade > 0;
@@ -1188,14 +1195,17 @@ export function createStage(mountEl) {
 		// 06: 정리
 		applyAppear(recapEl, t, TL.recapIn);
 		for (let i = 0; i < recapItems.length; i++) {
-			applyAppear(recapItems[i], t, TL.recapIn + 0.15 + i * MO.stagger * 3);
+			applyAppear(recapItems[i], t, recapAt(i));
 		}
 		for (const m of recapMarks) {
-			const at = TL.recapIn + 0.15 + m.index * MO.stagger * 3;
 			put(
 				m.el,
 				"textShadow",
-				glowShadow(m.tone, "sm", t >= at ? 0.5 + flash(t, at + 0.1) : 0),
+				glowShadow(
+					m.tone,
+					"sm",
+					t >= recapAt(m.index) ? 0.5 + flash(t, recapMarkAt(m.index)) : 0,
+				),
 			);
 		}
 
@@ -1288,7 +1298,7 @@ export function createStage(mountEl) {
 	}
 
 	function label(d, r, t, fade, i, pick, lose) {
-		const scoreP = tween(t, TL.cmpStart + i * TL.cmpGap + TL.cmpDur, 0.3);
+		const scoreP = tween(t, cmpAt(i) + TL.cmpDur, 0.3);
 		const idText = `#${d.id}`;
 		const scText = ` ${r.score.toFixed(2)}`;
 		const idCol = pick > 0 ? C.green : lose > 0.5 ? C.faint : C.fg;
@@ -1361,12 +1371,7 @@ export function createStage(mountEl) {
 		for (let i = 0; i < dots.length; i++) {
 			const d = dots[i];
 			const r = rankOf.get(d.id);
-			const p = tween(
-				t,
-				TL.cmpStart + i * TL.cmpGap,
-				TL.cmpDur,
-				ease.inOutCubic,
-			);
+			const p = tween(t, cmpAt(i), TL.cmpDur, ease.inOutCubic);
 			if (p <= 0) continue;
 			const win = r.picked ? topk : 0;
 			const lose = r.picked ? 0 : topk;
@@ -1608,6 +1613,47 @@ export function createStage(mountEl) {
 		}
 	}
 
+	// 효과음 큐 (명세 15절). 소리는 화면의 일부가 아니라 seek 는 이 배열을 보지 않는다.
+	// 시각은 그 장면 연출이 쓰는 값을 그대로 가져와 그림과 소리가 어긋나지 않게 한다.
+	// 같은 사건이 되풀이되는 곳(자르는 선 7개, chunk 8개의 비행, 비교선 8개, context 착지 3개, 근거 번호 3개)은
+	// 첫 번과 끝 번만 달거나 뒤의 것을 작게 해, 어느 1초에도 단계 소리를 포함해 2개를 넘지 않게 한다.
+	const firstMark = (tone) => recapMarks.find((m) => m.tone === tone).index;
+	const cues = [
+		// 01: 문서에 자르는 선이 그어지기 시작하고 끝나며, chunk 카드로 갈라진다
+		{ t: cutAt(0), id: "tick", gain: 0.8 },
+		{ t: cutAt(cuts.length - 1), id: "tick", gain: 0.5 },
+		{ t: TL.split, id: "pop" },
+		// 02: 첫 chunk 가 벡터 숫자로 바뀌고, 점이 되어 vector DB 로 날아가 자리 잡는다. 마지막 chunk 도 같다
+		{ t: embedAt[0], id: "tick", gain: 0.8 },
+		{ t: flyAt[0], id: "move" },
+		{ t: landAt[0], id: "pop", gain: 0.8 },
+		{ t: flyAt.at(-1), id: "move", gain: 0.5 },
+		{ t: landAt.at(-1), id: "pop", gain: 0.5 },
+		// 03: 질문 상자가 들어오고, 질문 점이 평면으로 날아가고, 비교선이 그어지고, 순위표가 나오고, top-k 가 뽑힌다
+		{ t: TL.qIn, id: "pop", gain: 0.8 },
+		{ t: TL.qFly, id: "move" },
+		{ t: cmpAt(0), id: "tick", gain: 0.8 },
+		{ t: cmpAt(dots.length - 1), id: "tick", gain: 0.5 },
+		{ t: TL.rankIn, id: "pop", gain: 0.6 },
+		{ t: TL.topk, id: "ok" },
+		// 04: 뽑힌 chunk 가 prompt 로 날아가 context 줄로 들어가고, 이어 질문 줄이 날아와 붙는다
+		{ t: ctxDepart[0], id: "move" },
+		...ctxLand.map((at, k) => ({
+			t: at,
+			id: "pop",
+			gain: k === 0 ? 0.8 : 0.5,
+		})),
+		{ t: qDepart, id: "move", gain: 0.8 },
+		{ t: qLand, id: "pop", gain: 0.8 },
+		// 05: 첫 token 이 나오고, 근거 번호가 붙고, 생성이 끝나 완료 점이 green 으로 바뀐다
+		{ t: tokens[0].at, id: "pop", gain: 0.8 },
+		...citeAt.map((at, k) => ({ t: at, id: "ok", gain: k === 0 ? 0.7 : 0.5 })),
+		{ t: genEnd, id: "ok" },
+		// 06: 장점(+, green) 첫 줄과 한계(−, red) 첫 줄의 표시 기호가 빛난다
+		{ t: recapMarkAt(firstMark("good")), id: "ok", gain: 0.8 },
+		{ t: recapMarkAt(firstMark("bad")), id: "err", gain: 0.8 },
+	].sort((a, b) => a.t - b.t);
+
 	const ready = loadFonts([
 		STEPS,
 		CAPTIONS,
@@ -1622,5 +1668,5 @@ export function createStage(mountEl) {
 	]).then(measure);
 
 	seek(0);
-	return { duration: DURATION, steps, seek, ready };
+	return { duration: DURATION, steps, seek, ready, cues };
 }
