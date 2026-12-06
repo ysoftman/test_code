@@ -1,0 +1,528 @@
+/* kit 부품의 모양. theme.css 가 @import 로 불러오므로 페이지가 따로 링크하지 않는다.
+   값을 직접 적지 않는다. 디자인 값은 theme.css 의 var(--xk-*) 를, 틀 치수(헤더 줄 높이)는 kit.js 가
+   frame 에 넣는 var(--xk-row-*) 를 쓴다. 남는 숫자는 글자 칸(ch) 단위와 0 · 50% 같은 기하 값뿐이다.
+   class 는 전부 xk- 접두사다. 스테이지 규칙상 transition · animation 을 쓰지 않는다. 움직임은 kit.js 가
+   t 로 계산해 넣는다. */
+
+/* ---------- 스테이지 바탕 ---------- */
+.xk-stage {
+  position: relative;
+  width: var(--xk-stage-width);
+  height: var(--xk-stage-height);
+  overflow: hidden;
+  background: var(--xk-bg);
+  color: var(--xk-fg);
+  font-family: var(--xk-font-mono);
+  font-size: var(--xk-size-body);
+  font-weight: 400;
+  line-height: var(--xk-leading);
+  font-variant-ligatures: none;
+  font-feature-settings:
+    "liga" 0,
+    "calt" 0;
+  font-variant-numeric: tabular-nums;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: geometricPrecision;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.xk-stage *,
+.xk-stage *::before,
+.xk-stage *::after {
+  box-sizing: border-box;
+}
+.xk-stage :is(h1, h2, h3, p, ul, ol, pre) {
+  margin: 0;
+}
+.xk-stage em {
+  color: var(--xk-accent);
+  font-style: normal;
+}
+.xk-stage strong {
+  color: var(--xk-fg);
+  font-weight: 700;
+}
+
+/* 의미 색. 상태 줄 값, 로그 점, 각 편의 강조에 같이 쓴다 */
+.xk-stage .xk-tone-accent {
+  color: var(--xk-accent);
+}
+.xk-stage .xk-tone-good,
+.xk-stage .xk-tone-green {
+  color: var(--xk-green);
+}
+.xk-stage .xk-tone-bad,
+.xk-stage .xk-tone-red {
+  color: var(--xk-red);
+}
+.xk-stage .xk-tone-warn,
+.xk-stage .xk-tone-yellow {
+  color: var(--xk-yellow);
+}
+.xk-stage .xk-tone-dim {
+  color: var(--xk-dim);
+}
+.xk-stage .xk-tone-faint {
+  color: var(--xk-faint);
+}
+.xk-stage .xk-tone-orange {
+  color: var(--xk-orange);
+}
+.xk-stage .xk-tone-cyan {
+  color: var(--xk-cyan);
+}
+.xk-stage .xk-tone-blue {
+  color: var(--xk-blue);
+}
+.xk-stage .xk-tone-indigo {
+  color: var(--xk-indigo);
+}
+.xk-stage .xk-tone-violet {
+  color: var(--xk-violet);
+}
+.xk-stage .xk-tone-pink {
+  color: var(--xk-pink);
+}
+
+.xk-canvas {
+  display: block;
+  pointer-events: none;
+}
+
+/* ---------- glow (명세 2-1절) ---------- */
+/* 색을 쓰는 요소만 제 글자색으로 빛난다. 회색조 요소에는 이 class 를 붙이지 않는다.
+   세기 --xk-glow-k 는 kit.js 가 t 로 계산해 넣는다 (평소 1, pulse 로 그 아래, flash 순간 최대 2).
+   번짐 크기는 --xk-glow-size 로 바꿀 수 있다 (기본 sm). 식은 kit.js 의 glowShadow 와 같다:
+   두 겹 = 좁고 진한 겹(크기 × --xk-glow-core) + 크기만큼 번지는 겹 */
+.xk-stage :is(.xk-glow, .xk-caption-text em) {
+  --xk-glow-e: calc(var(--xk-glow) * var(--xk-glow-k, 1));
+  --xk-glow-r: calc(var(--xk-glow-size, var(--xk-glow-sm)) * var(--xk-glow-e));
+  --xk-glow-c: color-mix(
+    in srgb,
+    currentColor calc(min(1, var(--xk-glow-alpha) * var(--xk-glow-e)) * 100%),
+    transparent
+  );
+  text-shadow:
+    0 0 calc(var(--xk-glow-r) * var(--xk-glow-core)) var(--xk-glow-c),
+    0 0 var(--xk-glow-r) var(--xk-glow-c);
+}
+
+/* ---------- 화면 틀 (createFrame) ---------- */
+.xk-frame {
+  position: absolute;
+  inset: 0;
+}
+.xk-frame > :is(.xk-header, .xk-main, .xk-side, .xk-caption, .xk-status) {
+  position: absolute;
+}
+
+.xk-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--xk-gap);
+}
+/* 글자가 header 폭을 넘으면 side 와 겹치지 않게 자른다 (제목은 side 가 있으면 라틴 27자 안팎까지) */
+.xk-header > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.xk-prompt {
+  display: flex;
+  gap: 1ch;
+  height: var(--xk-row-prompt);
+  align-items: center;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-body);
+  line-height: var(--xk-row-prompt);
+  white-space: nowrap;
+}
+.xk-prompt-sign {
+  color: var(--xk-accent);
+}
+.xk-title {
+  height: var(--xk-row-title);
+  color: var(--xk-fg);
+  font-size: var(--xk-size-title);
+  font-weight: 700;
+  line-height: var(--xk-row-title);
+  letter-spacing: var(--xk-tracking);
+  white-space: nowrap;
+}
+.xk-stepline {
+  display: flex;
+  align-items: baseline;
+  height: var(--xk-row-step);
+  font-size: var(--xk-size-body);
+  line-height: var(--xk-row-step);
+  white-space: nowrap;
+}
+.xk-step-no {
+  color: var(--xk-accent);
+  font-weight: 600;
+}
+.xk-step-of {
+  margin-right: 1ch;
+  color: var(--xk-faint);
+}
+.xk-step-title {
+  color: var(--xk-dim);
+}
+
+.xk-main {
+  overflow: visible;
+}
+
+/* 오른쪽 pane: 얇은 테두리 상자. 안에 넣은 코드 창 · 로그는 테두리를 버리고 구획선으로 나뉜다 */
+.xk-side {
+  display: flex;
+  flex-direction: column;
+  border: var(--xk-border) solid var(--xk-line-strong);
+  border-radius: var(--xk-radius);
+}
+.xk-side > .xk-pane {
+  flex: 1 1 0;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+}
+.xk-side > .xk-pane + .xk-pane {
+  border-top: var(--xk-border) solid var(--xk-line-strong);
+}
+/* 크기를 내용에 맞추고 싶은 구획 */
+.xk-side > .xk-pane.xk-fit {
+  flex: none;
+}
+
+.xk-caption {
+  display: flex;
+  align-items: flex-start;
+}
+.xk-caption-text {
+  color: var(--xk-fg);
+  font-size: var(--xk-size-caption);
+  font-weight: 500;
+  line-height: var(--xk-leading);
+  letter-spacing: var(--xk-tracking);
+}
+/* 자막 핵심어는 글자색과 glow 로만 강조한다 (배경 막대 없음). kit.js 가 넣는 --xk-mark-p (0..1) 로
+   글자색이 본문색(fg)에서 강조색으로 바뀌고, glow 세기도 같은 값으로 켜진다 (glow 는 글자색을 따른다).
+   강조색은 class 로 고른다: 없으면 accent(지금 봐야 할 것), green · red · blue · cyan · yellow 는 의미색.
+   핵심어는 한 덩어리로 읽혀야 하므로 중간에서 줄을 바꾸지 않는다 (줄이 넘치면 핵심어 전체가 다음 줄로 간다) */
+.xk-caption-text em {
+  --xk-em-color: var(--xk-accent);
+  --xk-glow-k: var(--xk-mark-p, 1);
+  color: color-mix(
+    in srgb,
+    var(--xk-em-color) calc(var(--xk-mark-p, 1) * 100%),
+    var(--xk-fg)
+  );
+  white-space: nowrap;
+}
+.xk-caption-text em.green {
+  --xk-em-color: var(--xk-green);
+}
+.xk-caption-text em.red {
+  --xk-em-color: var(--xk-red);
+}
+.xk-caption-text em.blue {
+  --xk-em-color: var(--xk-blue);
+}
+.xk-caption-text em.cyan {
+  --xk-em-color: var(--xk-cyan);
+}
+.xk-caption-text em.yellow {
+  --xk-em-color: var(--xk-yellow);
+}
+/* 자막의 첨자(W<sub>Q</sub>, QK<sup>T</sup> 등)가 줄 높이를 늘려 두 번째 줄이 자막 상자 아래로 밀리지 않게 한다.
+   첨자의 위아래 위치(vertical-align)는 그대로다 */
+.xk-caption-text :is(sub, sup) {
+  line-height: 0;
+}
+
+/* 하단 상태 줄: Claude Code statusline 처럼 작은 글자로 항목을 나열한다 */
+.xk-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--xk-gap) * 6);
+  padding-top: var(--xk-gap);
+  border-top: var(--xk-border) solid var(--xk-line);
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: var(--xk-leading);
+  white-space: nowrap;
+}
+.xk-status-items {
+  display: flex;
+  min-width: 0;
+  overflow: hidden;
+}
+.xk-st-item {
+  display: inline-flex;
+  gap: 1ch;
+}
+.xk-st-item + .xk-st-item::before {
+  content: "│";
+  margin: 0 1.5ch;
+  color: var(--xk-faint);
+}
+.xk-st-label {
+  color: var(--xk-dim);
+}
+.xk-st-value {
+  color: var(--xk-fg);
+}
+.xk-status-progress {
+  flex: none;
+}
+.xk-bar-filled {
+  color: var(--xk-accent-soft);
+}
+.xk-bar-empty {
+  color: var(--xk-line-strong);
+}
+.xk-bar-pct {
+  margin-left: 1ch;
+  color: var(--xk-dim);
+  white-space: pre;
+}
+
+/* ---------- 얇은 테두리 상자 (코드 창, 로그 공통) ---------- */
+.xk-pane {
+  /* 윗선 위에 얹는 제목(.xk-pane-title)의 높이. 제목의 아래 절반이 상자 안으로 들어온다 */
+  --xk-pane-title-h: calc(var(--xk-size-small) * var(--xk-leading));
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: var(--xk-pane-pad);
+  border: var(--xk-border) solid var(--xk-line-strong);
+  border-radius: var(--xk-radius);
+  font-size: var(--xk-size-small);
+  line-height: var(--xk-leading-code);
+}
+/* 제목이 있으면 위쪽은 제목의 아래 절반만큼만 더 비운다 (제목과 첫 줄이 겹치지 않을 만큼).
+   side 에서 아래 상자의 제목이 구획선에 얹히면, 위 상자는 아래쪽을 그 제목의 위 절반만큼 비운다.
+   side 안의 fit 코드 창(.xk-code-fit)은 아래 상자와 상관없이 늘 그만큼 비운다. fit 은 창을 만드는 순간의
+   여백으로 줄 높이를 계산하는데, 아래 상자는 그 뒤에 붙기 때문이다 */
+.xk-pane:has(> .xk-pane-title),
+.xk-side > .xk-pane:has(+ .xk-pane > .xk-pane-title),
+.xk-side > .xk-pane.xk-code-fit {
+  --xk-pane-title-gap: max(
+    var(--xk-pane-pad),
+    calc(var(--xk-pane-title-h) / 2 + var(--xk-border))
+  );
+}
+.xk-pane:has(> .xk-pane-title) {
+  padding-top: var(--xk-pane-title-gap);
+}
+.xk-side > .xk-pane:has(+ .xk-pane > .xk-pane-title),
+.xk-side > .xk-pane.xk-code-fit {
+  padding-bottom: var(--xk-pane-title-gap);
+}
+/* 파일 이름은 터미널 UI 의 pane 제목처럼 윗선 위에 얹는다. 글자 시작이 안쪽 내용(줄 번호)과 맞도록
+   왼쪽은 여백에서 제목 좌우 패딩만큼 뺀다 */
+.xk-pane-title {
+  position: absolute;
+  top: calc(var(--xk-border) / -2);
+  left: calc(var(--xk-pane-pad) - var(--xk-gap));
+  padding: 0 var(--xk-gap);
+  transform: translateY(-50%);
+  background: var(--xk-bg);
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: var(--xk-leading);
+  white-space: nowrap;
+}
+
+/* ---------- 코드 창 (createCodePane) ---------- */
+/* 글자 크기와 줄 높이. createCodePane({ fit }) 이 --xk-code-size · --xk-code-leading 을 넣어 창을 채운다 */
+.xk-code {
+  font-size: var(--xk-code-size, var(--xk-size-small));
+  line-height: var(--xk-code-leading, var(--xk-leading-code));
+}
+.xk-code-body {
+  min-height: 0;
+  overflow: hidden;
+}
+/* createCodePane({ maxLines }) 의 창: 본문 높이를 줄 수(--xk-code-rows)로 고정한다. t 와 무관하다 */
+.xk-code.xk-code-sized .xk-code-body {
+  flex: none;
+  height: calc(
+    var(--xk-code-rows) * var(--xk-code-leading, var(--xk-leading-code)) * 1em
+  );
+}
+/* 줄 높이 단위로 위로 민다. --xk-code-scroll 은 kit.js 가 update({ scroll }) 에서 넣는다 */
+.xk-code-lines {
+  transform: translateY(
+    calc(
+      var(--xk-code-scroll, 0) *
+        var(--xk-code-leading, var(--xk-leading-code)) * -1em
+    )
+  );
+}
+/* 강조 줄 배경과 왼쪽 막대가 상자 테두리까지 닿도록 좌우 여백은 줄이 갖는다 */
+.xk-code {
+  padding-right: 0;
+  padding-left: 0;
+}
+.xk-code-line {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2ch minmax(0, 1fr);
+  column-gap: calc(var(--xk-gap) * 2);
+  padding: 0 var(--xk-pane-pad);
+  white-space: pre;
+}
+/* 강조 줄: 배경을 강조색으로 옅게 물들이되 오른쪽으로 갈수록 사라지게 하고, 왼쪽 막대는 빛난다.
+   강조가 다른 줄로 옮겨 온 순간 kit.js 가 --xk-flash (0..1) 를 넣어 막대와 배경이 짧게 밝아진다 */
+.xk-code-line.is-hl {
+  background: linear-gradient(
+    to right,
+    color-mix(
+      in srgb,
+      var(--xk-accent)
+        calc(var(--xk-mark-alpha) * (1 + var(--xk-flash, 0)) * 100%),
+      transparent
+    ),
+    transparent
+  );
+}
+.xk-code-line.is-hl::before {
+  --xk-glow-e: calc(var(--xk-glow) * (1 + var(--xk-flash, 0)));
+  --xk-glow-r: calc(var(--xk-glow-md) * var(--xk-glow-e));
+  --xk-glow-c: color-mix(
+    in srgb,
+    var(--xk-accent)
+      calc(min(1, var(--xk-glow-alpha) * var(--xk-glow-e)) * 100%),
+    transparent
+  );
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: var(--xk-mark);
+  background: var(--xk-accent);
+  box-shadow:
+    0 0 calc(var(--xk-glow-r) * var(--xk-glow-core)) var(--xk-glow-c),
+    0 0 var(--xk-glow-r) var(--xk-glow-c);
+}
+.xk-code-no {
+  color: var(--xk-faint);
+  text-align: right;
+}
+.xk-code-line.is-hl .xk-code-no {
+  color: var(--xk-dim);
+}
+.xk-code-text {
+  color: var(--xk-fg);
+  overflow: hidden;
+}
+.xk-tk-kw {
+  color: var(--xk-violet);
+}
+.xk-tk-fn {
+  color: var(--xk-blue);
+}
+.xk-tk-num {
+  color: var(--xk-orange);
+}
+.xk-tk-str {
+  color: var(--xk-green);
+}
+.xk-tk-com {
+  color: var(--xk-dim);
+}
+.xk-caret {
+  color: var(--xk-dim);
+}
+
+/* ---------- 도구 출력 로그 (createLog) ---------- */
+/* createLog({ size }): "body" 면 본문 크기. 숫자면 kit.js 가 22~28 로 맞춘 값을 인라인 font-size 로 넣는다.
+   줄 높이(--xk-leading-code)와 점 · 꺾쇠 칸(ch)은 글자 크기에 비례해 함께 커진다.
+   윗선에 얹는 제목(.xk-pane-title)은 다른 상자와 같은 크기로 둔다 */
+.xk-log.xk-log-body {
+  font-size: var(--xk-size-body);
+}
+/* 위에서부터 쌓는다. 넘침은 kit.js 가 항목 단위로 밀어내서 처리한다 */
+.xk-log-list {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: flex-start;
+  min-height: 0;
+  overflow: hidden;
+}
+.xk-log-track {
+  flex: none;
+}
+/* 항목 높이를 재는 동안만 잠깐 붙는 측정용 요소 */
+.xk-log-probe {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+/* 새 항목은 kit.js 가 grid-template-rows 를 0fr → 1fr 로 바꿔 높이를 키우고, 밀려나는 항목은 반대로 줄인다.
+   밀려날 때는 inner 를 아래쪽 기준(justify-content: flex-end)으로 바꿔 위로 밀려 올라가게 보인다 */
+.xk-log-entry {
+  display: grid;
+  flex: none;
+  grid-template-rows: 1fr;
+}
+.xk-log-inner {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+/* 항목 사이 간격은 inner 의 padding 이 아니라 첫 줄의 margin 으로 둔다. padding 은 0fr 로 줄여도
+   남아서, 막 등장하거나 거의 사라진 항목이 간격만큼 자리를 차지한다 */
+.xk-log-head {
+  display: grid;
+  grid-template-columns: 2ch minmax(0, 1fr);
+  margin-top: var(--xk-gap);
+  color: var(--xk-fg);
+}
+/* 새 항목의 ⏺ 는 kit.js 가 넣는 --xk-flash (0..1) 로 한 번 반짝인다. tone 이 없는 회색 점은 그 순간만
+   강조색으로 물들었다 돌아오고, 색 있는 점(xk-glow)은 제 색으로 늘 빛나다가 그 순간 더 밝아진다 */
+.xk-log-dot {
+  --xk-glow-e: calc(var(--xk-glow) * var(--xk-flash, 0));
+  --xk-glow-r: calc(var(--xk-glow-sm) * var(--xk-glow-e));
+  --xk-glow-c: color-mix(
+    in srgb,
+    var(--xk-accent)
+      calc(min(1, var(--xk-glow-alpha) * var(--xk-glow-e)) * 100%),
+    transparent
+  );
+  color: color-mix(
+    in srgb,
+    var(--xk-accent) calc(var(--xk-flash, 0) * 100%),
+    var(--xk-fg)
+  );
+  text-shadow:
+    0 0 calc(var(--xk-glow-r) * var(--xk-glow-core)) var(--xk-glow-c),
+    0 0 var(--xk-glow-r) var(--xk-glow-c);
+}
+.xk-log-dot.xk-glow {
+  --xk-glow-k: calc(1 + var(--xk-flash, 0));
+}
+.xk-log-detail {
+  display: grid;
+  grid-template-columns: 2ch 3ch minmax(0, 1fr);
+  color: var(--xk-dim);
+}
+.xk-log-elbow {
+  grid-column: 2;
+  color: var(--xk-faint);
+}
+.xk-log-text {
+  grid-column: 3;
+}

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="RAG(Retrieval-Augmented Generation) 가 문서를 찾아 답하는 과정을 단계별 애니메이션으로 설명"
+    />
+    <title>RAG · Explainers</title>
+    <link rel="stylesheet" href="../kit/theme.css" />
+    <link rel="stylesheet" href="../kit/player.css" />
+    <link rel="stylesheet" href="./stage.css" />
+  </head>
+  <body>
+    <main id="player"></main>
+    <script type="module">
+      import { mountPlayer } from "../kit/player.js";
+      mountPlayer(document.getElementById("player"), import("./stage.js"), {
+        title: "RAG",
+      });
+    </script>
+  </body>
+</html>

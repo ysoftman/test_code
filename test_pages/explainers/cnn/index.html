@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="CNN 이 이미지를 분류하는 과정(합성곱, ReLU, pooling, fully connected, softmax)을 단계별 애니메이션으로 설명"
+    />
+    <title>CNN · Explainers</title>
+    <link rel="stylesheet" href="../kit/theme.css" />
+    <link rel="stylesheet" href="../kit/player.css" />
+    <link rel="stylesheet" href="./stage.css" />
+  </head>
+  <body>
+    <main id="player"></main>
+    <script type="module">
+      import { mountPlayer } from "../kit/player.js";
+      mountPlayer(document.getElementById("player"), import("./stage.js"), {
+        title: "CNN",
+      });
+    </script>
+  </body>
+</html>

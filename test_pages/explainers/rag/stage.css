@@ -1,0 +1,292 @@
+/* RAG 편 스테이지. 모든 selector 는 .rag 아래로 스코프하고 값은 theme.css 의 변수를 쓴다.
+   스테이지 규칙상 transition · animation 은 쓰지 않는다. 움직임은 stage.js 가 t 로 계산해 넣는다. */
+
+.rag .rag-fg {
+  color: var(--xk-fg);
+}
+.rag .rag-dim {
+  color: var(--xk-dim);
+}
+.rag .rag-good {
+  color: var(--xk-green);
+}
+/* 질문 앞 ❯ 와 질문 벡터 값: 질문 · 쿼리는 이 편 안에서 늘 blue 다 (질문 상자 · 평면의 질문 점 · 날아가는 질문 줄) */
+.rag .rag-mark {
+  color: var(--xk-blue);
+  white-space: pre;
+}
+.rag .rag-query {
+  color: var(--xk-blue);
+}
+
+/* 얇은 테두리 상자. 제목은 kit 의 .xk-pane-title 을 그대로 써서 pane 처럼 윗선 위에 얹는다 */
+.rag .rag-box {
+  position: absolute;
+  border: var(--xk-border) solid var(--xk-line-strong);
+  border-radius: var(--xk-radius);
+}
+
+/* ---------- 01 문서와 chunk ---------- */
+/* 문서 묶음은 문서 좌표로 놓고 stage.js 가 왼쪽 위를 기준점으로 translate · scale 한다 */
+.rag .rag-doc,
+.rag .rag-cut,
+.rag .rag-card {
+  transform-origin: 0 0;
+}
+.rag .rag-cut {
+  position: absolute;
+  height: 0;
+  border-top: 2px dashed var(--xk-accent);
+}
+/* 카드 폭은 글자 폭에 맞춘다 (폭은 stage.js 가 잰 값을 넣는다). 글자가 숫자로 바뀌며 폭이 줄 때
+   사라지는 글자가 테두리 밖으로 나오지 않게 자른다 */
+.rag .rag-card {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  padding: 0 var(--xk-box-pad-x);
+  border: var(--xk-border) solid transparent;
+  border-radius: var(--xk-radius);
+  font-size: var(--xk-size-small);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.rag .rag-probe {
+  visibility: hidden;
+}
+/* 번호 칸 폭은 자를 때 0 에서 40px 로 벌어진다 (stage.js 의 ID_W). 측정용 카드는 다 벌어진 폭으로 잰다 */
+.rag .rag-card-id {
+  flex: none;
+  overflow: hidden;
+  width: 40px;
+  color: var(--xk-dim);
+}
+.rag .rag-card-text {
+  color: var(--xk-fg);
+}
+.rag .rag-card-vec {
+  position: absolute;
+  left: calc(var(--xk-box-pad-x) + 40px);
+  color: var(--xk-fg);
+}
+
+/* ---------- 02 vector DB 평면 ---------- */
+.rag .rag-plane-note {
+  position: absolute;
+  right: var(--xk-pane-pad);
+  bottom: 0;
+  left: var(--xk-pane-pad);
+  display: flex;
+  align-items: center;
+  padding: var(--xk-box-pad-y) 0;
+  border-top: var(--xk-border) solid var(--xk-line);
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: var(--xk-leading);
+  word-break: keep-all;
+}
+
+/* ---------- 03 질문과 순위표 ---------- */
+/* 위 여백은 윗선에 얹힌 제목의 아래 절반만큼, 나머지는 box-pad */
+.rag .rag-q {
+  display: flex;
+  align-items: center;
+  padding: calc(var(--xk-size-small) * var(--xk-leading) / 2)
+    var(--xk-box-pad-x) var(--xk-box-pad-y);
+  font-size: var(--xk-size-body);
+  line-height: var(--xk-leading);
+  white-space: nowrap;
+}
+.rag .rag-qvec {
+  position: absolute;
+  font-size: var(--xk-size-small);
+  line-height: var(--xk-leading);
+  white-space: nowrap;
+}
+/* 줄 높이와 칸 위치는 stage.js 가 왼쪽 열 크기에서 계산해 넣는다 */
+.rag .rag-rank {
+  position: absolute;
+  font-size: var(--xk-size-body);
+  white-space: nowrap;
+}
+.rag .rag-rank-head {
+  color: var(--xk-dim);
+}
+.rag .rag-rank-id {
+  position: absolute;
+  left: 0;
+}
+.rag .rag-rank-score {
+  position: absolute;
+  color: var(--xk-dim);
+}
+.rag .rag-rank-bar {
+  position: absolute;
+  border-radius: var(--xk-radius-sm);
+}
+.rag .rag-rank-mark {
+  position: absolute;
+  color: var(--xk-green);
+}
+.rag .rag-topk {
+  position: absolute;
+  height: 0;
+  border-top: 1px dashed var(--xk-green);
+  transform-origin: left center;
+}
+.rag .rag-topk-label {
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding-left: 10px;
+  transform: translateY(-50%);
+  background: var(--xk-bg);
+  color: var(--xk-green);
+  font-size: var(--xk-size-small);
+  line-height: 1.2;
+}
+
+/* ---------- 04 main 에서 side 로 날아가는 조각 ---------- */
+.rag .rag-fly-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+.rag .rag-flyer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: var(--xk-green);
+  background: var(--xk-bg);
+  font-size: var(--xk-size-small);
+  line-height: 1.6;
+  white-space: pre;
+  transform-origin: left center;
+}
+/* 질문 조각은 평면의 질문 점과 같은 blue 로 날아가고, 같은 색으로 빛난다 */
+.rag .rag-flyer-q {
+  color: var(--xk-blue);
+}
+/* prompt 창은 04 에서 높이가 자란다. 높이는 stage.js 가 t 로 넣는다 */
+.rag .xk-side > .xk-pane.rag-code {
+  flex: none;
+}
+/* maxLines 창의 본문은 높이가 줄 수로 고정이라, 두 창이 자리를 바꾸며 창이 줄어드는 동안 본문이 창 밖
+   (아래 창과 로그 위)으로 넘친다. 그동안만 본문도 같이 줄어 잘리게 한다. 다 자란 창에서는 높이가 같다 */
+.rag .xk-side > .rag-code.xk-code-sized .xk-code-body {
+  flex-shrink: 1;
+}
+
+/* ---------- 05 답 ---------- */
+/* 질문 · 흐름 · 답 · 각주를 main 높이에 고르게 벌린다. 답은 이 장면의 주인공이라 자막 크기로 쓴다 */
+.rag .rag-answer {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.rag .rag-ans-q {
+  font-size: var(--xk-size-body);
+  line-height: var(--xk-leading);
+}
+.rag .rag-flow {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  font-size: var(--xk-size-small);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.rag .rag-chip {
+  padding: var(--xk-box-pad);
+  border: var(--xk-border) solid var(--xk-line-strong);
+  border-radius: var(--xk-radius);
+}
+/* 화살표: 상자 사이 남는 폭을 나눠 가진다. 선은 넘치는 글자를 자르고, 화살촉은 크기 그대로 */
+.rag .rag-arrow {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.rag .rag-arrow-line {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.rag .rag-arrow-head {
+  flex: none;
+}
+/* spinner 글자들은 폭이 0.5 ~ 0.6em 로 달라, 한 칸(1ch) 폭에 가운데 맞춘다. 그래야 돌 때 LLM 상자 폭이
+   그대로라 화살표 길이가 흔들리지 않는다 */
+.rag .rag-spin {
+  display: inline-block;
+  min-width: 1ch;
+  text-align: center;
+}
+/* 앞자리를 채운 공백이 접히지 않게 한다 */
+.rag .rag-flow-count {
+  white-space: pre;
+}
+.rag .rag-ans-body {
+  display: grid;
+  grid-template-columns: 1.6em minmax(0, 1fr);
+  font-size: var(--xk-size-caption);
+  line-height: 1.5;
+}
+.rag .rag-ans-text {
+  color: var(--xk-fg);
+  white-space: pre-wrap;
+  word-break: keep-all;
+}
+.rag .rag-cite {
+  color: var(--xk-green);
+}
+/* 커서는 마지막으로 보이는 토큰 뒤에 붙는다 */
+.rag .rag-caret0::after,
+.rag .rag-tok.is-caret::after {
+  content: "█";
+  color: var(--xk-dim);
+}
+.rag .rag-ans-note {
+  font-size: var(--xk-size-small);
+  line-height: var(--xk-leading);
+  word-break: keep-all;
+}
+
+/* ---------- 06 정리 ---------- */
+/* 묶음 전체를 stage.js 가 왼쪽 위 기준으로 scale 한다 */
+.rag .rag-recap {
+  position: absolute;
+  transform-origin: 0 0;
+}
+/* 항목 사이 간격과 줄 높이는 stage.js 가 main 높이를 채우도록 계산해 넣는다 */
+.rag .rag-recap-title {
+  color: var(--xk-fg);
+  font-size: var(--xk-size-body);
+  font-weight: 700;
+  line-height: var(--xk-leading);
+}
+.rag .rag-recap-item + .rag-recap-title {
+  margin-top: var(--rag-recap-group-gap);
+}
+.rag .rag-recap-item {
+  display: grid;
+  grid-template-columns: 2em minmax(0, 1fr);
+  margin-top: var(--rag-recap-gap);
+  color: var(--xk-fg);
+  font-size: var(--xk-size-body);
+  line-height: var(--rag-recap-lead);
+  white-space: nowrap;
+}
+/* 글자 폭을 재려고 항목 글자는 내용 폭만 차지하게 둔다 */
+.rag .rag-recap-text {
+  justify-self: start;
+}
+.rag .rag-good .rag-recap-mark {
+  color: var(--xk-green);
+}
+.rag .rag-bad .rag-recap-mark {
+  color: var(--xk-red);
+}

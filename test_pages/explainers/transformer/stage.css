@@ -1,0 +1,147 @@
+/* Transformer 스테이지 전용 모양. 모든 selector 는 .tf 아래로 스코프하고 값은 kit/theme.css 의 변수를 쓴다.
+   움직임(opacity, transform)은 stage.js 가 t 로 계산해 넣으므로 transition · animation 을 두지 않는다. */
+
+/* ---------- 입력 문장 상자 (01, 06) ---------- */
+/* 폭은 main 폭(stage.js 가 넣는다)이고, 글자 크기는 06 의 완성 문장이 안쪽 폭을 꽉 채우는 값(--tf-prompt-size)이다 */
+.tf .tf-input {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--xk-box-pad-x);
+  border: var(--xk-border) solid var(--xk-line-strong);
+  border-radius: var(--xk-radius);
+}
+.tf .tf-input-text {
+  color: var(--xk-fg);
+  font-size: var(--tf-prompt-size, var(--xk-size-body));
+  line-height: 1;
+  white-space: pre;
+}
+.tf .tf-caret {
+  color: var(--xk-dim);
+}
+/* 붙인 token 은 06 표에서 고른 token 과 같은 초록이다 (stage.js 의 HUE.pick) */
+.tf .tf-appended {
+  --xk-glow-size: var(--xk-glow-md);
+  color: var(--xk-green);
+  font-weight: 600;
+}
+
+/* ---------- 설명 문구 ---------- */
+.tf .tf-note {
+  position: absolute;
+  left: 0;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: 1.5;
+  word-break: keep-all;
+}
+/* 면책 · 사실 설명은 읽어야 하는 문구라 dim 을 쓴다. faint 는 장식이나 단위에만 쓴다.
+   note1 의 위치와 폭은 stage.js 가 01 의 숫자 칸 배치에서 정한다 */
+.tf .tf-note5,
+.tf .tf-note6 {
+  right: 0;
+  white-space: nowrap;
+}
+
+/* ---------- 03 수식 ---------- */
+.tf .tf-formula {
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: var(--xk-fg);
+  font-size: var(--xk-size-body);
+  line-height: 44px;
+  white-space: nowrap;
+}
+.tf .tf-formula sub,
+.tf .tf-formula sup {
+  font-size: var(--xk-size-small);
+  line-height: 0;
+}
+.tf .tf-f-frac {
+  color: var(--xk-fg);
+}
+/* 수식 출처는 표 아래 왼쪽에 둔다. 수식 줄 오른쪽에 두면 heatmap 열 이름과 겹친다 */
+.tf .tf-cite {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: 1.5;
+  white-space: nowrap;
+}
+/* em 이 아닌 하이픈 든 용어(post-norm 등)도 줄 끝에서 둘로 갈리지 않게 한다. 자막 em 은 kit 이 이미 막는다 */
+.tf .tf-nowrap {
+  white-space: nowrap;
+}
+
+/* ---------- 07 정리 ---------- */
+/* 장점 · 한계 두 칸. 줄 사이를 벌리지 않고 글자를 본문보다 한 단계 키워 main 을 채운다.
+   top 은 stage.js 가 흐름 그림 아래로 정한다 */
+.tf .tf-summary {
+  position: absolute;
+  right: 0;
+  left: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 28px;
+  align-items: start;
+  word-break: keep-all;
+}
+.tf .tf-sum-col {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+.tf .tf-sum-head {
+  padding-bottom: var(--xk-box-pad-y);
+  border-bottom: var(--xk-border) solid var(--xk-line-strong);
+  color: var(--xk-fg);
+  font-size: var(--xk-size-body);
+  font-weight: 600;
+  line-height: var(--xk-leading);
+}
+.tf .tf-sum-row {
+  display: flex;
+  gap: 0.5em;
+  font-size: 34px;
+  line-height: 1.4;
+}
+.tf .tf-sum-sign {
+  flex: none;
+  width: 1ch;
+  font-weight: 700;
+}
+.tf .tf-sum-body {
+  color: var(--xk-dim);
+}
+.tf .tf-sum-term {
+  display: block;
+  color: var(--xk-fg);
+  font-weight: 600;
+}
+/* 줄바꿈 자리는 SUMMARY 의 \n 이 정한다 */
+.tf .tf-sum-text {
+  display: block;
+  white-space: pre-line;
+}
+.tf .tf-sum-sub {
+  display: block;
+  color: var(--xk-dim);
+  font-size: 24px;
+  line-height: 1.5;
+}
+.tf .tf-sum-note {
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: 1.5;
+}
+.tf .tf-sum-note-line {
+  display: block;
+  white-space: nowrap;
+}

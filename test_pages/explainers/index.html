@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="CNN · QuickSort · RAG 같은 기술 개념을 단계별 애니메이션으로 설명하는 페이지 모음"
+    />
+    <title>Explainers</title>
+    <link rel="stylesheet" href="./kit/theme.css" />
+    <style>
+      /* 색과 글꼴은 kit/theme.css 변수만 쓴다. 디자인을 바꿀 때 theme.css 하나만 고치면 이 페이지도 같이 바뀌게 하기 위해서다 */
+      * {
+        box-sizing: border-box;
+      }
+      /* glow 와 줄 물들임도 theme 토큰을 조합해서만 만든다. 식은 kit.js glowShadow 와 같다
+         (번짐 반경 = 크기 × --xk-glow, 불투명도 = --xk-glow-alpha × --xk-glow, 최대 1). 그래서 --xk-glow: 0 이면 꺼진다 */
+      :root {
+        --list-glow-r: calc(var(--xk-glow-sm) * var(--xk-glow));
+        --list-glow-c: color-mix(
+          in srgb,
+          var(--xk-accent)
+            calc(min(1, var(--xk-glow-alpha) * var(--xk-glow)) * 100%),
+          transparent
+        );
+        /* 획이 얇은 글자는 한 겹 그림자로는 빛이 거의 안 보여 kit 처럼 좁은 심(core) + 넓은 번짐 두 겹으로 그린다 */
+        --list-glow:
+          0 0 calc(var(--list-glow-r) * var(--xk-glow-core)) var(--list-glow-c),
+          0 0 var(--list-glow-r) var(--list-glow-c);
+        --list-mark: color-mix(
+          in srgb,
+          var(--xk-accent) calc(var(--xk-mark-alpha) * 100%),
+          transparent
+        );
+        --list-in: calc(var(--xk-motion-enter) * 1s);
+        --list-out: calc(var(--xk-motion-exit) * 1s);
+      }
+      html,
+      body {
+        background: var(--xk-bg);
+      }
+      body {
+        margin: 0;
+        color: var(--xk-fg);
+        font-family: var(--xk-font-mono);
+        font-size: 15px;
+        line-height: 1.7;
+        font-variant-ligatures: none;
+        word-break: keep-all;
+        overflow-wrap: break-word;
+        -webkit-font-smoothing: antialiased;
+      }
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+      a:focus-visible {
+        outline: 1px solid var(--xk-accent);
+        outline-offset: 2px;
+      }
+      .page {
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 32px 32px 64px;
+      }
+      .back {
+        color: var(--xk-dim);
+        transition:
+          color var(--list-out) ease-out,
+          text-shadow var(--list-out) ease-out;
+      }
+      .back:hover,
+      .back:focus-visible {
+        color: var(--xk-accent);
+        text-shadow: var(--list-glow);
+      }
+      h1 {
+        margin: 40px 0 24px;
+        font-size: 28px;
+        font-weight: 600;
+        line-height: 1.3;
+      }
+      .prompt {
+        margin: 0;
+        color: var(--xk-dim);
+      }
+      .prompt .sym {
+        color: var(--xk-accent);
+        text-shadow: var(--list-glow);
+      }
+      .prompt .cursor {
+        display: inline-block;
+        width: 1ch;
+        height: 1.15em;
+        vertical-align: text-bottom;
+        background: var(--xk-faint);
+      }
+      .prompt.idle .sym {
+        color: var(--xk-dim);
+        text-shadow: none;
+      }
+
+      /* 터미널 ls 출력처럼 열을 맞추려고 줄마다 subgrid 로 같은 열 폭을 공유한다 */
+      .list {
+        display: grid;
+        grid-template-columns: 2ch max-content max-content minmax(0, 1fr);
+        column-gap: 2ch;
+        margin: 8px 0 16px;
+        padding: 0;
+        list-style: none;
+      }
+      .list li,
+      .row {
+        display: grid;
+        grid-column: 1 / -1;
+        grid-template-columns: subgrid;
+      }
+      .row {
+        position: relative;
+        isolation: isolate;
+        padding: 6px 0;
+      }
+      /* 강조된 줄 배경: 코드 창 현재 줄처럼 강조색이 아주 옅게 물들고 오른쪽으로 갈수록 사라진다.
+         그라데이션은 transition 이 안 되므로 가상 요소에 그려 두고 opacity 와 폭으로 왼쪽에서 펼친다 */
+      .row::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background: linear-gradient(90deg, var(--list-mark), transparent 75%);
+        opacity: 0;
+        transform: scaleX(0.3);
+        transform-origin: left center;
+        transition:
+          opacity var(--list-out) ease-out,
+          transform var(--list-out) ease-out;
+      }
+      .row .mark {
+        color: var(--xk-accent);
+        opacity: 0;
+        text-shadow: var(--list-glow);
+      }
+      .row .name {
+        color: var(--xk-fg);
+      }
+      .row .desc {
+        color: var(--xk-dim);
+      }
+      .row .mark,
+      .row .name,
+      .row .desc {
+        transition:
+          opacity var(--list-out) ease-out,
+          color var(--list-out) ease-out,
+          text-shadow var(--list-out) ease-out;
+      }
+      .row:focus-visible {
+        outline: none;
+      }
+      .row:hover::before,
+      .row:focus-visible::before {
+        opacity: 1;
+        transform: none;
+      }
+      .row:hover .mark,
+      .row:focus-visible .mark {
+        opacity: 1;
+      }
+      .row:hover .name,
+      .row:focus-visible .name {
+        color: var(--xk-accent);
+        text-shadow: var(--list-glow);
+      }
+      .row:hover .desc,
+      .row:focus-visible .desc {
+        color: var(--xk-fg);
+      }
+      /* 들어올 때는 등장 모션 길이, 나갈 때는 퇴장 모션 길이를 쓴다 */
+      .row:hover::before,
+      .row:focus-visible::before,
+      .row:hover :is(.mark, .name, .desc),
+      .row:focus-visible :is(.mark, .name, .desc) {
+        transition-duration: var(--list-in);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .back,
+        .row::before,
+        .row :is(.mark, .name, .desc) {
+          transition: none;
+        }
+      }
+
+      /* 좁은 화면에서는 열을 맞출 폭이 없어 한 편을 세 줄(디렉터리 / 제목 / 설명)로 쌓는다 */
+      @media (max-width: 760px) {
+        .page {
+          padding: 24px 20px 48px;
+        }
+        h1 {
+          margin-top: 32px;
+        }
+        .list {
+          display: block;
+        }
+        .list li {
+          display: block;
+        }
+        .row {
+          grid-template-columns: 2ch minmax(0, 1fr);
+          column-gap: 1ch;
+          padding: 10px 0;
+        }
+        .row .mark {
+          grid-row: 1;
+        }
+        .row .name,
+        .row .title,
+        .row .desc {
+          grid-column: 2;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <a class="back" href="../">← test_pages</a>
+
+      <h1>Explainers</h1>
+
+      <p class="prompt">
+        <span class="sym" aria-hidden="true">❯</span> ls explainers/
+      </p>
+      <!-- 새 편을 추가하면 아래 목록에 <li> 한 줄을 더합니다. 디렉터리 이름(name) · 제목(title) · 한 줄 설명(desc) 순서입니다.
+           줄 순서는 알파벳이 아니라 주제 흐름(ML → LLM 응용 → 알고리즘 → 시스템)을 따르므로, 가까운 주제 옆에 넣습니다. -->
+      <ul class="list">
+        <li>
+          <a class="row" href="./cnn/">
+            <span class="mark" aria-hidden="true">❯</span>
+            <span class="name">cnn/</span>
+            <span class="title">Convolutional Neural Network</span>
+            <span class="desc"
+              >이미지가 합성곱, pooling, fully connected 를 지나 분류되는
+              과정</span
+            >
+          </a>
+        </li>
+        <li>
+          <a class="row" href="./transformer/">
+            <span class="mark" aria-hidden="true">❯</span>
+            <span class="name">transformer/</span>
+            <span class="title">Transformer</span>
+            <span class="desc"
+              >토큰이 attention 을 거쳐 다음 단어를 예측하는 과정</span
+            >
+          </a>
+        </li>
+        <li>
+          <a class="row" href="./rag/">
+            <span class="mark" aria-hidden="true">❯</span>
+            <span class="name">rag/</span>
+            <span class="title">RAG</span>
+            <span class="desc">문서를 찾아 근거로 답하는 과정</span>
+          </a>
+        </li>
+        <li>
+          <a class="row" href="./quicksort/">
+            <span class="mark" aria-hidden="true">❯</span>
+            <span class="name">quicksort/</span>
+            <span class="title">QuickSort</span>
+            <span class="desc">pivot 기준 partition 과 재귀</span>
+          </a>
+        </li>
+        <li>
+          <a class="row" href="./ebpf/">
+            <span class="mark" aria-hidden="true">❯</span>
+            <span class="name">ebpf/</span>
+            <span class="title">eBPF</span>
+            <span class="desc"
+              >커널을 고치지 않고 안전하게 프로그램을 끼워 넣는 과정</span
+            >
+          </a>
+        </li>
+        <li>
+          <a class="row" href="./kubernetes/">
+            <span class="mark" aria-hidden="true">❯</span>
+            <span class="name">kubernetes/</span>
+            <span class="title">Kubernetes</span>
+            <span class="desc"
+              >선언한 상태에 맞춰 controller 가 Pod 를 만들고 다시 맞추는
+              과정</span
+            >
+          </a>
+        </li>
+      </ul>
+      <p class="prompt idle" aria-hidden="true">
+        <span class="sym">❯</span> <span class="cursor"></span>
+      </p>
+    </main>
+  </body>
+</html>

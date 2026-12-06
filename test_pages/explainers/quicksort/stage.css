@@ -1,0 +1,259 @@
+/* QuickSort 스테이지. 값은 전부 kit/theme.css 의 var(--xk-*) 를 쓰고,
+   selector 는 .qs 아래로 스코프한다. 움직임은 stage.js 가 t 로 계산해 넣는다
+   (transition · animation 을 쓰지 않는다). */
+
+.qs .qs-main {
+  position: absolute;
+  inset: 0;
+}
+
+/* ---------- 값 상자 ---------- */
+.qs .qs-box {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--xk-line-strong);
+  border-radius: var(--xk-radius);
+  background: var(--xk-bg);
+  color: var(--xk-fg);
+  /* 칸 높이의 60% 정도. 두 자리 숫자가 칸을 거의 채운다 */
+  font-size: var(--xk-size-title);
+  font-weight: 500;
+  line-height: 1;
+  will-change: transform;
+}
+
+.qs .qs-idx {
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: var(--xk-faint);
+  font-size: var(--xk-size-small);
+  line-height: 28px;
+  text-align: center;
+}
+
+/* ---------- 포인터 (i, j, pivot) ---------- */
+.qs .qs-ptr {
+  position: absolute;
+  left: 0;
+  width: 0;
+  height: 48px;
+}
+.qs .qs-ptr-text {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform: translateX(-50%);
+  color: var(--xk-fg);
+  font-size: var(--xk-size-body);
+  line-height: 32px;
+  white-space: nowrap;
+}
+/* 포인터 글자에서 상자 위까지 내려오는 가는 선 */
+.qs .qs-ptr-tick {
+  position: absolute;
+  left: 0;
+  width: 1px;
+  background: var(--xk-dim);
+}
+.qs .qs-ptr-pivot .qs-ptr-text {
+  color: var(--xk-accent);
+}
+.qs .qs-ptr-pivot .qs-ptr-tick {
+  background: var(--xk-accent);
+}
+/* i 는 작은 쪽 구역의 끝: 그 구역 괄호와 같은 파랑 (글자색은 stage.js 가 flash 와 섞어 넣는다) */
+.qs .qs-ptr-i .qs-ptr-tick {
+  background: var(--xk-blue);
+}
+
+/* ---------- 비교 라벨 ---------- */
+.qs .qs-cmp {
+  position: absolute;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  padding: var(--xk-box-pad);
+  border: var(--xk-border) solid var(--xk-line-strong);
+  border-radius: var(--xk-radius);
+  background: var(--xk-bg);
+  font-size: var(--xk-size-caption);
+  line-height: var(--xk-leading);
+  white-space: nowrap;
+}
+.qs .qs-cmp-expr {
+  color: var(--xk-fg);
+}
+.qs .qs-cmp-sep {
+  color: var(--xk-faint);
+}
+
+/* ---------- partition 구역 괄호 ---------- */
+.qs .qs-region {
+  position: absolute;
+  left: 0;
+  height: 12px;
+  border: 2px solid var(--xk-fg);
+  border-top: 0;
+  border-radius: 0 0 var(--xk-radius) var(--xk-radius);
+}
+.qs .qs-region-text {
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: var(--xk-size-body);
+  line-height: 36px;
+  white-space: nowrap;
+}
+/* 작은 쪽 구역(pivot 이하)은 파랑, 큰 쪽은 회색, 미확인은 점선 */
+.qs .qs-region-le {
+  border-color: var(--xk-blue);
+  color: var(--xk-blue);
+}
+.qs .qs-region-gt {
+  border-color: var(--xk-dim);
+  color: var(--xk-dim);
+}
+.qs .qs-region-un {
+  border-color: var(--xk-faint);
+  border-style: dashed;
+  border-top: 0;
+  color: var(--xk-faint);
+}
+
+/* ---------- 범례 ---------- */
+.qs .qs-legend {
+  position: absolute;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 40px;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-body);
+  white-space: nowrap;
+}
+.qs .qs-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+.qs .qs-legend-mark {
+  width: 22px;
+  height: 22px;
+  border: 2px solid;
+  border-radius: var(--xk-radius-sm);
+}
+.qs .qs-legend-pivot {
+  border-color: var(--xk-accent);
+}
+.qs .qs-legend-focus {
+  border-color: var(--xk-yellow);
+}
+.qs .qs-legend-fixed {
+  border-color: var(--xk-green);
+}
+.qs .qs-legend-out {
+  border-color: var(--xk-line);
+}
+
+/* ---------- 정리 로그 ---------- */
+/* 크기와 자리는 stage.js 가 고정한다. 한 칸짜리 grid 라 안의 로그 pane 이 그 크기를 채운다 */
+.qs .qs-summary {
+  position: absolute;
+  left: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+}
+
+/* ---------- 콜 스택 ---------- */
+/* 줄 높이(--qs-frame-row 등)는 stage.js 가 theme 에서 계산해 px 로 넣는다. 상자 높이가 t 와 무관하다 */
+.qs .qs-stack {
+  gap: var(--qs-row-gap);
+}
+.qs .qs-frame {
+  display: flex;
+  flex: none;
+  height: var(--qs-frame-row);
+  font-size: var(--xk-size-body);
+  line-height: var(--qs-frame-row);
+  white-space: pre;
+}
+.qs .qs-frame-mark {
+  flex: none;
+  width: 2ch;
+  color: var(--xk-accent);
+}
+.qs .qs-frame-code {
+  color: var(--xk-dim);
+}
+/* 노트(# p=5 등)는 오른쪽 끝에 맞춰 세운다. 줄마다 같은 열에 서고 상자 폭을 채운다 */
+.qs .qs-frame-note {
+  margin-left: auto;
+  padding-left: 1ch;
+  color: var(--xk-dim);
+}
+
+/* 지역 변수 줄: 맨 위 프레임 바로 아래 (stage.js 가 쌓인 프레임 수만큼 끌어올린다) */
+.qs .qs-locals {
+  display: flex;
+  flex: none;
+  gap: 0 1.2em;
+  margin-top: calc(var(--xk-gap) - var(--qs-row-gap));
+  padding-top: var(--xk-box-pad-y);
+  border-top: var(--xk-border) dashed var(--xk-line-strong);
+  color: var(--xk-faint);
+  line-height: var(--qs-locals-row);
+  white-space: pre;
+}
+.qs .qs-locals-title {
+  color: var(--xk-faint);
+}
+.qs .qs-var-name {
+  color: var(--xk-dim);
+}
+.qs .qs-var-val {
+  color: var(--xk-fg);
+}
+.qs .qs-var-val.is-changed {
+  color: var(--xk-yellow);
+  text-shadow: var(--qs-changed-glow, none);
+}
+
+/* 스택이 빈 동안 첫 프레임 줄 자리에 두는 한 줄 (top 은 stage.js 가 제목 여백으로 넣는다).
+   글자색은 .qs-frame-code 의 dim 그대로이고 glow 는 없다 */
+.qs .qs-stack-empty {
+  position: absolute;
+  right: var(--xk-pane-pad);
+  left: var(--xk-pane-pad);
+}
+
+/* 정리 단계의 호출 트리. 비어 있는 스택 자리에 겹쳐 놓는다 (top 은 stage.js 가 제목 여백으로 넣는다) */
+.qs .qs-tree {
+  position: absolute;
+  right: var(--xk-pane-pad);
+  left: var(--xk-pane-pad);
+  display: flex;
+  flex-direction: column;
+  gap: var(--qs-row-gap);
+}
+.qs .qs-tree .qs-frame {
+  height: var(--qs-tree-row);
+  font-size: var(--xk-size-small);
+  line-height: var(--qs-tree-row);
+}
+.qs .qs-tree .qs-frame-code {
+  color: var(--xk-fg);
+}
+.qs .qs-tree .qs-tree-head .qs-frame-code {
+  color: var(--xk-dim);
+}
+
+.qs .qs-nowrap {
+  white-space: nowrap;
+}

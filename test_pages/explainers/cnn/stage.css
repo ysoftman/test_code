@@ -1,0 +1,107 @@
+/* CNN 스테이지 전용 모양. 값은 전부 kit/theme.css 의 변수를 쓴다.
+   움직임(opacity, transform)은 stage.js 가 t 로 계산해 넣으므로 transition 을 두지 않는다. */
+
+/* 설계 좌표 상자. stage.js 가 폭 · 높이와 scale() 을 넣어 main 을 채운다 */
+.cnn .cnn-scene {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+
+.cnn .cnn-formula {
+  position: absolute;
+  top: 0;
+  left: 0;
+  color: var(--xk-fg);
+  font-size: var(--xk-size-body);
+  line-height: 44px;
+  white-space: nowrap;
+}
+
+/* 합성곱 수식은 02 장면 위쪽 가운데에 제목처럼 둔다 */
+.cnn .cnn-conv-formula {
+  right: 0;
+  text-align: center;
+}
+
+.cnn .cnn-formula sub,
+.cnn .cnn-formula sup {
+  font-size: var(--xk-size-small);
+  line-height: 0;
+}
+
+.cnn .cnn-formula sup sub {
+  font-size: var(--xk-size-small);
+}
+
+.cnn .cnn-sig {
+  margin: 0 0.1em;
+  color: var(--xk-dim);
+}
+
+.cnn .cnn-sig sub {
+  color: var(--xk-dim);
+}
+
+.cnn .cnn-f-lhs {
+  color: var(--xk-fg);
+}
+
+.cnn .cnn-softmax {
+  /* 위첨자가 main 위로 넘지 않게 조금 내린다 */
+  top: 3px;
+  color: var(--xk-dim);
+}
+
+.cnn .cnn-note {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  /* 읽어야 하는 면책 문구라 dim 이상 (명세 12절) */
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+/* forward pass 로그 줄 높이 (명세 13절). 글자 크기는 createLog 의 size: 25 가 정한다.
+   항목 11개(두 줄 + 간격 --xk-gap)가 목록 높이 약 906px 에 다 들고 남는 자리가 32px 아래가 되는 줄 높이다 */
+.cnn .xk-log-list {
+  line-height: 36.5px;
+}
+
+/* 06 정리 bullet. 설계 좌표라 body(28) 그대로면 화면에서 약 31px 이고 main 폭의 80% 남짓만 쓴다.
+   한 단계 키워(화면 약 35px) 가장 긴 줄이 main 오른쪽 끝 가까이 닿게 한다. 커진 높이는 위 층 행과의
+   간격(top)과 줄 사이(gap)를 줄여 받아, 아래 오른쪽 노트와 겹치지 않게 한다 */
+.cnn .cnn-summary {
+  position: absolute;
+  top: 300px;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  font-size: calc(var(--xk-size-body) * 1.125);
+  line-height: 1.5;
+  word-break: keep-all;
+}
+
+.cnn .cnn-sum-row {
+  display: flex;
+  gap: 0.6em;
+}
+
+.cnn .cnn-sum-dot {
+  flex: none;
+  color: var(--xk-dim);
+}
+
+.cnn .cnn-sum-body {
+  color: var(--xk-dim);
+}
+
+.cnn .cnn-sum-term {
+  color: var(--xk-fg);
+  font-weight: 600;
+}

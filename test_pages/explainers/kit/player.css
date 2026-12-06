@@ -1,0 +1,488 @@
+/* 플레이어 페이지 레이아웃과 컨트롤 바. class · custom property 는 전부 xp- 접두사다.
+   색과 글꼴은 theme.css 의 var(--xk-*) 를 쓴다. 스테이지(.xk-stage) 안의 모양은 kit.css 와 각 편의
+   stage.css 만으로 정해진다. 여기서 바꾸는 것은 스테이지를 얼마나 줄여 보여 주느냐뿐이다. */
+html,
+body {
+  margin: 0;
+  background: var(--xk-bg);
+}
+
+.xp {
+  --xp-pad: 24px;
+  --xp-top-h: 48px;
+  --xp-thumb: 8px;
+  --xp-ctl-h: 34px;
+  --xp-radius: 4px;
+  --xp-text: 13px;
+  /* 컨트롤의 glow. 스테이지와 같은 토큰(--xk-glow*)으로 세기를 정하고, 작은 컨트롤이라 sm 크기만 쓴다.
+     soft 는 늘 켜져 있는 것(현재 단계, 재생 중), 기본은 hover · focus 처럼 손이 닿은 순간 */
+  --xp-glow-r: calc(var(--xk-glow-sm) * var(--xk-glow));
+  --xp-glow-a: calc(min(1, var(--xk-glow-alpha) * var(--xk-glow)) * 100%);
+  --xp-glow: color-mix(in srgb, var(--xk-accent) var(--xp-glow-a), transparent);
+  --xp-glow-soft: color-mix(
+    in srgb,
+    var(--xk-accent) calc(var(--xp-glow-a) / 2),
+    transparent
+  );
+  box-sizing: border-box;
+  display: grid;
+  /* 열 최소 폭을 0 으로 둔다. 그러지 않으면 단계 칩 목록의 최소 폭만큼 열이 넓어져 좁은 화면을 밀어낸다 */
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: var(--xp-top-h) minmax(0, 1fr) auto;
+  height: 100vh;
+  height: 100dvh;
+  padding: 0 var(--xp-pad) 20px;
+  background: var(--xk-bg);
+  color: var(--xk-fg);
+  font-family: var(--xk-font-mono);
+  font-size: var(--xp-text);
+  font-variant-ligatures: none;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+/* 아래 공통 규칙은 상단 줄과 컨트롤에만 건다. 스테이지 안은 kit.css 와 각 편 stage.css 의 영역이다 */
+.xp-area,
+.xp-frame,
+.xp-error,
+:is(.xp-top, .xp-controls),
+:is(.xp-top, .xp-controls) *,
+:is(.xp-top, .xp-controls) *::before,
+:is(.xp-top, .xp-controls) *::after {
+  box-sizing: border-box;
+}
+:is(.xp-top, .xp-controls) :is(h1, p, ol) {
+  margin: 0;
+}
+/* display 를 지정한 요소에서도 hidden 속성이 듣게 한다 */
+.xp [hidden] {
+  display: none !important;
+}
+:is(.xp-top, .xp-controls) :is(a, button, input):focus-visible {
+  outline: 2px solid var(--xk-accent);
+  outline-offset: 2px;
+  box-shadow: 0 0 calc(var(--xp-glow-r) * 2) var(--xp-glow);
+}
+:is(.xp-top, .xp-controls) button {
+  font: inherit;
+  cursor: pointer;
+}
+
+/* 상단 줄과 컨트롤은 스테이지 폭에 맞춘다. 폭은 player.js 가 --xp-frame-w 로 알려 준다 */
+.xp-top,
+.xp-controls {
+  justify-self: center;
+  width: min(100%, var(--xp-frame-w, 100%));
+  min-width: 0;
+}
+
+/* ---------- 상단 줄 ---------- */
+.xp-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  color: var(--xk-dim);
+  white-space: nowrap;
+}
+.xp-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  color: var(--xk-dim);
+  text-decoration: none;
+}
+.xp-back:hover {
+  color: var(--xk-fg);
+}
+.xp-back-arrow {
+  color: var(--xk-accent);
+}
+.xp-sep {
+  color: var(--xk-faint);
+}
+.xp-title {
+  overflow: hidden;
+  color: var(--xk-fg);
+  font-size: inherit;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+.xp .xp-keys {
+  margin-left: auto;
+  color: var(--xk-dim);
+  font-size: 12px;
+}
+.xp-keys kbd {
+  display: inline-block;
+  min-width: 1.8em;
+  margin: 0 2px 0 8px;
+  padding: 0 5px;
+  border: 1px solid var(--xk-line-strong);
+  border-radius: 3px;
+  color: var(--xk-dim);
+  font: inherit;
+  line-height: 18px;
+  text-align: center;
+}
+.xp-keys kbd + kbd {
+  margin-left: 2px;
+}
+
+/* ---------- 스테이지 ---------- */
+/* 남은 칸의 폭과 높이 안에 16:9 를 최대로 맞춘다 */
+.xp-area {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  container-type: size;
+}
+.xp-frame {
+  position: relative;
+  width: min(100cqw, 100cqh * 16 / 9);
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: var(--xk-bg);
+  /* 바탕이 같은 검정이라 스테이지 경계만 1px 로 보여 준다. border 는 16:9 내부 크기를 줄이므로 쓰지 않는다 */
+  outline: 1px solid var(--xk-line);
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.xp-scaler {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--xk-stage-width);
+  height: var(--xk-stage-height);
+  transform-origin: 0 0;
+}
+.xp-error {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  display: grid;
+  place-content: center;
+  padding: 24px;
+  color: var(--xk-dim);
+  font-size: 14px;
+  line-height: 1.7;
+  text-align: center;
+  white-space: pre-line;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.xp-error-title {
+  color: var(--xk-red);
+  font-weight: 400;
+}
+
+/* ---------- 컨트롤 바 ---------- */
+.xp-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding-top: 14px;
+}
+.xp-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.xp-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--xp-ctl-h);
+  height: var(--xp-ctl-h);
+  padding: 0;
+  border: 1px solid var(--xk-line-strong);
+  border-radius: var(--xp-radius);
+  background: transparent;
+  color: var(--xk-dim);
+}
+.xp-btn:hover {
+  border-color: var(--xk-faint);
+  color: var(--xk-fg);
+  box-shadow: 0 0 var(--xp-glow-r) var(--xp-glow-soft);
+}
+.xp-play {
+  color: var(--xk-accent);
+}
+.xp-play:hover {
+  color: var(--xk-accent);
+}
+/* 재생 중에는 재생 버튼이 은은하게 빛난다 */
+.xp-play[data-state="playing"] {
+  border-color: color-mix(in srgb, var(--xk-accent) 50%, var(--xk-line-strong));
+  box-shadow: 0 0 var(--xp-glow-r) var(--xp-glow-soft);
+}
+.xp-play[data-state="playing"] .xp-icon {
+  filter: drop-shadow(0 0 calc(var(--xp-glow-r) / 2) var(--xp-glow));
+}
+.xp-play[data-state="playing"] .xp-i-play,
+.xp-play[data-state="paused"] .xp-i-pause {
+  display: none;
+}
+.xp-toggle[aria-pressed="true"],
+.xp-fullscreen[aria-pressed="true"] {
+  background: var(--xk-line);
+  color: var(--xk-fg);
+}
+.xp-icon {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}
+.xp-icon-line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: square;
+}
+
+.xp-time {
+  flex: none;
+  min-width: 15ch;
+  color: var(--xk-faint);
+  text-align: center;
+  white-space: pre;
+}
+.xp-time-now {
+  color: var(--xk-fg);
+}
+.xp-time-total {
+  color: var(--xk-dim);
+}
+
+/* 슬라이더: thumb 중심은 트랙 양끝에서 thumb 반폭만큼 안쪽을 오간다. 채움 경계와 단계 경계
+   눈금(--ticks, player.js 가 만든다)을 같은 식으로 맞춰야 thumb 과 어긋나지 않는다 */
+.xp-scrub {
+  --p: 0;
+  --track:
+    var(--ticks, linear-gradient(transparent, transparent)),
+    linear-gradient(
+      to right,
+      var(--xk-dim)
+        calc(var(--xp-thumb) / 2 + (100% - var(--xp-thumb)) * var(--p)),
+      var(--xk-line-strong) 0
+    );
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 1 1 auto;
+  min-width: 80px;
+  height: var(--xp-ctl-h);
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+.xp-scrub::-webkit-slider-runnable-track {
+  height: 4px;
+  background: var(--track);
+}
+.xp-scrub::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: var(--xp-thumb);
+  height: 18px;
+  margin-top: -7px;
+  border: 0;
+  border-radius: 1px;
+  background: var(--xk-accent);
+  box-shadow: 0 0 var(--xp-glow-r) var(--xp-glow);
+}
+.xp-scrub::-moz-range-track {
+  height: 4px;
+  background: var(--track);
+}
+.xp-scrub::-moz-range-thumb {
+  width: var(--xp-thumb);
+  height: 18px;
+  border: 0;
+  border-radius: 1px;
+  background: var(--xk-accent);
+  box-shadow: 0 0 var(--xp-glow-r) var(--xp-glow);
+}
+/* 손이 닿으면 thumb 이 더 밝게 빛난다 */
+.xp-scrub:is(:hover, :focus-visible)::-webkit-slider-thumb {
+  box-shadow: 0 0 calc(var(--xp-glow-r) * 2) var(--xp-glow);
+}
+.xp-scrub:is(:hover, :focus-visible)::-moz-range-thumb {
+  box-shadow: 0 0 calc(var(--xp-glow-r) * 2) var(--xp-glow);
+}
+/* slider 는 thumb 이 빛나므로 상자 전체 glow 는 뺀다 */
+.xp-controls .xp-scrub:focus-visible {
+  box-shadow: none;
+}
+
+.xp-seg {
+  display: inline-flex;
+  flex: none;
+  overflow: hidden;
+  border: 1px solid var(--xk-line-strong);
+  border-radius: var(--xp-radius);
+}
+.xp-seg-btn {
+  min-width: 46px;
+  height: calc(var(--xp-ctl-h) - 2px);
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--xk-dim);
+}
+.xp-seg-btn + .xp-seg-btn {
+  border-left: 1px solid var(--xk-line-strong);
+}
+.xp-seg-btn:hover {
+  color: var(--xk-fg);
+}
+.xp-seg-btn[aria-pressed="true"] {
+  background: var(--xk-line);
+  color: var(--xk-fg);
+}
+/* .xp-seg 가 overflow: hidden 이라 바깥으로 나가는 outline 은 잘린다 */
+.xp-seg-btn:focus-visible {
+  outline-offset: -3px;
+}
+
+/* ---------- 단계 칩 ---------- */
+.xp-steps {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 6px;
+  padding: 0;
+  list-style: none;
+}
+.xp-step {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: var(--xp-ctl-h);
+  padding: 0 10px;
+  overflow: hidden;
+  border: 1px solid var(--xk-line);
+  border-radius: var(--xp-radius);
+  background: transparent;
+  color: var(--xk-dim);
+  text-align: left;
+  white-space: nowrap;
+}
+.xp-step:hover {
+  border-color: var(--xk-line-strong);
+  color: var(--xk-fg);
+  box-shadow: 0 0 var(--xp-glow-r) var(--xp-glow-soft);
+}
+.xp-step.is-done {
+  color: var(--xk-dim);
+}
+/* 현재 단계 칩: 테두리가 강조색으로 옅게 물들고 은은하게 빛난다 */
+.xp-step[aria-current="step"] {
+  border-color: color-mix(in srgb, var(--xk-accent) 45%, var(--xk-line-strong));
+  color: var(--xk-fg);
+  box-shadow: 0 0 var(--xp-glow-r) var(--xp-glow-soft);
+}
+.xp-step-label {
+  flex: none;
+}
+.xp-step[aria-current="step"] .xp-step-label {
+  color: var(--xk-accent);
+  text-shadow:
+    0 0 calc(var(--xp-glow-r) * var(--xk-glow-core)) var(--xp-glow),
+    0 0 var(--xp-glow-r) var(--xp-glow);
+}
+.xp-step-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* 단계 안에서 얼마나 지났는지. 매 프레임 바뀌므로 레이아웃을 건드리지 않는 transform 으로 그린다 */
+.xp-step::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: var(--xk-dim);
+  transform: scaleX(var(--sp, 0));
+  transform-origin: 0 50%;
+}
+.xp-step[aria-current="step"]::after {
+  background: var(--xk-accent);
+  box-shadow: 0 0 var(--xp-glow-r) var(--xp-glow);
+}
+.xp-step.is-done::after {
+  background: var(--xk-line-strong);
+}
+
+/* ---------- 좁은 화면 ---------- */
+/* 스테이지가 폭을 다 쓰고 컨트롤이 그 아래로 온다. 작게 보이면 전체 화면으로 키운다 */
+@media (max-width: 720px) {
+  .xp:not(:fullscreen) {
+    --xp-pad: 12px;
+    --xp-top-h: 44px;
+    grid-template-rows: var(--xp-top-h) auto auto;
+    height: auto;
+    min-height: 100dvh;
+    align-content: start;
+  }
+  .xp:not(:fullscreen) .xp-area {
+    container-type: inline-size;
+  }
+  .xp:not(:fullscreen) .xp-frame {
+    width: 100%;
+  }
+  /* 1행: 재생 · 처음 · 스크럽, 2행: 시간 … 속도 · 반복 · 전체 화면. ::before 가 줄을 끊는다 */
+  .xp-bar {
+    flex-wrap: wrap;
+    /* 줄 사이 10px, 칸 사이 6px. gap 한 값으로 쓰면 row-gap 까지 덮어쓴다 */
+    gap: 10px 6px;
+  }
+  .xp-bar::before {
+    content: "";
+    flex-basis: 100%;
+    order: 2;
+  }
+  .xp-scrub {
+    order: 1;
+    min-width: 0;
+  }
+  .xp-bar > :not(.xp-play, .xp-restart, .xp-scrub) {
+    order: 3;
+  }
+  .xp .xp-time {
+    min-width: 0;
+    margin-right: auto;
+    text-align: left;
+  }
+  .xp-seg-btn {
+    min-width: 40px;
+  }
+  .xp-steps {
+    grid-auto-columns: minmax(132px, 1fr);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+}
+@media (max-width: 720px), (hover: none) {
+  .xp-keys {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .xp :is(.xp-btn, .xp-seg-btn, .xp-step, .xp-back) {
+    transition:
+      border-color 0.15s,
+      background-color 0.15s,
+      color 0.15s,
+      box-shadow 0.2s;
+  }
+}

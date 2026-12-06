@@ -1,0 +1,540 @@
+/* eBPF 편 스테이지. selector 는 .ebpf 아래로 스코프하고 값은 kit/theme.css 의 변수를 쓴다.
+   transition · animation 은 쓰지 않는다. 움직임은 stage.js 가 t 로 계산해 넣는다.
+   stage.js 가 applyAppear 로 transform 을 쓰는 요소에는 CSS transform 을 두지 않는다. */
+
+.ebpf .eb-layer {
+  position: absolute;
+  inset: 0;
+}
+.ebpf .eb-dim {
+  color: var(--xk-dim);
+}
+
+/* 얇은 테두리 상자. 제목은 kit 의 xk-pane-title 로 윗선 위에 얹는다 */
+.ebpf .eb-box {
+  position: absolute;
+  border: var(--xk-border) solid var(--xk-line-strong);
+  border-radius: var(--xk-radius-sm);
+  background: var(--xk-bg);
+}
+/* 위아래를 제목 높이의 절반씩 비워 글자는 상자 가운데에 두고, 영역이 윗선의 제목과 겹치지 않게 한다 */
+.ebpf .eb-box-main {
+  position: absolute;
+  inset: calc(var(--xk-size-small) * var(--xk-leading) / 2 + var(--xk-border)) 0;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--xk-pane-pad);
+  color: var(--xk-fg);
+  font-size: var(--xk-size-body);
+  white-space: nowrap;
+}
+/* kit 의 xk-pane 은 position: relative 라, 좌표로 놓는 상자는 absolute 로 돌린다 */
+.ebpf :is(.eb-list, .eb-side-pane, .eb-oneliner, .eb-jit, .eb-regmap) {
+  position: absolute;
+  background: var(--xk-bg);
+}
+
+.ebpf .eb-chip {
+  display: inline-block;
+  padding: var(--xk-box-pad);
+  border: var(--xk-border) solid var(--xk-line);
+  border-radius: var(--xk-radius-sm);
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+/* ---------- 01 · 05 user space / kernel 두 층 ---------- */
+.ebpf .eb-band-label {
+  position: absolute;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: 28px;
+  white-space: nowrap;
+}
+.ebpf .eb-proc {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 var(--xk-box-pad-x);
+}
+.ebpf .eb-proc-name {
+  color: var(--xk-fg);
+  font-size: var(--xk-size-body);
+  line-height: 1.2;
+}
+.ebpf .eb-proc-pid {
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: 1.3;
+}
+.ebpf .eb-question {
+  position: absolute;
+}
+.ebpf .eb-question-label {
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: 1.6;
+}
+/* 예시 질문은 사용자 공간에서 던지는 질문이라 blue 다 (빛나지 않는 글자색만) */
+.ebpf .eb-question-text {
+  color: var(--xk-blue);
+  font-size: var(--xk-size-body);
+  line-height: var(--xk-leading);
+}
+.ebpf .eb-syscall {
+  position: absolute;
+  height: 0;
+  border-top: var(--xk-border) dashed var(--xk-line-strong);
+}
+.ebpf .eb-syscall-label {
+  position: absolute;
+  padding: 0 12px;
+  background: var(--xk-bg);
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: 26px;
+  white-space: nowrap;
+}
+.ebpf .eb-slot {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  border: var(--xk-border) dashed var(--xk-faint);
+  border-radius: var(--xk-radius-sm);
+}
+.ebpf .eb-slot-text {
+  color: var(--xk-faint);
+  font-size: var(--xk-size-small);
+}
+.ebpf .eb-prog {
+  border-color: var(--xk-accent);
+}
+/* 고치지 않는 커널 코드. 제목을 윗선에 얹은 상자로, 05 는 칩을 한 줄로 퍼뜨리고 01 은 2×2 로 놓는다.
+   상자 크기는 stage.js 가 칩 크기로 정한다 (위는 제목 자리, 좌우 · 아래는 box-pad) */
+.ebpf .eb-subsys {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--xk-box-pad-x) var(--xk-box-pad-y);
+  padding-top: max(
+    var(--xk-pane-pad),
+    calc(var(--xk-size-small) * var(--xk-leading) / 2 + var(--xk-border))
+  );
+}
+.ebpf .eb-subsys.is-grid {
+  flex-wrap: wrap;
+  align-content: center;
+  gap: var(--xk-gap);
+}
+.ebpf .eb-subsys.is-grid .eb-chip {
+  font-size: var(--xk-size-body);
+}
+/* 01 의 openat() 라벨. syscall 라벨보다 좌우 여백이 좁다 (stage.js 의 EVT_LABEL_PAD) */
+.ebpf .eb-evt-label {
+  padding: 0 6px;
+}
+/* 01 의 이벤트 화살표: 프로세스 → tracepoint (아래로) */
+.ebpf .eb-evt {
+  position: absolute;
+  width: 0;
+  transform-origin: 0 0;
+  border-left: var(--xk-border) dashed currentColor;
+  color: var(--xk-dim);
+}
+.ebpf .eb-evt::after {
+  content: "";
+  position: absolute;
+  bottom: -1px;
+  left: -5.5px;
+  border-top: 9px solid currentColor;
+  border-right: 5px solid transparent;
+  border-left: 5px solid transparent;
+}
+/* 01 에서 프로그램이 지나온 길 */
+.ebpf .eb-trail {
+  position: absolute;
+  width: 0;
+  border-left: var(--xk-border) dashed var(--xk-faint);
+}
+
+/* 연결선. 색은 currentColor 라 stage.js 가 color 하나로 선과 화살촉을 같이 바꾼다 */
+.ebpf .eb-conn {
+  position: absolute;
+  height: 0;
+  border-top: var(--xk-border) solid currentColor;
+  color: var(--xk-dim);
+}
+.ebpf .eb-conn::after {
+  content: "";
+  position: absolute;
+  top: -5.5px;
+  right: -1px;
+  border-top: 5px solid transparent;
+  border-bottom: 5px solid transparent;
+  border-left: 9px solid currentColor;
+}
+.ebpf .eb-vconn {
+  position: absolute;
+  width: 0;
+  border-left: var(--xk-border) solid currentColor;
+  color: var(--xk-dim);
+}
+.ebpf .eb-vconn::after {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: -5.5px;
+  border-right: 5px solid transparent;
+  border-bottom: 9px solid currentColor;
+  border-left: 5px solid transparent;
+}
+.ebpf .eb-conn-label {
+  position: absolute;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: 1.4;
+  text-align: center;
+  white-space: pre;
+}
+
+/* map 과 opencount 표. 줄의 top 은 stage.js 가 정한다 (머리줄 top 16 = stage.js 의 TABLE_TOP,
+   줄 높이 48 = ROW_H). 표가 상자를 채우도록 본문 크기로 쓴다 */
+.ebpf .eb-table-row {
+  position: absolute;
+  right: var(--xk-box-pad-x);
+  left: var(--xk-box-pad-x);
+  height: 48px;
+  color: var(--xk-fg);
+  font-size: var(--xk-size-body);
+  line-height: 48px;
+  white-space: pre;
+}
+.ebpf .eb-table-head {
+  top: 16px;
+  color: var(--xk-dim);
+}
+
+.ebpf .eb-dot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 50%;
+  background: var(--xk-cyan);
+}
+.ebpf .eb-note {
+  position: absolute;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: 28px;
+  white-space: nowrap;
+}
+
+/* ---------- 02 · 03 위 줄 ---------- */
+/* 칩 폭은 stage.js 가 글자 수로 정한다 (좌우 여백 box-pad-x, 칸 사이 gap × 1.5) */
+.ebpf .eb-chip-box {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--xk-gap) * 1.5);
+  padding: 0 var(--xk-box-pad-x);
+  font-size: var(--xk-size-body);
+  white-space: nowrap;
+}
+.ebpf .eb-chip-main {
+  color: var(--xk-fg);
+  font-size: var(--xk-size-body);
+}
+.ebpf .eb-chip-sub {
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+}
+/* 사용자가 치는 명령의 프롬프트. 사용자 공간의 입력이라 blue 다 */
+.ebpf .eb-chip-prompt {
+  color: var(--xk-blue);
+  white-space: pre;
+}
+.ebpf .eb-result {
+  white-space: pre;
+}
+
+/* ---------- 02 · 03 bytecode 목록 ---------- */
+/* 12줄(초안은 거절 메시지 포함)이 상자 높이를 채우는 줄 높이. stage.js 가 --eb-list-row 로 넣는다 */
+.ebpf .eb-list {
+  line-height: var(--eb-list-row);
+}
+/* 줄 번호 칸은 목록마다 가장 긴 번호의 자릿수다 (stage.js 의 --eb-gutter: 처음 목록 2ch, 고친 목록 5ch) */
+.ebpf .eb-list .xk-code-line {
+  grid-template-columns: var(--eb-gutter) minmax(0, 1fr);
+}
+.ebpf .eb-asm {
+  position: relative;
+}
+/* 주석 칸: 가장 긴 주석이 오른쪽 여백에 닿는 x (stage.js 의 NOTE_X) */
+.ebpf .eb-asm-note {
+  position: absolute;
+  left: var(--eb-note-x);
+  color: var(--xk-dim);
+}
+.ebpf .eb-row.is-fold :is(.xk-code-no, .eb-asm-op) {
+  color: var(--xk-dim);
+}
+/* verifier 가 지금 따라가지 않는 경로 */
+.ebpf .eb-row.is-skip {
+  opacity: 0.35;
+}
+/* 거절된 줄: kit 의 강조 줄 모양을 red 로 바꾼다 */
+.ebpf .eb-row.is-bad .eb-asm-op {
+  color: var(--xk-red);
+}
+.ebpf .xk-code-line.is-hl.is-bad {
+  background: linear-gradient(
+    to right,
+    color-mix(
+      in srgb,
+      var(--xk-red) calc(var(--xk-mark-alpha) * (1 + var(--xk-flash, 0)) * 100%),
+      transparent
+    ),
+    transparent
+  );
+}
+.ebpf .xk-code-line.is-hl.is-bad::before {
+  --xk-glow-c: color-mix(
+    in srgb,
+    var(--xk-red) calc(min(1, var(--xk-glow-alpha) * var(--xk-glow-e)) * 100%),
+    transparent
+  );
+  background: var(--xk-red);
+}
+.ebpf .eb-error .xk-code-text {
+  color: var(--xk-red);
+}
+
+/* ---------- 02 레지스터 · 03 검사 항목 ---------- */
+/* 레지스터 11개: 이름 · 묶음 괄호 · 역할. 줄 높이는 stage.js 가 상자를 채우도록 --eb-reg-row 로 넣는다 */
+.ebpf .eb-regs {
+  display: grid;
+  grid-template-columns: 3ch 6px minmax(0, 1fr);
+  grid-auto-rows: var(--eb-reg-row);
+  column-gap: 12px;
+  line-height: var(--eb-reg-row);
+}
+.ebpf .eb-reg-name {
+  grid-column: 1;
+  color: var(--xk-fg);
+}
+.ebpf .eb-reg-bracket {
+  grid-column: 2;
+  margin: var(--xk-gap) 0;
+  border: var(--xk-border) solid var(--xk-line-strong);
+  border-left: 0;
+}
+.ebpf .eb-reg-text {
+  grid-column: 3;
+  align-self: center;
+  color: var(--xk-dim);
+}
+.ebpf .eb-reg-sub {
+  display: block;
+  /* 읽어야 하는 사실이라 faint 가 아닌 dim (12절) */
+  color: var(--xk-dim);
+}
+.ebpf .eb-reg-sum {
+  color: var(--xk-fg);
+  line-height: var(--eb-reg-row);
+}
+.ebpf :is(.eb-reg-name, .eb-reg-text, .eb-reg-sum).is-on,
+.ebpf .eb-reg-text.is-on > * {
+  color: var(--xk-accent);
+}
+/* 스택 512 B 는 한계라 red 로 강조한다 */
+.ebpf .eb-reg-sum.is-limit {
+  color: var(--xk-red);
+}
+.ebpf .eb-reg-bracket.is-on {
+  border-color: var(--xk-accent);
+}
+.ebpf .eb-sep {
+  height: 0;
+  margin: var(--xk-gap) 0;
+  border-top: var(--xk-border) dashed var(--xk-line-strong);
+}
+/* 검사 상자는 항목을 본문 크기로 키워 상자를 채운다. 항목은 왼쪽, 결과는 오른쪽 끝.
+   줄 높이는 stage.js 의 --eb-check-row */
+.ebpf .eb-check {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: calc(var(--xk-gap) * 2);
+  color: var(--xk-dim);
+  font-size: var(--xk-size-body);
+  line-height: var(--eb-check-row);
+}
+.ebpf .eb-check-state:not(.xk-glow) {
+  color: var(--xk-faint);
+}
+.ebpf .eb-state-label {
+  color: var(--xk-dim);
+  line-height: var(--xk-leading);
+}
+.ebpf .eb-state-value {
+  height: var(--eb-check-row);
+  font-size: var(--xk-size-body);
+  line-height: var(--eb-check-row);
+  white-space: nowrap;
+}
+/* 의미색(xk-tone-*)이 붙지 않았을 때의 기본 색. 붙으면 kit 의 tone 색을 쓴다 */
+.ebpf .eb-state-value:not(.xk-glow) {
+  color: var(--xk-fg);
+}
+/* verifier 가 따라가는 경로. 경로는 편 전체에서 cyan 이다 */
+.ebpf .eb-path {
+  height: 34px;
+  color: var(--xk-cyan);
+  line-height: 34px;
+  white-space: nowrap;
+}
+.ebpf .eb-verdict {
+  height: var(--eb-check-row);
+  font-size: var(--xk-size-body);
+  font-weight: 700;
+  line-height: var(--eb-check-row);
+  white-space: nowrap;
+}
+.ebpf .eb-verdict:not(.xk-glow) {
+  color: var(--xk-dim);
+}
+/* "검사 중" 은 yellow 글자만 쓴다 (빛은 거절 · 통과 판정에만) */
+.ebpf .eb-verdict.xk-tone-warn {
+  color: var(--xk-yellow);
+}
+
+/* ---------- 04 JIT ---------- */
+/* 한 상자 안의 두 칸. 오른쪽 칸은 가장 긴 x86 줄의 폭이고 왼쪽 칸이 나머지를 쓴다 (stage.js 의 JIT_LEFT).
+   줄 높이는 상자 · 레지스터 대응 · 주석이 main 을 채우도록 stage.js 가 정한다 */
+.ebpf .eb-divider {
+  position: absolute;
+  width: 0;
+  border-left: var(--xk-border) solid var(--xk-line);
+}
+.ebpf .eb-pair {
+  grid-template-columns: var(--eb-jit-left) minmax(0, 1fr);
+  column-gap: 32px;
+  line-height: var(--eb-pair-row);
+}
+.ebpf .eb-pair-head {
+  display: grid;
+  padding: 0 var(--xk-pane-pad);
+  color: var(--xk-dim);
+  line-height: var(--eb-jit-head);
+  white-space: nowrap;
+}
+/* map 을 읽는 화살표 왼쪽에 붙는 라벨 */
+.ebpf .eb-read-label {
+  text-align: right;
+}
+/* 레지스터 대응: 칩을 상자 폭에 퍼뜨린다 */
+.ebpf .eb-regmap {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  white-space: nowrap;
+}
+.ebpf .eb-regmap .eb-chip {
+  color: var(--xk-fg);
+  font-size: var(--xk-size-body);
+}
+.ebpf .eb-jit-note {
+  position: absolute;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: var(--xk-leading);
+  word-break: keep-all;
+}
+
+/* ---------- 06 hook 표 ---------- */
+/* 줄 높이는 표 · 도구 줄 · 한 줄 명령 상자가 main 을 채우도록 stage.js 가 --eb-hook-row 로 넣는다 */
+.ebpf .eb-hook-row {
+  position: absolute;
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr) 260px;
+  height: var(--eb-hook-row);
+  border-bottom: var(--xk-border) solid var(--xk-line);
+  color: var(--xk-fg);
+  font-size: var(--xk-size-body);
+  line-height: var(--eb-hook-row);
+  white-space: nowrap;
+}
+.ebpf .eb-hook-head {
+  height: 40px;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: 40px;
+}
+.ebpf .eb-hook-row:not(.eb-hook-head) .eb-hook-use {
+  color: var(--xk-dim);
+}
+.ebpf .eb-hook-row.is-current .eb-hook-name,
+.ebpf .eb-hook-mark {
+  color: var(--xk-accent);
+}
+.ebpf .eb-hook-mark {
+  font-size: var(--xk-size-small);
+}
+.ebpf .eb-tools {
+  position: absolute;
+  display: flex;
+  gap: 48px;
+  color: var(--xk-fg);
+  font-size: var(--xk-size-small);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.ebpf .eb-oneliner-text {
+  color: var(--xk-fg);
+  white-space: pre;
+}
+/* Ctrl-C 뒤 bpftrace 가 찍는 map */
+.ebpf .eb-oneliner-out {
+  color: var(--xk-dim);
+  white-space: pre;
+}
+
+/* ---------- 07 정리 ---------- */
+/* 장점 · 한계를 두 칸에 나란히 놓고, 칸마다 제목과 항목을 main 높이에 고르게 놓는다 */
+.ebpf .eb-recap {
+  position: absolute;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 40px;
+}
+.ebpf .eb-recap-group {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.ebpf .eb-recap-title {
+  color: var(--xk-fg);
+  font-size: var(--xk-size-body);
+  font-weight: 700;
+  line-height: 1.3;
+}
+.ebpf .eb-recap-item {
+  display: grid;
+  grid-template-columns: 2em minmax(0, 1fr);
+  color: var(--xk-fg);
+  font-size: var(--xk-size-body);
+  line-height: 1.3;
+  word-break: keep-all;
+}
+.ebpf .eb-recap-sub {
+  display: block;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: 1.4;
+}
+.ebpf .eb-good .eb-recap-mark {
+  color: var(--xk-green);
+}
+.ebpf .eb-bad .eb-recap-mark {
+  color: var(--xk-red);
+}

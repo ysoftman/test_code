@@ -1,0 +1,106 @@
+/* explainers 디자인 설정의 단일 원본.
+   색 · 글꼴 · 크기 · 간격 · 모션 값은 전부 여기 :root 에만 둔다. 각 편의 stage.css 는 var(--xk-*) 로,
+   stage.js 는 kit.js 의 readTheme() 으로 읽는다. 이 파일만 고치면 모든 편이 같이 바뀌어야 한다.
+
+   글꼴: Fira Code 와 Nanum Gothic Coding 을 Google Fonts 에서 받는다. 한글은 사용자 기기에
+   D2Coding 이 있으면 그것을 먼저 쓴다 (글꼴 목록에서 Nanum Gothic Coding 보다 앞에 있고, 웹폰트
+   @font-face 를 따로 만들지 않으므로 설치된 글꼴 이름으로 바로 찾는다).
+   Nanum Gothic Coding 은 unicode-range 로 186조각 나뉜 동적 subset 이라 처음 나오는 글자가 늦게
+   받아질 수 있다. 그래서 각 편은 kit.js 의 loadFonts(texts) 로 화면에 나올 글자를 미리 받는다.
+
+   kit 부품(createFrame, createCodePane, createLog)의 모양은 kit.css 에 있다. 페이지는 이 파일
+   하나만 링크하면 된다. */
+@import url("https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Nanum+Gothic+Coding:wght@400;700&display=swap");
+@import url("./kit.css");
+
+:root {
+  color-scheme: dark;
+
+  /* 바탕과 글자 */
+  --xk-bg: #000000;
+  --xk-fg: #d8d8d8; /* 본문 */
+  --xk-dim: #8a8a8a; /* 보조 */
+  --xk-faint: #4e4e4e; /* 비활성, 자리 표시 */
+  --xk-line: #262626; /* 얇은 구분선, 상자 테두리 */
+  --xk-line-strong: #3a3a3a;
+  --xk-surface: #0c0c0c; /* 상자 안쪽이 바탕과 아주 살짝 달라야 할 때만 */
+
+  /* 강조 (강조할 때만 쓴다) */
+  --xk-accent: #d77757; /* 주 강조. 지금 봐야 할 것 하나 (현재 줄, 현재 포인터, 지금 움직이는 것) */
+  --xk-red: #ff5f5f; /* 실패, 거절, 버림, 위험, 한계, 비용 */
+  --xk-orange: #ff875f;
+  --xk-yellow: #ffd75f; /* 비교 중, 주의, 대기 */
+  --xk-green: #87d787; /* 성공, 통과, 선택, 확정, 최종 결과 */
+  --xk-cyan: #5fd7d7; /* 데이터 흐름, 경로, 주소, 저장소 */
+  --xk-blue: #5fafff; /* 입력, 질문, 원본 값, 정보 */
+  --xk-indigo: #8787ff;
+  --xk-violet: #d787ff; /* 코드 키워드 */
+  --xk-pink: #ff87af;
+
+  /* 글꼴. 한글은 설치된 D2Coding(Nerd Font 판 이름 D2KodingLigature 포함)을 먼저 쓰고,
+     없으면 웹폰트 Nanum Gothic Coding 으로 그린다. 라틴 글자는 앞의 Fira Code 가 맡는다.
+     원칙: 로컬 글꼴은 그 글꼴 안에서 한글이 라틴의 두 칸 폭(1em)으로 그려지는 것만 둔다. Nerd Font 의
+     "Mono" 판은 한글을 한 칸 폭으로 눌러 글자가 겹치고, "Propo" 판은 비례폭이라 둘 다 넣지 않는다.
+     기호 글꼴(Segoe UI Symbol, Noto Sans Symbols 2/1)은 Windows · Android · Linux 에서 웹폰트에 없는 ❯⏺⎿✢✳✶✻ 를
+     이모지 글꼴 대신 그리게 하려고 Menlo 뒤, monospace 앞에 둔다. macOS 에는 이 글꼴들이 없어 예전 그대로
+     ❯✢✳✶✻ 는 Menlo(또는 앞의 로컬 글꼴), ⏺ ⎿ 는 시스템 대체 글꼴이 그린다.
+     Apple Symbols 는 넣지 않는다: macOS 에서 바뀌는 글리프가 ⎿ 하나뿐인데, 칸 높이를 채우는 연결선 대신
+     작은 "L" 로 그려 Claude Code 의 ⎿ 모양과 달라진다 */
+  --xk-font-mono:
+    "Fira Code", "FiraCode Nerd Font", "D2Coding", "D2KodingLigature Nerd Font",
+    "Nanum Gothic Coding", ui-monospace, Menlo, "Segoe UI Symbol",
+    "Noto Sans Symbols 2", "Noto Sans Symbols", monospace;
+
+  /* 스테이지 안 글자 크기 (스테이지 1920x1080 px 기준) */
+  --xk-size-title: 64px;
+  --xk-size-caption: 40px;
+  --xk-size-body: 28px;
+  --xk-size-small: 22px; /* 스테이지 안 최소 글자 크기. 이보다 작게 쓰지 않는다 */
+
+  /* 모션 (초 단위, 단위 없는 숫자) */
+  --xk-motion-enter: 0.45; /* 등장 */
+  --xk-motion-exit: 0.3; /* 퇴장 */
+  --xk-motion-move: 0.6; /* 위치 이동 */
+  --xk-motion-stagger: 0.06; /* 여러 요소가 차례로 등장할 때 간격 */
+  --xk-motion-type: 0.035; /* 글자 하나 타이핑 간격 */
+  --xk-motion-pulse: 1.8; /* pulse 주기(초). "지금" 요소가 숨 쉬듯 밝아졌다 줄어드는 한 번의 길이 */
+  --xk-motion-flash: 0.45; /* flash 길이(초). 새로 나오거나 값이 바뀐 순간 밝게 빛났다 돌아오는 시간 */
+
+  /* glow 와 highlight (명세 2-1절). 강조색 · 의미색을 쓰는 요소만 그 색으로 빛난다. 회색조는 빛나지 않는다.
+     빛 번짐 반경 = 크기 × --xk-glow × 세기(k), 빛 색 불투명도 = --xk-glow-alpha × --xk-glow × k (최대 1).
+     k 는 평소 1, pulse 로 그 아래를 오가고 flash 순간에만 1 을 넘는다 */
+  --xk-glow: 1; /* 전체 glow 세기 배율. 0 이면 glow 전부 끔. 과하면 이 값 하나만 낮춘다 */
+  --xk-glow-sm: 6px; /* 글자, 작은 점 */
+  --xk-glow-md: 14px; /* 상자, 선 */
+  --xk-glow-lg: 28px; /* 지금 봐야 할 것 하나 */
+  --xk-glow-alpha: 0.55; /* glow 색의 불투명도 */
+  --xk-mark-alpha: 0.16; /* 줄 배경 물들임(코드 창 현재 줄 등)의 불투명도 */
+  /* glow 는 두 겹이다: 크기만큼 번지는 겹 + 그 이 비율만큼만 번지는 좁고 진한 겹. 글자처럼 획이 얇은
+     것은 한 겹으로는 빛이 흩어져 보이지 않는다 */
+  --xk-glow-core: 0.35;
+
+  /* 아래는 명세에 더한 값 */
+  --xk-radius: 6px; /* 상자 모서리. 터미널 창처럼 작게 */
+  --xk-radius-sm: 3px; /* 작은 상자(배열 칸, 칩, 작은 표지)의 모서리 */
+  /* 강조색을 바탕 쪽으로 낮춘 색. 늘 보이는 보조 표시(진행 막대 채운 부분)가 "지금 봐야 할 것" 과
+     다투지 않게 한다 */
+  --xk-accent-soft: color-mix(in srgb, var(--xk-accent) 55%, var(--xk-bg));
+  --xk-motion-rise: 14; /* 등장할 때 아래에서 올라오는 거리 (스테이지 px) */
+
+  /* 간격과 선 (스테이지 px). kit 부품과 각 편이 같이 쓴다 */
+  --xk-border: 1px; /* 테두리 · 구분선 두께 */
+  --xk-gap: 8px; /* 작은 간격 단위. 큰 간격은 이 배수로 쓴다 */
+  /* 상자 안쪽 여백. 테두리와 글자 사이가 한 글자 폭(약 12px)을 넘지 않게 한다 (명세 13절) */
+  --xk-pane-pad: 12px; /* kit 상자(코드 창, 로그, side) 안쪽 여백 */
+  --xk-box-pad-x: 10px; /* 편 안의 작은 상자 · 카드 · 표 칸의 좌우 여백 */
+  --xk-box-pad-y: 6px; /* 같은 상자의 위아래 여백 */
+  --xk-box-pad: var(--xk-box-pad-y) var(--xk-box-pad-x); /* padding 한 번에 쓸 때 */
+  --xk-mark: 4px; /* 강조 줄 왼쪽 막대 두께 */
+  --xk-leading: 1.4; /* 본문 줄 높이 */
+  --xk-leading-code: 1.6; /* 코드 · 로그 줄 높이 */
+  --xk-tracking: -0.01em; /* 큰 글자(제목, 캡션) 자간 */
+
+  /* 스테이지 좌표계 (명세 5절 고정값. 디자인 값이 아니므로 바꾸지 않는다. kit.js 의 STAGE 와 같다) */
+  --xk-stage-width: 1920px;
+  --xk-stage-height: 1080px;
+}

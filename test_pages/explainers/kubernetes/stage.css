@@ -1,0 +1,346 @@
+/* Kubernetes 편 스테이지. 모든 selector 는 .k8s 아래로 스코프하고 값은 theme.css 의 변수를 쓴다.
+   스테이지 규칙상 transition · animation 은 쓰지 않는다. 움직임은 stage.js 가 t 로 계산해 넣는다. */
+
+.k8s .k8s-fg {
+  color: var(--xk-fg);
+}
+.k8s .k8s-dim {
+  color: var(--xk-dim);
+}
+.k8s .k8s-faint {
+  color: var(--xk-faint);
+}
+.k8s .k8s-good {
+  color: var(--xk-green);
+}
+.k8s .k8s-bad {
+  color: var(--xk-red);
+}
+/* 지금 일하는 구성 요소의 글자. 색이 있으므로 kit 의 xk-glow 처럼 제 색으로 빛난다 */
+.k8s :is(.k8s-hot, .k8s-loop-on) {
+  --xk-glow-e: calc(var(--xk-glow) * var(--xk-glow-k, 1));
+  --xk-glow-r: calc(var(--xk-glow-sm) * var(--xk-glow-e));
+  --xk-glow-c: color-mix(
+    in srgb,
+    currentColor calc(min(1, var(--xk-glow-alpha) * var(--xk-glow-e)) * 100%),
+    transparent
+  );
+  color: var(--xk-accent);
+  text-shadow:
+    0 0 calc(var(--xk-glow-r) * var(--xk-glow-core)) var(--xk-glow-c),
+    0 0 var(--xk-glow-r) var(--xk-glow-c);
+}
+
+/* 얇은 테두리 상자. 제목은 kit 의 .xk-pane-title 을 그대로 써서 윗선 위에 얹는다 */
+.k8s .k8s-box {
+  position: absolute;
+  border: var(--xk-border) solid var(--xk-line-strong);
+  border-radius: var(--xk-radius);
+}
+/* 오른쪽에 얹는 제목 (node 의 Ready 상태) */
+.k8s .xk-pane-title.k8s-title-r {
+  right: calc(var(--xk-pane-pad) - var(--xk-gap));
+  left: auto;
+}
+
+/* ---------- 프롬프트 줄 ---------- */
+.k8s .k8s-prompt {
+  position: absolute;
+  display: flex;
+  align-items: baseline;
+  color: var(--xk-fg);
+  font-size: var(--xk-size-body);
+  line-height: 36px;
+  white-space: pre;
+}
+.k8s .k8s-sign {
+  margin-right: 1ch;
+  color: var(--xk-accent);
+}
+.k8s .k8s-caret {
+  color: var(--xk-dim);
+}
+.k8s .k8s-out {
+  margin-left: 2ch;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+}
+
+/* ---------- 01 명령형과 선언형 ---------- */
+/* 안쪽 여백은 --xk-box-pad. 위쪽만 윗선에 얹은 제목의 아래 절반(--k8s-title-gap, stage.js 가 넣는다)을 비운다 */
+.k8s .k8s-card {
+  padding: var(--k8s-title-gap) var(--xk-box-pad-x) var(--xk-box-pad-y);
+}
+/* 명령 세 줄과 선언 세 줄은 같은 줄 높이를 쓴다 */
+.k8s :is(.k8s-card-cmd, .k8s-card-key) {
+  color: var(--xk-fg);
+  font-size: var(--xk-size-body);
+  line-height: 60px;
+  white-space: pre;
+}
+/* 원하는 값(입력)이라 blue. status 의 desired 와 같은 색이다 */
+.k8s .k8s-card-val {
+  color: var(--xk-blue);
+}
+.k8s .k8s-card-note {
+  position: absolute;
+  right: var(--xk-box-pad-x);
+  bottom: var(--xk-box-pad-y);
+  left: var(--xk-box-pad-x);
+  padding-top: var(--xk-box-pad-x);
+  border-top: var(--xk-border) solid var(--xk-line);
+  color: var(--xk-dim);
+  font-size: var(--xk-size-body);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+/* 줄 높이(--k8s-legend-line)는 stage.js 가 세로 배치에 쓰는 값과 같다 */
+.k8s .k8s-legend {
+  position: absolute;
+  font-size: var(--xk-size-body);
+  line-height: var(--k8s-legend-line);
+  white-space: nowrap;
+}
+.k8s .k8s-legend-key {
+  display: inline-block;
+  width: 17ch;
+  color: var(--xk-fg);
+}
+
+/* ---------- 02~05 클러스터 ---------- */
+.k8s .k8s-cluster {
+  position: absolute;
+  inset: 0;
+}
+/* 클러스터 안 작은 상자(구성 요소 · Pod · 후보 칸 · client · Service)는 28px 두 줄, 안쪽 여백 --xk-box-pad */
+.k8s .k8s-comp {
+  padding: var(--xk-box-pad);
+  font-size: var(--xk-size-body);
+  line-height: var(--k8s-line);
+  white-space: nowrap;
+}
+.k8s .k8s-comp-name {
+  color: var(--xk-fg);
+}
+.k8s .k8s-comp-act {
+  overflow: hidden;
+  color: var(--xk-dim);
+}
+.k8s .k8s-comp-act.is-event {
+  color: var(--xk-fg);
+}
+/* 폭은 이어 주는 상자들이 정한다. 글자는 가운데에 두고 위아래만 --xk-box-pad 로 채운다 */
+.k8s .k8s-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3ch;
+  padding: var(--xk-box-pad);
+  font-size: var(--xk-size-body);
+  line-height: var(--k8s-line);
+  white-space: nowrap;
+}
+.k8s .k8s-bar-name {
+  color: var(--xk-fg);
+}
+.k8s .k8s-bar-note {
+  color: var(--xk-dim);
+}
+/* 자리(top · left)는 stage.js 가 제목 아래 · --xk-box-pad-x 로 넣는다 */
+.k8s .k8s-node-line {
+  position: absolute;
+  font-size: var(--xk-size-body);
+  line-height: var(--k8s-line);
+  white-space: nowrap;
+}
+
+/* node 안 빈자리. 장식이라 faint 점선만 쓴다 (글자 · glow 없음) */
+.k8s .k8s-slot {
+  position: absolute;
+  border: var(--xk-border) dashed var(--xk-faint);
+  border-radius: var(--xk-radius-sm);
+}
+
+/* scheduler 후보 칸: 빈자리 위에 Pod 카드 꼴(후보 Pod 이름, 판정)로 나타난다 */
+.k8s .k8s-ghost {
+  position: absolute;
+  padding: var(--xk-box-pad);
+  border: var(--xk-border) dashed var(--xk-line-strong);
+  border-radius: var(--xk-radius-sm);
+  background: var(--xk-bg);
+  color: var(--xk-dim);
+  font-size: var(--xk-size-body);
+  line-height: var(--k8s-line);
+  white-space: nowrap;
+}
+.k8s .k8s-ghost-text {
+  color: var(--xk-fg);
+}
+/* 판정 글자는 §14 의미색: 통과 · 선택 green, 제외 red. 색만으로 구분하지 않도록 글자와 테두리 모양(점선 · 실선)도 다르다 */
+.k8s .k8s-ghost.is-pass .k8s-ghost-text {
+  color: var(--xk-green);
+}
+.k8s .k8s-ghost.is-cut {
+  border-color: color-mix(in srgb, var(--xk-red) 50%, transparent);
+}
+.k8s .k8s-ghost.is-cut .k8s-ghost-text {
+  color: var(--xk-red);
+}
+/* 고른 칸은 실선. 테두리 색(green)과 glow 는 stage.js 가 넣는다 */
+.k8s .k8s-ghost.is-pick {
+  border-style: solid;
+}
+
+/* node-2 가 멈춘 뒤 NotReady · eviction 까지 남은 시간 */
+.k8s .k8s-count {
+  position: absolute;
+  padding: var(--xk-box-pad);
+  font-size: var(--xk-size-body);
+  line-height: var(--k8s-line);
+  white-space: nowrap;
+}
+.k8s .k8s-count-taint {
+  overflow: hidden;
+  color: var(--xk-dim);
+  text-overflow: ellipsis;
+}
+/* 기다리는 중이라 yellow */
+.k8s .k8s-count-text {
+  color: var(--xk-yellow);
+}
+
+/* ---------- Pod ---------- */
+.k8s .k8s-pod {
+  position: absolute;
+  padding: var(--xk-box-pad);
+  border: var(--xk-border) solid var(--xk-line-strong);
+  border-radius: var(--xk-radius-sm);
+  background: var(--xk-bg);
+  font-size: var(--xk-size-body);
+  line-height: var(--k8s-line);
+  white-space: nowrap;
+}
+.k8s .k8s-pod-name {
+  color: var(--xk-fg);
+}
+.k8s .k8s-pod-st {
+  display: flex;
+  gap: 2ch;
+}
+.k8s .k8s-pod-extra {
+  color: var(--xk-dim);
+}
+/* 아직 node 가 정해지지 않은 Pod 는 점선 */
+.k8s .k8s-pod.is-unbound {
+  border-style: dashed;
+}
+.k8s .k8s-pod:is(.is-unbound, .is-bound, .is-creating) .k8s-pod-phase {
+  color: var(--xk-yellow);
+}
+.k8s .k8s-pod.is-running .k8s-pod-phase {
+  color: var(--xk-green);
+}
+.k8s .k8s-pod.is-notready .k8s-pod-phase {
+  color: var(--xk-dim);
+}
+.k8s .k8s-pod.is-notready .k8s-pod-extra {
+  color: var(--xk-red);
+}
+.k8s .k8s-pod.is-terminating {
+  border-style: dashed;
+}
+.k8s .k8s-pod.is-terminating .k8s-pod-name {
+  color: var(--xk-dim);
+}
+.k8s .k8s-pod.is-terminating .k8s-pod-phase {
+  color: var(--xk-red);
+}
+
+/* ---------- 05 client 와 Service ---------- */
+/* 바탕을 채워 뒤를 지나는 연결선을 가린다 */
+.k8s .k8s-client,
+.k8s .k8s-svc {
+  padding: var(--xk-box-pad);
+  background: var(--xk-bg);
+  font-size: var(--xk-size-body);
+  line-height: var(--k8s-line);
+  white-space: nowrap;
+}
+/* Service 는 요청이 지나는 경로라 cyan */
+.k8s .k8s-svc-kind {
+  color: var(--xk-cyan);
+}
+
+/* kubectl 로 보내는 파일 조각. 요청(입력)이라 blue */
+.k8s .k8s-flyer {
+  position: absolute;
+  padding: 2px 10px;
+  border: var(--xk-border) solid var(--xk-blue);
+  border-radius: var(--xk-radius-sm);
+  background: var(--xk-bg);
+  color: var(--xk-blue);
+  font-size: var(--xk-size-small);
+  line-height: 1.4;
+  white-space: nowrap;
+  transform-origin: left top;
+}
+
+/* ---------- side: 코드 창과 로그 ---------- */
+/* 파일마다 [코드 창 + 로그] 한 벌(.k8s-deck)이 side 를 꽉 채우고, 두 벌이 같은 자리에서 바뀐다.
+   벌 안의 배치는 kit 의 side 규칙과 같다: 코드 창은 maxLines 높이(flex: none), 로그는 남은 높이,
+   둘 사이는 구획선 하나이고 로그 제목이 그 선에 얹힌다.
+   로그는 01 동안 없다가 첫 항목과 함께 나타나므로, side 의 바깥 테두리는 투명하게 두고 테두리를 두 상자가
+   나눠 그린다: 코드 창은 네 변(아랫변이 구획선), 로그는 왼 · 오른 · 아래 변. 벌은 side 테두리 자리까지
+   덮어서 두 상자의 바깥선이 side 테두리와 같은 자리에 온다 */
+.k8s .xk-side {
+  border-color: transparent;
+}
+.k8s .k8s-deck {
+  position: absolute;
+  inset: calc(var(--xk-border) * -1);
+  display: flex;
+  flex-direction: column;
+}
+.k8s .k8s-deck > .xk-code {
+  flex: none;
+  padding-bottom: var(--xk-pane-title-gap);
+}
+.k8s .k8s-deck > .xk-log {
+  flex: 1 1 0;
+  min-height: 0;
+  border-top: 0;
+  border-radius: 0 0 var(--xk-radius) var(--xk-radius);
+}
+
+/* ---------- 06 정리 ---------- */
+/* main 폭을 다 쓰도록 한 단계 큰 글자(40px)로 쓴다. 가장 긴 줄이 main 폭에 한 줄로 든다 */
+.k8s .k8s-recap {
+  position: absolute;
+}
+.k8s .k8s-recap-title {
+  color: var(--xk-fg);
+  font-size: var(--xk-size-caption);
+  font-weight: 700;
+  line-height: 1.4;
+}
+.k8s .k8s-recap-title + .k8s-recap-item {
+  margin-top: 8px;
+}
+.k8s .k8s-recap-item + .k8s-recap-title {
+  margin-top: 32px;
+}
+.k8s .k8s-recap-item {
+  display: grid;
+  grid-template-columns: 1.5em minmax(0, 1fr);
+  color: var(--xk-fg);
+  font-size: var(--xk-size-caption);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.k8s .k8s-good .k8s-recap-mark {
+  color: var(--xk-green);
+}
+.k8s .k8s-bad .k8s-recap-mark {
+  color: var(--xk-red);
+}
