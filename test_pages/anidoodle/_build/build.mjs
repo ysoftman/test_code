@@ -44,6 +44,14 @@ copyFileSync(
   resolve(engine, "src/hosts/page-mukmae.ts"),
 );
 copyFileSync(
+  resolve(DEMO, "src/ysoftman.ts"),
+  resolve(engine, "src/canvas-core/ysoftman.ts"),
+);
+copyFileSync(
+  resolve(DEMO, "src/page-ysoftman.ts"),
+  resolve(engine, "src/hosts/page-ysoftman.ts"),
+);
+copyFileSync(
   resolve(DEMO, "src/sfx-worker.ts"),
   resolve(engine, "src/hosts/sfx-worker.ts"),
 );
@@ -122,6 +130,7 @@ mkdirSync(resolve(DEMO, "films"), { recursive: true });
 const films = [
   ...styles.map((s) => ({ id: s.id, film: s.drawFilm })),
   { id: "mukmae", film: "mukmae" },
+  { id: "ysoftman", film: "ysoftman" },
 ];
 const meta = {};
 for (const { id, film } of films) {

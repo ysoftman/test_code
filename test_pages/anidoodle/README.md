@@ -1,6 +1,6 @@
 # anidoodle
 
-[alexgreensh/anidoodle](https://github.com/alexgreensh/anidoodle) (코드로 그리는 손그림 Agent Skill) 소개 · 데모 페이지다. 32가지 화풍마다 들어 있는 「그려지는 과정」 필름을 엔진이 내보낸 HTML 그대로 재생하고, 엔진의 수묵 키트로 직접 쓴 필름 「묵매 (墨梅)」 하나도 같은 스튜디오에서 재생한다. 원래 무음인 필름에 엔진의 효과음 키트로 합성한 소리를 붙여 들을 수 있다.
+[alexgreensh/anidoodle](https://github.com/alexgreensh/anidoodle) (코드로 그리는 손그림 Agent Skill) 소개 · 데모 페이지다. 32가지 화풍마다 들어 있는 「그려지는 과정」 필름을 엔진이 내보낸 HTML 그대로 재생하고, 이 저장소에서 직접 쓴 필름 「ysoftman 두들」(기본 예시)과 「묵매 (墨梅)」도 같은 스튜디오에서 재생한다. 원래 무음인 필름에 엔진의 효과음 키트로 합성한 소리를 붙여 들을 수 있다.
 
 빌드 없는 정적 페이지 묶음이다. GitHub Pages 배포 시 디렉토리를 복사하고 `README.md` 와 `_` 로 시작하는 작업용 파일 · 디렉토리는 지운다. 소개 페이지(`index.html`)는 test_pages 공용 `../common/doc.css` 를 불러쓰므로 `common/` 이 이 디렉토리와 같은 깊이에 함께 있어야 한다.
 
@@ -8,13 +8,15 @@
 
 | 경로                         | 내용                                                                                                                       |
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `index.html` · `app.js`      | 소개 페이지. 스튜디오 하나(33개 필름 선택 · 재생 · 프레임 이동 · 결정성 확인 · 효과음) |
-| `films/<화풍 id>.html`       | 엔진 `tools/build-page.mjs` 가 내보낸 자체 완결형 필름 플레이어 33개 (30–90 KB, 외부 요청 0). 단독으로 열어도 재생된다   |
+| `index.html` · `app.js`      | 소개 페이지. 스튜디오 하나(34개 필름 선택 · 재생 · 프레임 이동 · 결정성 확인 · 효과음, 기본: `ysoftman`) |
+| `films/<화풍 id>.html`       | 엔진 `tools/build-page.mjs` 가 내보낸 자체 완결형 필름 플레이어 34개 (30–90 KB, 외부 요청 0). 단독으로 열어도 재생된다   |
 | `thumbs/<화풍 id>.webp`      | 각 필름의 마지막 프레임(= 완성 그림) 썸네일                                                                                |
 | `styles.json`                | 원본 `styles.gen.json` + 한국어 이름 + 필름 길이                                                                           |
+| `src/ysoftman.ts`            | 이 저장소에서 쓴 기본 예시 필름 「ysoftman 두들」. `core.ts` · `gallery.ts` · `sumiEKit.ts` 의 `runProcess` · `timeline` · `fit` 사용 |
+| `src/page-ysoftman.ts`       | ysoftman 두들의 호스트 페이지 엔트리 (엔진 규칙: `src/hosts/page-<film>.ts`)                                               |
 | `src/mukmae.ts`              | 이 저장소에서 쓴 필름 「묵매」. 원본 `sumiEKit.ts` 의 `brush` · `timeline` · `runProcess` · `fit` 만 쓴다               |
 | `src/page-mukmae.ts`         | 묵매의 호스트 페이지 엔트리 (엔진 규칙: `src/hosts/page-<film>.ts`)                                                        |
-| `sfx/cues.json`              | 필름 33개의 효과음 큐 시트 (큐 852개, 필름별 게인). `_build/sfx.mjs` 가 만든다                                            |
+| `sfx/cues.json`              | 필름 34개의 효과음 큐 시트 (큐 865개, 필름별 게인). `_build/sfx.mjs` 가 만든다                                            |
 | `sfx/worker.js`              | 엔진 효과음 키트(`renderSfx`)로 큐를 합성하는 Web Worker (44 KB). 원본은 `src/sfx-worker.ts`                               |
 | `LICENSE` · `NOTICE`         | anidoodle Apache License 2.0 원문과 NOTICE. 필름 HTML 안에 엔진 코드가 번들되어 있다                                       |
 | `_build/build.mjs`           | 위 산출물을 원본 엔진으로 다시 만드는 스크립트 (배포 제외)                                                                 |
@@ -31,7 +33,7 @@
 - 화면 밖의 플레이어는 멈춘다(IntersectionObserver). `prefers-reduced-motion` 이면 자동 재생하지 않고 완성 프레임을 보여 준다.
 - 「다시 그려서 비교」는 현재 프레임 해시를 구하고 `mount` 로 캐시를 버린 뒤 같은 프레임을 다시 그려 해시를 비교한다. 같은 브라우저 · 같은 해상도 안에서의 결정성이다.
 - iframe 주소는 확장자 없이(`films/x?adapter=page`) 요청한다. `bunx serve` 는 `films/x.html?…` 을 `films/x` 로 리다이렉트하면서 쿼리를 버리고, GitHub Pages 와 serve 모두 `films/x` 를 `films/x.html` 로 서빙한다.
-- `?style=<화풍 id>` 로 스튜디오의 첫 필름을 고를 수 있다 (예: `?style=pixelArt`, `?style=mukmae`).
+- `?style=<화풍 id>` 로 스튜디오의 첫 필름을 고를 수 있다 (예: `?style=ysoftman`, `?style=pixelArt`, `?style=mukmae`).
 - 재생 루프의 프레임은 시작 프레임 아래로 내려가지 않게 막는다. `requestAnimationFrame` 의 타임스탬프가 `play()` 에서 잰 시각보다 이를 수 있어 음수 프레임을 `seek` 하게 되는데, `charcoalErasure` 필름은 음수 프레임에서 예외를 던지고 재생이 멈췄다.
 
 ## 스튜디오 효과음

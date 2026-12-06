@@ -76,6 +76,7 @@ export const STYLE_SFX = {
   woodcut: { line: "baren", extra: "block", ko: "바렌 문지르기 + 판 찍기" },
   wren: { line: "nib", color: "wash", ko: "펜 + 담채 번짐" },
   mukmae: { line: "sumi", color: "seal", ko: "먹 붓 + 낙관" },
+  ysoftman: { line: "pencil", color: "wash", ko: "연필 + 수채 번짐" },
 };
 
 const mulberry = (seed) => () => {

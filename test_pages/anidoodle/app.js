@@ -438,6 +438,26 @@ class FilmSfx {
 }
 
 // ---------------------------------------------------------------- 스튜디오
+const YSOFTMAN = {
+  id: "ysoftman",
+  name: "ysoftman doodle (original)",
+  ko: "ysoftman 두들 (이 저장소에서 작성)",
+  family: "watercolour",
+  familyKo: "연필 · 수채 · 잉크",
+  medium:
+    "anidoodle 의 Gfx · sumiEKit 로 이 저장소에서 직접 쓴 필름. 청회색 보조선 → 연필 밑그림 → 파스텔 배경 · 글자별 수채 번짐 → 그림자 · 잉크 윤곽 · 두들 소품 순서로 그린다",
+  heroKo: "ysoftman 손글씨 두들과 터미널 · 전구 · 머그컵 · 종이비행기",
+  hero: "hand-lettered ysoftman doodle with maker props",
+  film: "ysoftman",
+  title: "ysoftman doodle · 두들",
+  W: 1080,
+  H: 1080,
+  fps: 30,
+  frames: 480,
+  local: true,
+  source: "src/ysoftman.ts",
+};
+
 const MUKMAE = {
   id: "mukmae",
   name: "Ink plum (original)",
@@ -455,6 +475,7 @@ const MUKMAE = {
   fps: 30,
   frames: 540,
   local: true,
+  source: "src/mukmae.ts",
 };
 
 const studio = async () => {
@@ -466,7 +487,7 @@ const studio = async () => {
     info: $("#st-sfx"),
   });
   const styles = await (await fetch("./styles.json")).json();
-  const all = [...styles, MUKMAE];
+  const all = [YSOFTMAN, MUKMAE, ...styles];
   const byId = new Map(all.map((s) => [s.id, s]));
   const grid = $("#gallery");
   grid.innerHTML = all
@@ -490,7 +511,7 @@ const studio = async () => {
     src: $("#st-src"),
   };
   const select = (id, push = true) => {
-    const s = byId.get(id) ?? byId.get("colouredPencil");
+    const s = byId.get(id) ?? byId.get("ysoftman");
     $$(".sw", grid).forEach((b) =>
       b.setAttribute("aria-pressed", String(b.dataset.id === s.id)),
     );
@@ -501,9 +522,9 @@ const studio = async () => {
     info.medium.textContent = s.medium;
     info.len.textContent = `${s.W}×${s.H} · ${s.frames} 프레임 · ${(s.frames / s.fps).toFixed(0)} 초 @ ${s.fps}fps`;
     info.file.href = `./films/${s.id}.html`;
-    info.src.href = s.local ? "./src/mukmae.ts" : REPO + s.source;
+    info.src.href = s.local ? `./${s.source}` : REPO + s.source;
     info.src.textContent = s.local
-      ? "src/mukmae.ts (이 저장소)"
+      ? `${s.source} (이 저장소)`
       : s.source.replace("skills/anidoodle/engine/", "");
     $("#verify-out").textContent = "";
     sfx.setFilm(s.id, s.fps);
@@ -526,7 +547,7 @@ const studio = async () => {
       (r.same ? `<b class="ok">같은 픽셀</b>` : `<b class="bad">다름</b>`);
   });
   select(
-    new URLSearchParams(location.search).get("style") ?? "colouredPencil",
+    new URLSearchParams(location.search).get("style") ?? "ysoftman",
     false,
   );
 };
