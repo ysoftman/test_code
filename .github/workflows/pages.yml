@@ -231,7 +231,7 @@ jobs:
           # hyperframes: 소개 페이지 + 데모 컴포지션 + 렌더된 MP4 (빌드 없음)
           cp -r "$SRC/hyperframes" "$OUT/"
 
-          # anidoodle: 소개 페이지 + 엔진이 내보낸 필름 HTML · 썸네일 · ani-doodle 모듈 (빌드 없음, 산출물을 저장소에 둠)
+          # anidoodle: 소개 페이지 + 엔진이 내보낸 필름 HTML · 썸네일 · 효과음 큐 시트와 Worker (빌드 없음, 산출물을 저장소에 둠)
           # README.md 와 `_` 로 시작하는 작업용 파일·디렉터리(_build/)는 배포하지 않는다
           cp -r "$SRC/anidoodle" "$OUT/"
           find "$OUT/anidoodle" \( -name README.md -o -name '_*' \) -prune -exec rm -rf {} +

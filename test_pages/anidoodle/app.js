@@ -152,6 +152,7 @@ class FilmPlayer {
 
   seek(f) {
     if (!this.F) return 0;
+    f = Math.max(0, Math.min(this.meta.durationFrames - 1, f));
     const { ms } = this.F.seek(f);
     this.cur = f;
     if (this.range) this.range.value = String(f);
@@ -164,9 +165,13 @@ class FilmPlayer {
     return ms;
   }
 
+  // 재생 시계를 (다시) 맞춘다. 효과음은 이 순간의 프레임을 기준으로 소리를 예약한다
   restartClock() {
     this.t0 = performance.now();
     this.f0 = this.cur;
+    this.root.dispatchEvent(
+      new CustomEvent("clock", { detail: { frame: this.cur } }),
+    );
   }
 
   play() {
@@ -186,6 +191,7 @@ class FilmPlayer {
     this.playing = false;
     clearTimeout(this.holdTimer);
     this.syncBtn();
+    this.root.dispatchEvent(new CustomEvent("halt"));
   }
 
   toggle() {
@@ -201,8 +207,13 @@ class FilmPlayer {
   tick = (now) => {
     if (!this.playing || !this.F) return;
     const N = this.meta.durationFrames;
-    const f = Math.floor(
-      this.f0 + ((now - this.t0) / 1000) * this.meta.fps * this.speed,
+    // rAF 의 타임스탬프는 그 프레임이 시작한 시각이라 play() 에서 잰 t0 보다 이를 수 있다.
+    // 그대로 쓰면 음수 프레임을 seek 하게 되고, 그런 프레임을 받지 않는 필름(charcoalErasure)은 예외를 던진다
+    const f = Math.max(
+      this.f0,
+      Math.floor(
+        this.f0 + ((now - this.t0) / 1000) * this.meta.fps * this.speed,
+      ),
     );
     if (f >= N - 1) {
       this.seek(N - 1);
@@ -252,7 +263,181 @@ class FilmPlayer {
   }
 }
 
-// ---------------------------------------------------------------- 01 스튜디오
+// ---------------------------------------------------------------- 효과음
+// 그려지는 필름은 무음이다. sfx/cues.json 은 필름을 한 프레임씩 그려 바뀐 픽셀로 획 구간을 찾고, 화풍마다
+// 고른 소리(연필 획 scratch:pencil, 수채 번짐 ink:bloom, 블록 brick:snap …)를 그 프레임에 둔 큐 시트다
+// (_build/sfx.mjs). 소리는 anidoodle 효과음 키트(renderSfx)를 묶은 sfx/worker.js 가 이 브라우저에서
+// 합성한다. 녹음 파일은 없고, 같은 큐는 언제 합성해도 같은 샘플이다. Worker 는 지금 프레임 이후의 큐부터
+// 하나씩 보내 주고, 받은 큐는 AudioContext 시계로 그 프레임에 맞춰 예약한다.
+const SFX_SR = 32000; // 큐 하나 합성에 5–100 ms. 48 kHz 보다 1/3 빠르고 16 kHz 까지 담는다
+
+class FilmSfx {
+  constructor(player, { btn, status, info }) {
+    this.player = player;
+    this.btn = btn;
+    this.status = status;
+    this.info = info;
+    this.on = false;
+    this.film = null;
+    this.cues = [];
+    this.cache = new Map(); // 큐 번호 → { buf, at }
+    this.live = new Set();
+    this.running = false;
+    btn.addEventListener("click", () =>
+      this.on ? this.disable() : this.enable(),
+    );
+    player.root.addEventListener("clock", (e) => this.start(e.detail.frame));
+    player.root.addEventListener("halt", () => this.stop());
+  }
+
+  async setFilm(id, fps) {
+    this.stop();
+    this.film = id;
+    this.fps = fps;
+    this.cues = [];
+    this.cache = new Map();
+    this.ms = 0;
+    this.info.textContent = "";
+    this.all ??= fetch("./sfx/cues.json").then((r) => r.json());
+    const all = await this.all;
+    if (this.film !== id) return;
+    const s = all[id];
+    this.cues = (s?.cues ?? []).map((c, i) => ({ ...c, i }));
+    this.gain = s?.gain ?? 0; // 믹스 전체를 -20 LUFS 근처로 맞추는 필름별 게인 (_build/sfx.mjs levelFor)
+    if (this.out) this.out.gain.value = 10 ** (this.gain / 20);
+    this.info.textContent = s
+      ? `${s.ko} · ` +
+        Object.entries(s.count)
+          .map(([k, n]) => `${k} ${n}`)
+          .join(" · ") +
+        ` (큐 ${this.cues.length}개)`
+      : "없음";
+    if (this.on) this.request(this.player.cur);
+    if (this.on && this.player.playing) this.start(this.player.cur);
+    this.sync();
+  }
+
+  async enable() {
+    if (!this.ctx) {
+      this.ctx = new AudioContext();
+      // 겹친 큐의 봉우리만 누르는 리미터. 큐마다의 음량은 키트가 이미 맞춰 둔다
+      const lim = this.ctx.createDynamicsCompressor();
+      lim.threshold.value = -6;
+      lim.knee.value = 3;
+      lim.ratio.value = 12;
+      lim.attack.value = 0.002;
+      lim.release.value = 0.12;
+      this.out = this.ctx.createGain();
+      this.out.gain.value = 10 ** ((this.gain ?? 0) / 20);
+      this.out.connect(lim).connect(this.ctx.destination);
+      this.worker = new Worker("./sfx/worker.js");
+      this.worker.onmessage = (e) => this.receive(e.data);
+      this.worker.onerror = (e) => {
+        console.error("sfx worker:", e.message);
+        this.failed = e.message;
+        this.sync();
+      };
+    }
+    await this.ctx.resume();
+    this.on = true;
+    if (this.cues.length) this.request(this.player.cur);
+    if (this.player.playing) this.start(this.player.cur);
+    this.sync();
+  }
+
+  disable() {
+    this.on = false;
+    this.stop();
+    this.worker?.postMessage({ film: null, fps: 1, sr: SFX_SR, cues: [] });
+    this.sync();
+  }
+
+  // 아직 없는 큐를 지금 프레임 2초 전부터 끝까지, 그다음 앞쪽 순서로 합성해 달라고 한다
+  request(frame) {
+    const todo = this.cues.filter((c) => !this.cache.has(c.i));
+    const from = frame - 2 * this.fps;
+    this.worker.postMessage({
+      film: this.film,
+      fps: this.fps,
+      sr: SFX_SR,
+      cues: [
+        ...todo.filter((c) => c.f >= from),
+        ...todo.filter((c) => c.f < from),
+      ],
+    });
+  }
+
+  receive(m) {
+    if (m.film !== this.film || !this.ctx) return;
+    if (!m.done) {
+      const buf = this.ctx.createBuffer(2, m.L.length, SFX_SR);
+      buf.copyToChannel(m.L, 0);
+      buf.copyToChannel(m.R, 1);
+      this.cache.set(m.i, { buf, at: m.at });
+      this.ms += m.ms;
+      if (this.running) this.schedule(m.i);
+    }
+    this.sync();
+  }
+
+  // 필름 시계가 frame 에서 (다시) 출발했다: 그 순간의 AudioContext 시각을 frame 의 시각으로 삼는다
+  start(frame) {
+    this.stop();
+    if (!this.on || !this.ctx || !this.cues.length) return this.sync();
+    if (this.player.speed !== 1) return this.sync();
+    this.running = true;
+    this.a0 =
+      this.ctx.currentTime -
+      (this.ctx.outputLatency || this.ctx.baseLatency || 0);
+    this.t0 = frame / this.fps;
+    for (const i of this.cache.keys()) this.schedule(i);
+    this.request(frame);
+    this.sync();
+  }
+
+  schedule(i) {
+    const { buf, at } = this.cache.get(i);
+    const now = this.ctx.currentTime,
+      when = this.a0 + (at - this.t0);
+    if (when + buf.duration <= now) return;
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    src.connect(this.out);
+    if (when >= now) src.start(when);
+    else src.start(now, now - when); // 이미 시작했어야 할 큐는 지금 위치부터
+    this.live.add(src);
+    src.onended = () => this.live.delete(src);
+  }
+
+  stop() {
+    for (const s of this.live)
+      try {
+        s.stop();
+      } catch {}
+    this.live.clear();
+    this.running = false;
+  }
+
+  sync() {
+    this.btn.textContent = this.on ? "효과음 끄기" : "효과음 켜기";
+    this.btn.setAttribute("aria-pressed", String(this.on));
+    const n = this.cues.length,
+      have = this.cues.filter((c) => this.cache.has(c.i)).length;
+    this.status.textContent = this.failed
+      ? "합성 실패"
+      : !this.on
+        ? "꺼짐"
+        : !n
+          ? "불러오는 중"
+          : this.player.speed !== 1
+            ? "1× 에서만 재생"
+            : have < n
+              ? `합성 중 ${have}/${n}`
+              : `큐 ${n}개 합성 ${this.ms.toFixed(0)} ms`;
+  }
+}
+
+// ---------------------------------------------------------------- 스튜디오
 const MUKMAE = {
   id: "mukmae",
   name: "Ink plum (original)",
@@ -275,6 +460,11 @@ const MUKMAE = {
 const studio = async () => {
   const root = $("#studio-player");
   const player = new FilmPlayer(root);
+  const sfx = new FilmSfx(player, {
+    btn: $("#sfx-btn"),
+    status: $("#sfx-status"),
+    info: $("#st-sfx"),
+  });
   const styles = await (await fetch("./styles.json")).json();
   const all = [...styles, MUKMAE];
   const byId = new Map(all.map((s) => [s.id, s]));
@@ -311,13 +501,12 @@ const studio = async () => {
     info.medium.textContent = s.medium;
     info.len.textContent = `${s.W}×${s.H} · ${s.frames} 프레임 · ${(s.frames / s.fps).toFixed(0)} 초 @ ${s.fps}fps`;
     info.file.href = `./films/${s.id}.html`;
-    info.src.href = s.local ? "#mukmae" : REPO + s.source;
+    info.src.href = s.local ? "./src/mukmae.ts" : REPO + s.source;
     info.src.textContent = s.local
-      ? "src/mukmae.ts (아래 04 섹션)"
+      ? "src/mukmae.ts (이 저장소)"
       : s.source.replace("skills/anidoodle/engine/", "");
-    if (s.local) info.src.removeAttribute("target");
-    else info.src.target = "_blank";
     $("#verify-out").textContent = "";
+    sfx.setFilm(s.id, s.fps);
     player.load(`./films/${s.id}.html`, { pixel: s.id === "pixelArt" });
     if (push) {
       const u = new URL(location.href);
@@ -329,13 +518,6 @@ const studio = async () => {
     const b = e.target.closest(".sw");
     if (b) select(b.dataset.id);
   });
-  $$("[data-pick]").forEach((a) =>
-    a.addEventListener("click", (e) => {
-      e.preventDefault();
-      select(a.dataset.pick);
-      $("#studio").scrollIntoView({ behavior: REDUCED ? "auto" : "smooth" });
-    }),
-  );
   $("#verify").addEventListener("click", () => {
     const r = player.verify();
     if (!r) return;
@@ -349,101 +531,4 @@ const studio = async () => {
   );
 };
 
-// ---------------------------------------------------------------- 02 · 03 · 04 단독 플레이어
-const solo = (id, src, opts) => {
-  const root = document.getElementById(id);
-  if (!root) return;
-  const p = new FilmPlayer(root);
-  p.load(src, opts);
-};
-
-const source = async () => {
-  const pre = $("#mukmae-src");
-  try {
-    const text = await (await fetch("./src/mukmae.ts")).text();
-    pre.textContent = text;
-    $("#mukmae-lines").textContent = String(text.split("\n").length - 1);
-  } catch {
-    pre.textContent = "소스를 불러오지 못했다. src/mukmae.ts 를 직접 연다.";
-  }
-};
-
-// ---------------------------------------------------------------- 05 인터랙티브 폼
-// <ani-doodle piece="form-mascot"> 는 data-anidoodle 이 붙은 요소의 포커스 · 입력 길이 · 커서 위치만
-// 입력 로그에 넣는다 (입력 내용은 보지 않는다). 상태(idle · peek · error · busy · success)는 페이지가 알린다.
-const form = () => {
-  const f = $("#bit-form");
-  if (!f) return;
-  const bit = () => $("#bit");
-  const msg = $("#bit-msg"),
-    pw = $("#bit-pw"),
-    rv = $("#bit-reveal"),
-    btn = $("#bit-submit");
-  let state = "idle";
-  const set = (s) => {
-    state = s;
-    bit()?.setState?.(s);
-  };
-  rv.addEventListener("mousedown", (e) => e.preventDefault()); // 포커스를 비밀번호 칸에 둔 채로 토글
-  rv.addEventListener("click", () => {
-    const on = rv.getAttribute("aria-pressed") !== "true";
-    rv.setAttribute("aria-pressed", String(on));
-    rv.textContent = on ? "숨기기" : "보기";
-    pw.type = on ? "text" : "password";
-    if (state === "idle" || state === "peek") set(on ? "peek" : "idle");
-  });
-  f.addEventListener("input", (e) => {
-    e.target.removeAttribute("aria-invalid");
-    if (state === "error") {
-      msg.textContent = "";
-      set(rv.getAttribute("aria-pressed") === "true" ? "peek" : "idle");
-    }
-  });
-  f.addEventListener("submit", (e) => {
-    e.preventDefault();
-    if (state === "busy") return;
-    if (state === "success") {
-      f.reset();
-      btn.textContent = "가입하기";
-      btn.classList.remove("done");
-      msg.textContent = "";
-      msg.className = "bit-msg";
-      return set("idle");
-    }
-    const bad = [];
-    if (!$("#bit-name").value.trim())
-      bad.push(["bit-name", "이름을 알려 주세요."]);
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test($("#bit-email").value))
-      bad.push(["bit-email", "이메일 형식이 맞지 않아요."]);
-    if (pw.value.length < 8)
-      bad.push(["bit-pw", "비밀번호는 8자 이상이어야 해요."]);
-    if (bad.length) {
-      bad.forEach(([id]) =>
-        document.getElementById(id).setAttribute("aria-invalid", "true"),
-      );
-      msg.className = "bit-msg";
-      msg.textContent = bad[0][1];
-      return set("error");
-    }
-    msg.textContent = "";
-    btn.disabled = true;
-    btn.textContent = "처리 중…";
-    set("busy");
-    setTimeout(() => {
-      set("success");
-      btn.disabled = false;
-      btn.classList.add("done");
-      btn.textContent = "가입 완료 (다시 하기)";
-      msg.className = "bit-msg ok";
-      msg.textContent =
-        "가입했어요. 실제로는 아무 데도 보내지 않는 데모 폼입니다.";
-    }, 1100);
-  });
-};
-
 studio();
-solo("chalk-player", "./films/moonPhases.html");
-solo("pixel-player", "./films/pixelArt.html", { pixel: true });
-solo("mukmae-player", "./films/mukmae.html");
-source();
-form();

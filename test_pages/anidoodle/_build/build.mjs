@@ -9,7 +9,8 @@
 //   2. 32개 화풍의 그려지는 필름 + mukmae 를 tools/build-page.mjs 로 HTML 한 파일씩 → films/<id>.html
 //   3. 화풍 메타데이터(styles.gen.json + 한국어 이름 + 필름 길이) → styles.json
 //   4. headless Chromium 으로 각 필름의 마지막 프레임을 540px 로 캡처 → thumbs/<id>.webp (ImageMagick)
-//   5. form-mascot · scroll-hero 두 조각을 define() 한 번으로 등록하는 ES 모듈 → interactive/ani-doodle.mjs
+//   5. 각 필름을 216px 로 한 프레임씩 그려 바뀐 픽셀의 양 · 채도 · 위치를 재고, 화풍별 소리로 바꾼 큐 시트 → sfx/cues.json
+//   6. 엔진 효과음 키트(renderSfx)로 큐를 합성하는 Web Worker → sfx/worker.js
 import {
   copyFileSync,
   mkdirSync,
@@ -21,7 +22,6 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createRequire } from "node:module";
 import { execFileSync } from "node:child_process";
-import { gzipSync } from "node:zlib";
 
 const DEMO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const engine = resolve(process.argv[2] ?? "");
@@ -42,6 +42,10 @@ copyFileSync(
 copyFileSync(
   resolve(DEMO, "src/page-mukmae.ts"),
   resolve(engine, "src/hosts/page-mukmae.ts"),
+);
+copyFileSync(
+  resolve(DEMO, "src/sfx-worker.ts"),
+  resolve(engine, "src/hosts/sfx-worker.ts"),
 );
 
 // ---------------------------------------------------------------- 2. 필름
@@ -205,40 +209,118 @@ for (const { id } of films) {
   ]);
   execFileSync("rm", [png]);
 }
+console.log(`thumbs ${films.length} → thumbs/*.webp`);
+
+// ---------------------------------------------------------------- 5. 효과음 큐 시트
+// 그려지는 필름에는 소리가 없다. 프레임마다 바뀐 픽셀을 재서 획이 그어지는 구간을 찾는다 (_build/sfx.mjs)
+const { cuesFor, levelFor } = await import(
+  pathToFileURL(resolve(DEMO, "_build/sfx.mjs")).href
+);
+const sfx = {};
+for (const { id } of films) {
+  await page.goto(
+    pathToFileURL(resolve(DEMO, `films/${id}.html`)).href + "?adapter=activity",
+  );
+  const act = await page.evaluate(async () => {
+    const F = window.FILM;
+    await F.ready;
+    F.mount(216 / Math.max(F.meta.W, F.meta.H));
+    const cv = document.querySelector("canvas");
+    const off = new OffscreenCanvas(cv.width, cv.height);
+    const ox = off.getContext("2d", { willReadFrequently: true });
+    const N = F.meta.durationFrames;
+    const a = [],
+      c = [],
+      x = [];
+    let prev = null;
+    for (let f = 0; f < N; f++) {
+      F.seek(f);
+      ox.clearRect(0, 0, off.width, off.height);
+      ox.drawImage(cv, 0, 0);
+      const d = ox.getImageData(0, 0, off.width, off.height).data;
+      let n = 0,
+        ch = 0,
+        sx = 0;
+      if (prev)
+        for (let i = 0; i < d.length; i += 4) {
+          const diff = Math.max(
+            Math.abs(d[i] - prev[i]),
+            Math.abs(d[i + 1] - prev[i + 1]),
+            Math.abs(d[i + 2] - prev[i + 2]),
+          );
+          if (diff <= 10) continue;
+          n++;
+          ch +=
+            (Math.max(d[i], d[i + 1], d[i + 2]) -
+              Math.min(d[i], d[i + 1], d[i + 2])) /
+            255;
+          sx += (i / 4) % off.width;
+        }
+      a.push(n / (off.width * off.height));
+      c.push(n ? ch / n : 0);
+      x.push(n ? sx / n / off.width : 0.5);
+      prev = d;
+    }
+    return { fps: F.meta.fps, frames: N, a, c, x };
+  });
+  const r = cuesFor(id, act);
+  sfx[id] = {
+    ko: r.ko,
+    count: r.count,
+    fps: act.fps,
+    frames: act.frames,
+    cues: r.cues,
+  };
+}
 await browser.close();
 if (errors.length) throw new Error(`필름 페이지 에러: ${errors.join("; ")}`);
-console.log(`thumbs ${films.length} → thumbs/*.webp (페이지 에러 0)`);
-
-// ---------------------------------------------------------------- 5. 인터랙티브 모듈
-// define() 은 <ani-doodle> 를 한 번만 등록한다 (두 번째 호출은 무시). 그래서 두 조각을 한 번에 넘긴다.
+// 필름마다 큐를 전부 합성해 믹스 음량을 재고 페이지에서 걸 게인을 정한다
 const { build } = require("esbuild");
-const { overlay } = await import(
-  pathToFileURL(resolve(engine, "tools/overlay.mjs")).href
-);
-const contents = `import { mount, define } from "./src/hosts/interactive";
-import { formMascot } from "./src/canvas-core/formMascot";
-import { scrollHero } from "./src/canvas-core/scrollHero";
-export const pieces = { "form-mascot": formMascot, "scroll-hero": scrollHero };
-export { mount, define };
-define(pieces);`;
-const r = await build({
-  stdin: { contents, resolveDir: engine, loader: "ts" },
+const lv = await build({
+  stdin: {
+    contents: `export { renderSfx } from "./src/canvas-core/music/sfxKit"; export { loudness } from "./src/canvas-core/music/meter";`,
+    resolveDir: engine,
+    loader: "ts",
+  },
   bundle: true,
   format: "esm",
+  platform: "neutral",
+  write: false,
+});
+const K = await import(
+  "data:text/javascript;base64," +
+    Buffer.from(lv.outputFiles[0].text).toString("base64")
+);
+for (const [id, s] of Object.entries(sfx)) {
+  const { lufs, peak, gain } = levelFor(K, s.cues, s.fps, s.frames);
+  s.gain = gain;
+  delete s.fps;
+  delete s.frames;
+  console.log(
+    `sfx    ${id.padEnd(16)} ${String(s.cues.length).padStart(3)} cues  ${lufs} LUFS  peak ${peak} dBFS  → +${gain} dB`,
+  );
+}
+mkdirSync(resolve(DEMO, "sfx"), { recursive: true });
+writeFileSync(resolve(DEMO, "sfx/cues.json"), JSON.stringify(sfx) + "\n");
+console.log(
+  `sfx    ${Object.values(sfx).reduce((n, s) => n + s.cues.length, 0)} cues → sfx/cues.json (페이지 에러 0)`,
+);
+
+// ---------------------------------------------------------------- 6. 효과음 Worker
+const w = await build({
+  entryPoints: [resolve(engine, "src/hosts/sfx-worker.ts")],
+  bundle: true,
+  format: "iife",
   target: "es2020",
   minify: true,
   write: false,
   legalComments: "none",
-  plugins: [overlay],
 });
-const js = r.outputFiles[0].text,
+const js = w.outputFiles[0].text,
   bad =
     js.match(
       /fetch\(|XMLHttpRequest|WebSocket|Math\.random|Date\.now|new Date/g,
     ) ?? [];
-if (bad.length) throw new Error(`모듈에 금지 호출: ${bad.join(", ")}`);
-mkdirSync(resolve(DEMO, "interactive"), { recursive: true });
-writeFileSync(resolve(DEMO, "interactive/ani-doodle.mjs"), js);
-console.log(
-  `module interactive/ani-doodle.mjs ${(js.length / 1024).toFixed(1)} KB (${(gzipSync(js).length / 1024).toFixed(1)} KB gzip)`,
-);
+if (bad.length) throw new Error(`Worker 에 금지 호출: ${bad.join(", ")}`);
+writeFileSync(resolve(DEMO, "sfx/worker.js"), js);
+console.log(`worker sfx/worker.js ${(js.length / 1024).toFixed(1)} KB`);
