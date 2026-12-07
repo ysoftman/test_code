@@ -250,6 +250,10 @@ jobs:
           mkdir -p "$OUT/gsap"
           cp "$SRC/gsap/index.html" "$SRC/gsap/app.js" "$OUT/gsap/"
 
+          # a2ui-openui-comparison: 단일 정적 페이지 (빌드 없음, 두 렌더러 · 토크나이저는 CDN). README.md 는 배포하지 않는다
+          mkdir -p "$OUT/a2ui-openui-comparison"
+          cp "$SRC/a2ui-openui-comparison/index.html" "$OUT/a2ui-openui-comparison/"
+
           # 최상위 랜딩(index.html) 우하단에만 빌드/배포 시간 배지 삽입
           # (모든 페이지에 넣으면 iframe 으로 띄우는 데모·앱 화면 안에도 배지가 겹쳐 보인다)
           BUILT_AT=$(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M KST')
