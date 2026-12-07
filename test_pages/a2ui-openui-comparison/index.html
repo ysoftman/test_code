@@ -52,16 +52,34 @@
         color-scheme: light;
       }
 
-      /* 개요 카드 */
-      .fw {
-        border-top: 4px solid var(--fw-c);
-      }
-      .fw.a2 {
+      /* 테두리는 공용 회색 선(--line)만 쓰고, 프레임워크 색은 제목 앞 칩으로만 표시한다 */
+      .a2 {
         --fw-c: var(--c-a2);
       }
-      .fw.ou {
+      .ou {
         --fw-c: var(--c-ou);
       }
+      .fw h3,
+      .panel h3,
+      .flow-wrap h3,
+      .ev-card h3 {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .fw h3::before,
+      .panel h3::before,
+      .flow-wrap h3::before,
+      .ev-card h3::before {
+        content: "";
+        flex: none;
+        width: 12px;
+        height: 12px;
+        border-radius: 3px;
+        background: var(--fw-c);
+      }
+
+      /* 개요 카드 */
       .fw h3 {
         font-family: var(--f-display);
         font-size: 22px;
@@ -122,7 +140,7 @@
         color: var(--muted);
       }
       .flow li.key {
-        border: 2px solid var(--fw-c);
+        background: var(--code-bg);
       }
       .flow li:not(:last-child)::after {
         content: "↓";
@@ -137,29 +155,9 @@
         display: grid;
         gap: 12px;
       }
-      .flow-wrap h3 {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-      }
-      .flow-wrap h3::before {
-        content: "";
-        width: 12px;
-        height: 12px;
-        border-radius: 3px;
-        background: var(--fw-c);
-      }
-      .flow-wrap.a2 {
-        --fw-c: var(--c-a2);
-      }
-      .flow-wrap.ou {
-        --fw-c: var(--c-ou);
-      }
       .back {
         font-size: 13.5px;
         color: var(--ink-2);
-        border-left: 3px solid var(--fw-c);
-        padding: 4px 0 4px 12px;
       }
       @media (min-width: 1100px) {
         .flow {
@@ -285,19 +283,12 @@
       .panel {
         background: var(--surface);
         border: 1px solid var(--line);
-        border-top: 4px solid var(--fw-c);
         border-radius: 12px;
         padding: 18px;
         display: grid;
         gap: 12px;
         align-content: start;
         min-width: 0;
-      }
-      .panel.a2 {
-        --fw-c: var(--c-a2);
-      }
-      .panel.ou {
-        --fw-c: var(--c-ou);
       }
       .panel h3 {
         font-family: var(--f-display);
@@ -343,10 +334,6 @@
       textarea.src.wrap {
         white-space: pre-wrap;
         overflow-wrap: anywhere;
-      }
-      textarea.src:focus-visible {
-        outline: 2px solid var(--fw-c);
-        outline-offset: 1px;
       }
       .meter {
         display: flex;
@@ -526,23 +513,7 @@
         font-size: 13.5px;
       }
       .ev-card h3 {
-        display: flex;
-        align-items: center;
-        gap: 10px;
         font-size: 15px;
-      }
-      .ev-card h3::before {
-        content: "";
-        width: 10px;
-        height: 10px;
-        border-radius: 3px;
-        background: var(--fw-c);
-      }
-      .ev-card.a2 {
-        --fw-c: var(--c-a2);
-      }
-      .ev-card.ou {
-        --fw-c: var(--c-ou);
       }
 
       /* 토큰 막대 */
@@ -1024,8 +995,7 @@
         <p class="note">
           가장 큰 구조 차이는 <strong>DSL 을 해석하는 위치</strong>입니다. A2UI
           는 서버(에이전트 쪽)에서 컴파일해 렌더러는 JSON 만 알고, OpenUI 는
-          클라이언트 렌더러가 언어를 직접 파싱합니다. 굵은 테두리가 그
-          단계입니다.
+          클라이언트 렌더러가 언어를 직접 파싱합니다. 음영 칸이 그 단계입니다.
         </p>
         <div class="flow-wrap a2">
           <h3>A2UI</h3>
