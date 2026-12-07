@@ -1,0 +1,2363 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>A2UI vs OpenUI</title>
+    <script>
+      (() => {
+        let saved = null;
+        try {
+          saved = localStorage.getItem("theme");
+        } catch {}
+        const os = matchMedia("(prefers-color-scheme: dark)").matches;
+        const theme = saved || (os ? "dark" : "light");
+        document.documentElement.dataset.theme = theme;
+        // OpenUI 번들 스타일은 :root[data-openui-theme] 로 밝기를 고른다
+        document.documentElement.dataset.openuiTheme = theme;
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preconnect" href="https://esm.sh" crossorigin />
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;800&display=swap"
+    />
+    <link rel="stylesheet" href="../common/doc.css" />
+    <style>
+      :root {
+        --c-ou: #7a3fd0;
+        --c-a2: #1f66d1;
+        --c-wire: #8a919c;
+        --c-err: #b42a2a;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          --c-ou: #b48cf0;
+          --c-a2: #6fa0f0;
+          --c-wire: #7d8490;
+          --c-err: #f08080;
+        }
+      }
+      :root[data-theme="dark"] {
+        --c-ou: #b48cf0;
+        --c-a2: #6fa0f0;
+        --c-wire: #7d8490;
+        --c-err: #f08080;
+      }
+      /* A2UI 기본 스타일이 :where(:root) 에 color-scheme: light dark 를 넣으므로 밝은 테마를 고정한다 */
+      :root[data-theme="light"] {
+        color-scheme: light;
+      }
+
+      /* 개요 카드 */
+      .fw {
+        border-top: 4px solid var(--fw-c);
+      }
+      .fw.a2 {
+        --fw-c: var(--c-a2);
+      }
+      .fw.ou {
+        --fw-c: var(--c-ou);
+      }
+      .fw h3 {
+        font-family: var(--f-display);
+        font-size: 22px;
+        font-weight: 800;
+      }
+      .fw .by {
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .fw .one {
+        font-size: 15.5px;
+        color: var(--ink);
+      }
+      .kv {
+        display: grid;
+        grid-template-columns: max-content minmax(0, 1fr);
+        gap: 6px 14px;
+        font-size: 14px;
+        color: var(--ink-2);
+      }
+      .kv dt {
+        color: var(--muted);
+        font-size: 13px;
+        white-space: nowrap;
+      }
+
+      /* 구조 흐름도 */
+      .flow {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 28px;
+      }
+      .flow li {
+        position: relative;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 12px 14px;
+        display: grid;
+        gap: 4px;
+        align-content: start;
+      }
+      .flow li b {
+        font-size: 14px;
+      }
+      .flow li span {
+        font-size: 13px;
+        color: var(--ink-2);
+        line-height: 1.55;
+      }
+      .flow li small {
+        font-family: var(--f-mono);
+        font-size: 11px;
+        letter-spacing: 0.06em;
+        color: var(--muted);
+      }
+      .flow li.key {
+        border: 2px solid var(--fw-c);
+      }
+      .flow li:not(:last-child)::after {
+        content: "↓";
+        position: absolute;
+        left: 50%;
+        bottom: -25px;
+        transform: translateX(-50%);
+        color: var(--muted);
+        font-size: 16px;
+      }
+      .flow-wrap {
+        display: grid;
+        gap: 12px;
+      }
+      .flow-wrap h3 {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .flow-wrap h3::before {
+        content: "";
+        width: 12px;
+        height: 12px;
+        border-radius: 3px;
+        background: var(--fw-c);
+      }
+      .flow-wrap.a2 {
+        --fw-c: var(--c-a2);
+      }
+      .flow-wrap.ou {
+        --fw-c: var(--c-ou);
+      }
+      .back {
+        font-size: 13.5px;
+        color: var(--ink-2);
+        border-left: 3px solid var(--fw-c);
+        padding: 4px 0 4px 12px;
+      }
+      @media (min-width: 1100px) {
+        .flow {
+          grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+          gap: 26px;
+        }
+        .flow li:not(:last-child)::after {
+          content: "→";
+          left: auto;
+          right: -21px;
+          top: 50%;
+          bottom: auto;
+          transform: translateY(-50%);
+        }
+      }
+
+      /* 데모 */
+      .demo-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: end;
+        gap: 14px 22px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 14px 16px;
+      }
+      .ctl {
+        display: grid;
+        gap: 6px;
+      }
+      .ctl > span {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--muted);
+        letter-spacing: 0.02em;
+      }
+      .seg {
+        display: inline-flex;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        overflow: hidden;
+        background: var(--surface);
+      }
+      .seg button {
+        font: inherit;
+        font-size: 13.5px;
+        min-height: 40px;
+        padding: 0 14px;
+        border: 0;
+        background: transparent;
+        color: var(--muted);
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .seg button + button {
+        border-left: 1px solid var(--line);
+      }
+      .seg button:hover {
+        color: var(--ink);
+      }
+      .seg button[aria-pressed="true"] {
+        background: var(--ink);
+        color: var(--surface);
+        font-weight: 600;
+      }
+      .btns {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-left: auto;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 40px;
+        padding: 0 16px;
+        border-radius: 8px;
+        border: 1px solid var(--line);
+        background: var(--surface);
+        color: var(--ink);
+        font: inherit;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .btn:hover {
+        border-color: var(--muted);
+      }
+      .btn.primary {
+        background: var(--ink);
+        border-color: var(--ink);
+        color: var(--surface);
+      }
+      .btn:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      .status {
+        font-family: var(--f-mono);
+        font-size: 12.5px;
+        color: var(--muted);
+      }
+      .status b {
+        color: var(--ink-2);
+        font-weight: 600;
+      }
+      .status .bad {
+        color: var(--c-err);
+      }
+      .lab {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 20px;
+      }
+      @media (min-width: 1100px) {
+        .lab {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      .panel {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-top: 4px solid var(--fw-c);
+        border-radius: 12px;
+        padding: 18px;
+        display: grid;
+        gap: 12px;
+        align-content: start;
+        min-width: 0;
+      }
+      .panel.a2 {
+        --fw-c: var(--c-a2);
+      }
+      .panel.ou {
+        --fw-c: var(--c-ou);
+      }
+      .panel h3 {
+        font-family: var(--f-display);
+        font-size: 20px;
+        font-weight: 800;
+      }
+      .pipe {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 6px;
+        font-size: 12.5px;
+        color: var(--ink-2);
+      }
+      .pipe i {
+        font-style: normal;
+        color: var(--muted);
+      }
+      .pipe code {
+        white-space: nowrap;
+      }
+      .src-label {
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--muted);
+      }
+      textarea.src {
+        width: 100%;
+        min-height: 300px;
+        resize: vertical;
+        font-family: var(--f-mono);
+        font-size: 12.5px;
+        line-height: 1.55;
+        tab-size: 2;
+        white-space: pre;
+        overflow: auto;
+        color: var(--ink);
+        background: var(--code-bg);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 10px 12px;
+      }
+      textarea.src.wrap {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      textarea.src:focus-visible {
+        outline: 2px solid var(--fw-c);
+        outline-offset: 1px;
+      }
+      .meter {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-size: 12.5px;
+        color: var(--ink-2);
+      }
+      .meter .track {
+        flex: 1;
+        height: 6px;
+        border-radius: 999px;
+        background: var(--code-bg);
+        overflow: hidden;
+      }
+      .meter .track i {
+        display: block;
+        height: 100%;
+        width: 0;
+        background: var(--fw-c);
+        border-radius: 999px;
+      }
+      .stats {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 18px;
+        font-size: 13px;
+        color: var(--muted);
+        margin: 0;
+      }
+      .stats div {
+        display: flex;
+        gap: 6px;
+      }
+      .stats dd {
+        font-family: var(--f-mono);
+        font-weight: 600;
+        color: var(--ink);
+      }
+      .preview {
+        min-height: 320px;
+        border: 1px dashed var(--axis);
+        border-radius: 10px;
+        padding: 14px;
+        background: var(--bg);
+        overflow: auto;
+        font-size: 15px;
+        line-height: 1.5;
+      }
+      .preview:empty::before {
+        content: attr(data-empty);
+        color: var(--muted);
+        font-size: 13.5px;
+      }
+      .err {
+        font-family: var(--f-mono);
+        font-size: 12px;
+        color: var(--c-err);
+        white-space: pre-wrap;
+      }
+      details.wire {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--surface);
+      }
+      details.wire summary {
+        cursor: pointer;
+        padding: 10px 12px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--ink-2);
+      }
+      details.wire summary .num {
+        font-weight: 400;
+        color: var(--muted);
+        margin-left: 6px;
+      }
+      .wire-log {
+        list-style: none;
+        margin: 0;
+        padding: 0 12px 12px;
+        max-height: 340px;
+        overflow: auto;
+        display: grid;
+        gap: 6px;
+      }
+      .wire-log li {
+        font-family: var(--f-mono);
+        font-size: 11.5px;
+        line-height: 1.5;
+        color: var(--ink-2);
+        background: var(--code-bg);
+        border-radius: 6px;
+        padding: 6px 8px;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      .wire-log li b {
+        color: var(--c-a2);
+        font-weight: 600;
+      }
+      .wire-log li.more {
+        background: transparent;
+        color: var(--muted);
+        padding: 0;
+      }
+      .follow {
+        display: grid;
+        gap: 10px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 16px;
+      }
+      .follow-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px 16px;
+      }
+      .follow-head p {
+        flex: 1;
+        min-width: 16rem;
+        font-size: 14.5px;
+        color: var(--ink-2);
+      }
+      .follow .block {
+        align-content: start;
+      }
+      .follow pre {
+        margin: 0;
+        font-family: var(--f-mono);
+        font-size: 12px;
+        line-height: 1.55;
+        background: var(--code-bg);
+        border-radius: 8px;
+        padding: 10px 12px;
+        overflow: auto;
+        white-space: pre;
+        color: var(--ink);
+      }
+      .follow h4 {
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+        color: var(--ink-2);
+      }
+      .follow h4 .num {
+        font-weight: 400;
+        color: var(--muted);
+      }
+      .events {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        gap: 6px;
+        max-height: 260px;
+        overflow: auto;
+      }
+      .events li {
+        font-family: var(--f-mono);
+        font-size: 11.5px;
+        line-height: 1.5;
+        background: var(--code-bg);
+        border-radius: 6px;
+        padding: 6px 8px;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        color: var(--ink-2);
+      }
+      .events li.empty {
+        background: transparent;
+        padding: 0;
+        color: var(--muted);
+        font-family: var(--f-body);
+        font-size: 13.5px;
+      }
+      .ev-card h3 {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 15px;
+      }
+      .ev-card h3::before {
+        content: "";
+        width: 10px;
+        height: 10px;
+        border-radius: 3px;
+        background: var(--fw-c);
+      }
+      .ev-card.a2 {
+        --fw-c: var(--c-a2);
+      }
+      .ev-card.ou {
+        --fw-c: var(--c-ou);
+      }
+
+      /* 토큰 막대 */
+      .bars {
+        display: grid;
+        gap: 10px;
+      }
+      .bar-row {
+        display: grid;
+        grid-template-columns: minmax(10rem, 15rem) minmax(0, 1fr) 6.5rem;
+        align-items: center;
+        gap: 12px;
+        font-size: 13.5px;
+      }
+      .bar-row .lbl {
+        color: var(--ink-2);
+        line-height: 1.35;
+      }
+      .bar-row .lbl small {
+        display: block;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .bar-row .track {
+        height: 14px;
+        background: var(--code-bg);
+        border-radius: 0 4px 4px 0;
+      }
+      .bar-row .track i {
+        display: block;
+        height: 100%;
+        width: 0;
+        border-radius: 0 4px 4px 0;
+        background: var(--bar-c);
+        transition: width 0.3s ease-out;
+      }
+      .bar-row .val {
+        font-family: var(--f-mono);
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+        white-space: nowrap;
+      }
+      .bar-row.ou {
+        --bar-c: var(--c-ou);
+      }
+      .bar-row.a2 {
+        --bar-c: var(--c-a2);
+      }
+      .bar-row.wire {
+        --bar-c: var(--c-wire);
+      }
+      @media (max-width: 640px) {
+        .bar-row {
+          grid-template-columns: minmax(0, 1fr) 5.5rem;
+        }
+        .bar-row .track {
+          grid-column: 1 / -1;
+          grid-row: 2;
+        }
+      }
+
+      /* 비교표 */
+      .cmp {
+        min-width: 980px;
+      }
+      .cmp tbody th[scope="row"] {
+        min-width: 10rem;
+        white-space: nowrap;
+      }
+      .cmp thead th:nth-child(2) {
+        color: var(--c-a2);
+      }
+      .cmp thead th:nth-child(3) {
+        color: var(--c-ou);
+      }
+      .cmp td {
+        width: 44%;
+        color: var(--ink-2);
+      }
+      .guide li {
+        font-size: 15px;
+      }
+    </style>
+  </head>
+  <body>
+    <a class="skip" href="#main">본문으로 건너뛰기</a>
+    <header class="navbar">
+      <div class="nav-inner">
+        <div class="nav-brand">
+          <a class="nav-back" href="../">← test_pages</a>
+          <span class="nav-sep">/</span>
+          <span class="nav-title">A2UI vs OpenUI</span>
+        </div>
+        <div class="nav-actions">
+          <nav class="section-nav" aria-label="Sections">
+            <a href="#overview">개요</a>
+            <a href="#demo">데모</a>
+            <a href="#arch">구조</a>
+            <a href="#compare">비교</a>
+            <a href="#guide">선택</a>
+            <a href="#refs">참고</a>
+          </nav>
+          <button
+            class="theme-btn"
+            id="theme-btn"
+            type="button"
+            aria-label="Toggle theme"
+          >
+            <span id="theme-icon" aria-hidden="true"></span>
+            <span id="theme-text">Dark</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="page" id="main">
+      <header>
+        <div class="eyebrow">생성형 UI 프레임워크 비교 · 2026-12-08</div>
+        <h1>A2UI vs OpenUI</h1>
+        <p class="lede">
+          둘 다
+          <strong
+            >LLM 에이전트가 HTML · JS 코드 대신 "선언형 UI 설명"을 내보내고,
+            앱은 미리 허용한 컴포넌트로만 그 화면을 그리게 하는 생성형
+            UI(Generative UI) 프레임워크</strong
+          >입니다. 차이는 무엇을 표준으로 삼았는지에서 납니다.
+          <strong>A2UI</strong> 는 에이전트와 렌더러 사이를 오가는
+          <strong>JSON 메시지 프로토콜</strong>을, <strong>OpenUI</strong> 는
+          모델이 직접 쓰는 <strong>압축 언어(OpenUI Lang)</strong>를 표준으로
+          삼았습니다.
+        </p>
+        <div class="meta">
+          <span
+            ><b>A2UI</b> 프로토콜 v1.0 · @a2ui/web_core 0.17.0 · @a2ui/agent
+            0.3.0</span
+          >
+          <span
+            ><b>OpenUI</b> OpenUI Lang 1.0 · @openuidev/react-lang 1.3.0 ·
+            browser-bundle 0.2.4</span
+          >
+          <span>GitHub ★ 19.5k · 20.2k (2026-12-07)</span>
+        </div>
+      </header>
+
+      <section id="overview">
+        <h2><small>01 · 개요</small>한눈에 보기</h2>
+        <div class="cols-2">
+          <article class="card fw a2">
+            <h3>A2UI</h3>
+            <p class="by">
+              Agent-to-User Interface · Google 이 시작한 오픈소스 · Apache-2.0
+            </p>
+            <p class="one">
+              에이전트가 UI 를 <strong>데이터(JSON 메시지)</strong>로 보내고,
+              앱은 자기 프레임워크의 네이티브 위젯으로 그립니다. 모델이 쓰는
+              형식과 렌더러가 받는 형식을 분리해서, 모델은 압축 DSL(Express)로
+              쓰고 서버의 Agent SDK 가 이를 검증된 JSON 으로 컴파일합니다.
+            </p>
+            <dl class="kv">
+              <dt>렌더러가 받는 것</dt>
+              <dd>
+                JSON 메시지 스트림 — <code>createSurface</code> ·
+                <code>updateComponents</code> · <code>updateDataModel</code> ·
+                <code>deleteSurface</code>
+              </dd>
+              <dt>모델이 쓰는 것</dt>
+              <dd>Express(기본) · Direct JSON · 사용자 정의 형식</dd>
+              <dt>렌더러</dt>
+              <dd>
+                Lit · Angular · React · Flutter · SwiftUI · Jetpack Compose
+              </dd>
+              <dt>연동</dt>
+              <dd>A2A · ADK · MCP Apps</dd>
+              <dt>무게중심</dt>
+              <dd>
+                원격 · 서드파티 에이전트와의 신뢰 경계, 스키마 검증, 여러
+                플랫폼에 같은 UI
+              </dd>
+            </dl>
+          </article>
+          <article class="card fw ou">
+            <h3>OpenUI</h3>
+            <p class="by">The Open Standard for Generative UI · Thesys · MIT</p>
+            <p class="one">
+              모델이 쓰는 <strong>OpenUI Lang</strong> 을 중심으로 프롬프트
+              생성, 스트리밍 렌더러, 컴포넌트 라이브러리, 채팅 UI 까지 묶은
+              풀스택 프레임워크입니다. 모델 출력이 그대로 클라이언트로 가고,
+              클라이언트가 토큰이 올 때마다 다시 파싱해 그립니다.
+            </p>
+            <dl class="kv">
+              <dt>렌더러가 받는 것</dt>
+              <dd>
+                OpenUI Lang 텍스트 그대로 — 한 줄에
+                <code>이름 = 식</code> 문장 하나
+              </dd>
+              <dt>모델이 쓰는 것</dt>
+              <dd>
+                OpenUI Lang (같은 UI 의 JSON 보다 최대 67% 적은 토큰이라고 주장)
+              </dd>
+              <dt>렌더러</dt>
+              <dd>
+                React · Vue · Svelte · Angular · SwiftUI · Jetpack Compose,
+                Slack · Teams · Discord · Telegram · WhatsApp 메시지, 이메일
+              </dd>
+              <dt>연동</dt>
+              <dd>AG-UI(LangChain · LangGraph) · assistant-ui · MCP 도구</dd>
+              <dt>무게중심</dt>
+              <dd>
+                적은 토큰, 차트 · 표 · 폼이 든 기본 라이브러리, 채팅 앱에 바로
+                붙이기
+              </dd>
+            </dl>
+          </article>
+        </div>
+        <div class="card">
+          <h3>공통점</h3>
+          <ul class="facts">
+            <li>
+              모델은 실행 코드를 쓰지 않습니다. 앱이 허용한 컴포넌트 목록(A2UI
+              의 카탈로그, OpenUI 의 라이브러리) 밖의 것은 렌더링되지 않습니다.
+            </li>
+            <li>컴포넌트 목록에서 시스템 프롬프트를 자동으로 만듭니다.</li>
+            <li>
+              모델이 쓰는 도중(스트리밍)에 부분 결과를 바로 그리고, 이름(id)
+              참조로 트리를 만들어 정의 순서와 상관없이 채워 넣습니다.
+            </li>
+            <li>
+              같은 출력을 웹 · iOS · Android 네이티브 컴포넌트로 그립니다.
+            </li>
+            <li>
+              입력 컴포넌트의 양방향 바인딩과 클라이언트 쪽 검증 규칙
+              (<code>required</code>, 정규식 등)을 지원합니다.
+            </li>
+            <li>코딩 에이전트용 Agent Skill 을 함께 배포합니다.</li>
+          </ul>
+        </div>
+        <p class="callout">
+          <strong>흔한 오해</strong>OpenUI README 의 비교표는 A2UI 가 3배 토큰을
+          쓴다고 적지만, 이는 모델이 와이어 JSON 을 직접 쓰는 경우에 해당합니다.
+          A2UI Agent SDK 의 기본 생성 형식은 OpenUI Lang 처럼 위치 인자를 쓰는
+          DSL 인 Express 입니다. 아래 데모의 기본 예제 두 개를 같은 토크나이저로
+          재면 OpenUI Lang 은 Express 보다 11~15% 적고, 공백 없는 와이어 JSON
+          보다 44~46% 적으며, 2칸 들여쓴 JSON 과 견줄 때 비로소 약 3배 차이가
+          납니다.
+        </p>
+      </section>
+
+      <section id="demo">
+        <h2><small>02 · 데모</small>같은 화면을 두 방식으로 스트리밍</h2>
+        <p class="note">
+          두 프로젝트의 실제 렌더러(OpenUI 의 React 브라우저 번들, A2UI 의 Lit
+          렌더러와 Agent SDK)를 CDN 에서 불러와 이 페이지 안에서 돌립니다. LLM
+          은 호출하지 않습니다. 미리 써 둔 모델 출력을
+          <code>o200k_base</code> 토크나이저로 토큰 단위로 잘라 두 쪽에 같은
+          속도로 흘려 보냅니다. 소스를 고친 뒤 다시 재생할 수 있고, 렌더된
+          버튼을 누르면 에이전트로 가는 이벤트가 아래에 찍힙니다.
+        </p>
+
+        <div class="demo-bar">
+          <div class="ctl">
+            <span id="lbl-preset">예제</span>
+            <div
+              class="seg"
+              role="group"
+              aria-labelledby="lbl-preset"
+              id="seg-preset"
+            >
+              <button type="button" data-v="booking" aria-pressed="true">
+                회의실 예약 폼
+              </button>
+              <button type="button" data-v="order" aria-pressed="false">
+                주문 요약 카드
+              </button>
+            </div>
+          </div>
+          <div class="ctl">
+            <span id="lbl-format">A2UI 모델 출력 형식</span>
+            <div
+              class="seg"
+              role="group"
+              aria-labelledby="lbl-format"
+              id="seg-format"
+            >
+              <button type="button" data-v="express" aria-pressed="true">
+                Express
+              </button>
+              <button type="button" data-v="direct" aria-pressed="false">
+                Direct JSON
+              </button>
+            </div>
+          </div>
+          <div class="ctl">
+            <span id="lbl-rate">생성 속도</span>
+            <div
+              class="seg"
+              role="group"
+              aria-labelledby="lbl-rate"
+              id="seg-rate"
+            >
+              <button type="button" data-v="20" aria-pressed="false">20</button>
+              <button type="button" data-v="40" aria-pressed="true">40</button>
+              <button type="button" data-v="80" aria-pressed="false">80</button>
+              <button type="button" data-v="160" aria-pressed="false">
+                160 tok/s
+              </button>
+            </div>
+          </div>
+          <div class="btns">
+            <button class="btn primary" type="button" id="btn-play" disabled>
+              ▶ 스트리밍 재생
+            </button>
+            <button class="btn" type="button" id="btn-instant" disabled>
+              바로 그리기
+            </button>
+          </div>
+          <p class="status" id="status" role="status" aria-live="polite">
+            렌더러를 불러오는 중…
+          </p>
+        </div>
+
+        <div class="lab">
+          <article class="panel ou" aria-labelledby="ou-title">
+            <h3 id="ou-title">OpenUI</h3>
+            <p class="pipe">
+              <span>모델 출력</span><code>OpenUI Lang</code><i>→</i>
+              <span>그대로 전송</span><i>→</i><code>Renderer</code>
+              <span>(React · 매 청크 재파싱)</span>
+            </p>
+            <label class="src-label" for="ou-src"
+              >모델 출력 = 렌더러가 받는 텍스트</label
+            >
+            <textarea id="ou-src" class="src" spellcheck="false"></textarea>
+            <div class="meter">
+              <div class="track"><i id="ou-bar"></i></div>
+              <span class="num" id="ou-count">— 토큰</span>
+            </div>
+            <dl class="stats">
+              <div>
+                <dt>첫 화면</dt>
+                <dd id="ou-first">—</dd>
+              </div>
+              <div>
+                <dt>완료</dt>
+                <dd id="ou-done">—</dd>
+              </div>
+              <div>
+                <dt>재파싱</dt>
+                <dd id="ou-renders">—</dd>
+              </div>
+            </dl>
+            <div
+              class="preview"
+              id="ou-preview"
+              role="region"
+              aria-label="OpenUI 렌더링 결과"
+              data-empty="재생하면 여기에 OpenUI Renderer 가 그립니다."
+            ></div>
+            <p class="err" id="ou-err" hidden></p>
+          </article>
+
+          <article class="panel a2" aria-labelledby="a2-title">
+            <h3 id="a2-title">A2UI</h3>
+            <p class="pipe" id="a2-pipe">
+              <span>모델 출력</span><code>Express</code><i>→</i>
+              <code>@a2ui/agent</code><span>컴파일 · 검증</span><i>→</i>
+              <span>와이어 JSON</span><i>→</i><code>a2ui-surface</code>
+              <span>(Lit)</span>
+            </p>
+            <label class="src-label" for="a2-src" id="a2-src-label"
+              >모델 출력 (Express) — 서버의 Agent SDK 가 와이어 JSON 으로
+              컴파일</label
+            >
+            <textarea id="a2-src" class="src" spellcheck="false"></textarea>
+            <div class="meter">
+              <div class="track"><i id="a2-bar"></i></div>
+              <span class="num" id="a2-count">— 토큰</span>
+            </div>
+            <dl class="stats">
+              <div>
+                <dt>첫 화면</dt>
+                <dd id="a2-first">—</dd>
+              </div>
+              <div>
+                <dt>완료</dt>
+                <dd id="a2-done">—</dd>
+              </div>
+              <div>
+                <dt>와이어 메시지</dt>
+                <dd id="a2-msgs">—</dd>
+              </div>
+            </dl>
+            <div
+              class="preview a2ui-host a2ui-light"
+              id="a2-preview"
+              role="region"
+              aria-label="A2UI 렌더링 결과"
+              data-empty="재생하면 여기에 A2UI Lit 렌더러가 그립니다."
+            ></div>
+            <p class="err" id="a2-err" hidden></p>
+            <details class="wire">
+              <summary>
+                렌더러가 받은 와이어 메시지<span class="num" id="wire-sum"
+                  >없음</span
+                >
+              </summary>
+              <ol class="wire-log" id="wire-log"></ol>
+            </details>
+          </article>
+        </div>
+
+        <div class="follow">
+          <div class="follow-head">
+            <p id="follow-desc">
+              에이전트가 이미 그린 화면을 고치는 후속 응답입니다. 화면을 먼저
+              그린 뒤 보내세요.
+            </p>
+            <button class="btn" type="button" id="btn-follow" disabled>
+              후속 응답 보내기
+            </button>
+          </div>
+          <div class="cols-2">
+            <div class="block">
+              <h4>
+                OpenUI · 바뀐 문장만<span class="num" id="fu-ou-count"></span>
+              </h4>
+              <pre id="fu-ou"></pre>
+            </div>
+            <div class="block">
+              <h4>
+                A2UI · 데이터 모델만<span class="num" id="fu-a2-count"></span>
+              </h4>
+              <pre id="fu-a2"></pre>
+            </div>
+          </div>
+        </div>
+
+        <div class="cols-2">
+          <article class="card ev-card ou">
+            <h3>OpenUI · <code>onAction</code> 이벤트</h3>
+            <ol class="events" id="ev-ou">
+              <li class="empty">렌더된 버튼을 누르면 여기에 찍힙니다.</li>
+            </ol>
+          </article>
+          <article class="card ev-card a2">
+            <h3>A2UI · 에이전트로 가는 <code>action</code></h3>
+            <ol class="events" id="ev-a2">
+              <li class="empty">렌더된 버튼을 누르면 여기에 찍힙니다.</li>
+            </ol>
+          </article>
+        </div>
+
+        <div class="chart">
+          <h3>토큰 수 · 현재 예제</h3>
+          <div class="bars" id="bars-out"></div>
+          <p class="note">
+            o200k_base 토크나이저(GPT-4o 계열)로 센 값입니다. 생성 시간은 출력
+            토큰 수에 비례하므로, 같은 속도에서 막대 길이가 곧 다 그려지기까지
+            걸리는 시간입니다. 와이어 JSON 은 Express 를 컴파일한 결과이고,
+            Direct JSON 형식을 고르면 모델이 이 JSON 을 공백 없이 직접 씁니다.
+            같은 메시지라도 들여쓰기만으로 토큰이 크게 늘어나므로, "JSON 보다 몇
+            배"라는 수치는 견준 JSON 의 모양까지 함께 봐야 합니다.
+          </p>
+        </div>
+        <div class="chart">
+          <h3>시스템 프롬프트 토큰 수 · 컴포넌트 목록에서 자동 생성</h3>
+          <div class="bars" id="bars-prompt"></div>
+          <p class="note">
+            매 요청에 들어가는 입력 토큰입니다. OpenUI 기본 채팅 라이브러리는
+            컴포넌트가 A2UI 기본 카탈로그보다 훨씬 많아서 두 프로젝트끼리 바로
+            비교할 값은 아닙니다. A2UI 안에서 Express 와 Direct JSON 을 견주는
+            데 쓰세요. Direct JSON 프롬프트에는 메시지 JSON Schema 가 통째로
+            들어갑니다.
+          </p>
+        </div>
+      </section>
+
+      <section id="arch">
+        <h2><small>03 · 구조</small>모델 출력이 화면이 되기까지</h2>
+        <p class="note">
+          가장 큰 구조 차이는 <strong>DSL 을 해석하는 위치</strong>입니다. A2UI
+          는 서버(에이전트 쪽)에서 컴파일해 렌더러는 JSON 만 알고, OpenUI 는
+          클라이언트 렌더러가 언어를 직접 파싱합니다. 굵은 테두리가 그
+          단계입니다.
+        </p>
+        <div class="flow-wrap a2">
+          <h3>A2UI</h3>
+          <ol class="flow" style="--n: 6">
+            <li>
+              <small>앱 · 서버</small><b>카탈로그</b
+              ><span
+                >컴포넌트 · 함수를 JSON Schema 로 정의. Basic Catalog 18종</span
+              >
+            </li>
+            <li>
+              <small>Agent SDK</small><b>프롬프트 생성</b
+              ><span
+                >렌더러가 알린 카탈로그로 Express 시그니처 · 예제 합성</span
+              >
+            </li>
+            <li>
+              <small>LLM</small><b>Express 출력</b
+              ><span><code>&lt;a2ui&gt;</code> 블록 안에 위치 인자 DSL</span>
+            </li>
+            <li class="key">
+              <small>Agent SDK · 서버</small><b>컴파일 · 검증</b
+              ><span
+                >id 자동 부여, 평평한 목록으로 펼침, 스키마 · 카탈로그 검증 후
+                와이어 JSON 델타 송출</span
+              >
+            </li>
+            <li>
+              <small>전송</small><b>와이어 JSON</b
+              ><span>A2A · SSE · WebSocket · MCP 등 전송 계층과 분리</span>
+            </li>
+            <li>
+              <small>클라이언트</small><b>렌더러</b
+              ><span
+                >web_core(상태 · 바인딩) + 프레임워크 어댑터 + 카탈로그
+                구현</span
+              >
+            </li>
+          </ol>
+          <p class="back">
+            되돌아오는 길 · 사용자 조작은 <code>action</code> 메시지(바인딩된 값
+            포함)로 에이전트에 가고, 에이전트는 다시
+            <code>updateComponents</code> · <code>updateDataModel</code> 을
+            보냅니다. v1.0 부터는 렌더러 ↔ 에이전트 함수 호출 (<code
+              >callRendererFunction</code
+            >
+            · <code>callAgentFunction</code>)도 있습니다.
+          </p>
+        </div>
+        <div class="flow-wrap ou">
+          <h3>OpenUI</h3>
+          <ol class="flow" style="--n: 5">
+            <li>
+              <small>앱</small><b>라이브러리</b
+              ><span
+                >Zod 스키마로 컴포넌트 정의. 기본 채팅 라이브러리 80여 종</span
+              >
+            </li>
+            <li>
+              <small>lang-core</small><b>프롬프트 생성</b
+              ><span>라이브러리에서 위치 인자 시그니처 · 규칙 합성</span>
+            </li>
+            <li>
+              <small>LLM</small><b>OpenUI Lang 출력</b
+              ><span
+                >한 줄에 <code>이름 = 식</code>. root 먼저, 데이터는 나중</span
+              >
+            </li>
+            <li>
+              <small>전송</small><b>텍스트 그대로</b
+              ><span
+                >AG-UI 등. 저장할 때는 <code>]]&gt;openui:</code> 표시 줄로
+                감쌈</span
+              >
+            </li>
+            <li class="key">
+              <small>클라이언트</small><b>파싱 · 렌더</b
+              ><span
+                >매 청크 재파싱, 깨진 최소 단위만 버리고 그림. 상태 · 식 ·
+                액션도 여기서 실행</span
+              >
+            </li>
+          </ol>
+          <p class="back">
+            되돌아오는 길 · <code>@ToAssistant</code> 는 모델에게 새 메시지를
+            보내고, <code>Query()</code> · <code>Mutation()</code> 은 모델을
+            거치지 않고 앱의 도구(MCP 클라이언트 가능)를 직접 불러 데이터를
+            채웁니다. 캔버스형 화면에서는 모델이 바뀐 문장만 보내고 호스트가
+            병합합니다.
+          </p>
+        </div>
+        <p class="callout">
+          <strong>상호운용</strong>OpenUI 저장소에는
+          <code>@openuidev/a2ui</code> 패키지가 있습니다. A2UI v1.0 의 메시지
+          봉투와 수명 주기는 그대로 두고 <code>components</code> 만 OpenUI Lang
+          문장 배열로 싣는 실험적 프로파일입니다. 두 프로젝트가 경쟁 관계이면서
+          A2UI 를 전송 규약으로 인정하는 셈입니다.
+        </p>
+      </section>
+
+      <section id="compare">
+        <h2><small>04 · 비교</small>항목별 비교</h2>
+        <div
+          class="scroll"
+          tabindex="0"
+          role="region"
+          aria-label="A2UI 와 OpenUI 비교표"
+        >
+          <table class="cmp pin">
+            <thead>
+              <tr>
+                <th>항목</th>
+                <th>A2UI</th>
+                <th>OpenUI</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="rg">
+                <th colspan="3">프로젝트</th>
+              </tr>
+              <tr>
+                <th scope="row">만든 곳</th>
+                <td>Google 이 시작, 지금은 a2ui-project 조직</td>
+                <td>Thesys (thesysdev)</td>
+              </tr>
+              <tr>
+                <th scope="row">라이선스</th>
+                <td>Apache-2.0</td>
+                <td>MIT</td>
+              </tr>
+              <tr>
+                <th scope="row">현재 버전</th>
+                <td>
+                  프로토콜 v1.0 (v0.9.1 이전 버전, v0.8 폐기 예정) · npm 0.17.0
+                </td>
+                <td>OpenUI Lang 명세 1.0 · react-lang 1.3.0</td>
+              </tr>
+              <tr>
+                <th scope="row">저장소 생성</th>
+                <td>2025-09</td>
+                <td>2024-12</td>
+              </tr>
+            </tbody>
+            <tbody>
+              <tr class="rg">
+                <th colspan="3">형식</th>
+              </tr>
+              <tr>
+                <th scope="row">표준의 중심</th>
+                <td>에이전트 → 렌더러 JSON 메시지 프로토콜</td>
+                <td>모델이 쓰는 언어 OpenUI Lang</td>
+              </tr>
+              <tr>
+                <th scope="row">모델이 쓰는 형식</th>
+                <td>
+                  Express(기본) · Direct JSON · 사용자 정의. 형식을 바꿔도
+                  카탈로그 · 렌더러는 그대로
+                </td>
+                <td>OpenUI Lang 하나</td>
+              </tr>
+              <tr>
+                <th scope="row">렌더러가 받는 형식</th>
+                <td>JSON 메시지. Express 는 서버에서 컴파일</td>
+                <td>OpenUI Lang 텍스트 그대로</td>
+              </tr>
+              <tr>
+                <th scope="row">트리 표현</th>
+                <td>
+                  평평한 컴포넌트 목록 + id 참조(인접 리스트), id
+                  <code>root</code> 부터
+                </td>
+                <td>
+                  <code>이름 = 식</code> 문장, 정의 전에 이름을 써도
+                  됨(호이스팅), <code>root</code> 부터
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">데이터</th>
+                <td>
+                  구조와 분리된 데이터 모델, JSON Pointer 바인딩
+                  <code>{"@path": "/a/b"}</code>, 목록 템플릿
+                </td>
+                <td>
+                  인자에 값을 바로 쓰거나 <code>$변수</code> 상태,
+                  <code>Query()</code> 결과 바인딩
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">스트리밍</th>
+                <td>
+                  Express 는 SDK 가 문장 단위로 와이어 델타를 내보냄. Direct
+                  JSON 은 메시지가 닫혀야 나감
+                </td>
+                <td>
+                  클라이언트가 매 청크 전체 재파싱. 모든 부분 프로그램이 유효
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">오류 처리</th>
+                <td>
+                  스키마 · 카탈로그 검증 오류를 모델에 돌려 다시 쓰게 함
+                  (prompt-generate-validate)
+                </td>
+                <td>
+                  깨진 가장 작은 조각만 버리고 나머지는 렌더 (drop and render)
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">후속 수정</th>
+                <td>
+                  <code>updateComponents</code> ·
+                  <code>updateDataModel</code> 로 부분 갱신
+                </td>
+                <td>바뀐 문장만 보내 병합 (incremental editing)</td>
+              </tr>
+            </tbody>
+            <tbody>
+              <tr class="rg">
+                <th colspan="3">렌더링</th>
+              </tr>
+              <tr>
+                <th scope="row">렌더러</th>
+                <td>
+                  Lit · Angular · React · Flutter · SwiftUI · Jetpack Compose
+                </td>
+                <td>
+                  React · Vue · Svelte · Angular · SwiftUI · Jetpack Compose
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">그 밖의 출력</th>
+                <td>
+                  MCP Apps 안에서 렌더링, MCP Apps 를 화면에 넣는 카탈로그
+                </td>
+                <td>
+                  Slack · Teams · Discord · Telegram · WhatsApp 네이티브 메시지,
+                  이메일(React Email)
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">기본 컴포넌트</th>
+                <td>
+                  Basic Catalog 18종 (레이아웃 · 텍스트 · 미디어 · 입력). 차트
+                  없음, VegaChart 카탈로그는 미배포
+                </td>
+                <td>
+                  채팅 라이브러리 80여 종 (차트 · 표 · 폼 · 카드 블록 · 탭)
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">컴포넌트 정의</th>
+                <td>
+                  JSON Schema 카탈로그, <code>allowedParents</code> ·
+                  <code>allowedChildren</code> 로 중첩 규칙
+                </td>
+                <td>
+                  Zod 스키마, <code>library.extend()</code> 로 추가 · 교체
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">스타일</th>
+                <td>
+                  v1.0 에서 프로토콜의 theme 제거, 앱 네이티브 테마 · CSS 변수에
+                  맡김
+                </td>
+                <td>라이브러리 CSS 변수 (<code>--openui-*</code>)</td>
+              </tr>
+              <tr>
+                <th scope="row">채팅 UI</th>
+                <td>없음 (렌더러만)</td>
+                <td>react-ui 에 채팅 레이아웃 포함</td>
+              </tr>
+            </tbody>
+            <tbody>
+              <tr class="rg">
+                <th colspan="3">상호작용</th>
+              </tr>
+              <tr>
+                <th scope="row">버튼 등 이벤트</th>
+                <td>
+                  <code>action</code> 메시지를 에이전트로, context 에 바인딩 값
+                </td>
+                <td>
+                  <code>@ToAssistant</code> 로 모델에 메시지,
+                  <code>@OpenUrl</code>, 사용자 정의 액션
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">클라이언트 로직</th>
+                <td>
+                  카탈로그 함수(<code>formatString</code> ·
+                  <code>required</code> · <code>regex</code> …), 렌더러 ↔
+                  에이전트 함수 호출
+                </td>
+                <td>
+                  상태 · 식 · 내장 <code>@</code> 함수가 클라이언트에서 실행,
+                  모델 왕복 없음
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">데이터 조회</th>
+                <td>에이전트가 <code>updateDataModel</code> 로 밀어 줌</td>
+                <td>
+                  <code>Query()</code> · <code>Mutation()</code> 이 앱 도구 ·
+                  MCP 를 직접 호출
+                </td>
+              </tr>
+            </tbody>
+            <tbody>
+              <tr class="rg">
+                <th colspan="3">생태계</th>
+              </tr>
+              <tr>
+                <th scope="row">에이전트 SDK</th>
+                <td>
+                  Python · TypeScript · Dart (프롬프트 생성, 파싱, 검증,
+                  카탈로그 협상)
+                </td>
+                <td>lang-core (TypeScript, 프롬프트 생성 · 파서), 서버 유틸</td>
+              </tr>
+              <tr>
+                <th scope="row">에이전트 프레임워크</th>
+                <td>A2A, ADK</td>
+                <td>LangChain · LangGraph (AG-UI), assistant-ui</td>
+              </tr>
+              <tr>
+                <th scope="row">도구</th>
+                <td>
+                  Composer(시각 편집기), Theater, a2ui CLI (codegen · lint),
+                  eval 스위트
+                </td>
+                <td>
+                  Playground, CLI (스캐폴딩 · 프롬프트 생성), DevTools (Inspect)
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="guide">
+        <h2><small>05 · 선택</small>무엇을 고를까</h2>
+        <div class="cols-2">
+          <article class="card fw a2">
+            <h3>A2UI 가 맞는 경우</h3>
+            <ul class="facts guide">
+              <li>
+                에이전트가 원격 · 서드파티라서 신뢰 경계가 필요할 때. 렌더러는
+                스키마로 검증되는 JSON 만 받습니다.
+              </li>
+              <li>
+                A2A · ADK 로 여러 에이전트를 묶거나, 여러 에이전트가 같은
+                화면(surface)을 나눠 갱신할 때
+              </li>
+              <li>
+                Flutter · Lit · Angular 앱, 또는 LLM 없이 서버 코드(분류기 ·
+                상태 머신)가 UI 메시지를 만드는 흐름
+              </li>
+              <li>
+                모델에 맞춰 출력 형식을 바꿔 보고 싶을 때 (Express ↔ Direct JSON
+                ↔ 사용자 정의)
+              </li>
+            </ul>
+          </article>
+          <article class="card fw ou">
+            <h3>OpenUI 가 맞는 경우</h3>
+            <ul class="facts guide">
+              <li>
+                React 채팅 앱에 차트 · 표 · 폼 응답을 빨리 붙이고 싶을 때. 기본
+                라이브러리와 채팅 레이아웃이 들어 있습니다.
+              </li>
+              <li>
+                Slack · Teams · Discord 같은 메신저 봇 답변을 카드로 보낼 때
+              </li>
+              <li>
+                생성된 화면이 모델 왕복 없이 앱 도구(MCP)를 직접 불러 데이터를
+                채워야 할 때
+              </li>
+              <li>Vue · Svelte 앱</li>
+            </ul>
+          </article>
+        </div>
+        <p class="note">
+          출력 토큰은 둘 다 압축 DSL 을 쓰면 비슷합니다(데모 참고). 고를 때는
+          토큰보다 "DSL 을 서버에서 컴파일하고 렌더러는 JSON 만 받게 할지, 언어
+          자체를 클라이언트까지 보낼지"와 기본 컴포넌트 · 연동 생태계가 더 큰
+          차이를 만듭니다.
+        </p>
+      </section>
+
+      <section id="refs">
+        <h2><small>06 · 참고</small>자료</h2>
+        <div class="cols-2">
+          <ul class="links">
+            <li>
+              A2UI ·
+              <a href="https://github.com/a2ui-project/a2ui"
+                >github.com/a2ui-project/a2ui</a
+              >
+            </li>
+            <li>
+              <a href="https://a2ui.org/specification/v1.0-a2ui/"
+                >A2UI 프로토콜 v1.0 명세</a
+              >
+            </li>
+            <li>
+              <a href="https://a2ui.org/concepts/inference-formats/"
+                >Inference Formats (Express · Direct JSON)</a
+              >
+            </li>
+            <li>
+              <a href="https://a2ui-project.github.io/composer/"
+                >A2UI Composer</a
+              >
+            </li>
+            <li>
+              <a
+                href="https://github.com/a2ui-project/a2ui/tree/main/typescript/agents/a2ui_agent"
+                >@a2ui/agent (TypeScript Agent SDK)</a
+              >
+            </li>
+          </ul>
+          <ul class="links">
+            <li>
+              OpenUI ·
+              <a href="https://github.com/thesysdev/openui"
+                >github.com/thesysdev/openui</a
+              >
+            </li>
+            <li>
+              <a
+                href="https://github.com/thesysdev/openui/blob/main/spec/language.md"
+                >OpenUI Lang 명세 1.0</a
+              >
+            </li>
+            <li>
+              <a href="https://www.openui.com/docs/openui-lang/comparison"
+                >OpenUI 가 쓴 비교 문서</a
+              >
+            </li>
+            <li>
+              <a href="https://www.openui.com/playground">OpenUI Playground</a>
+            </li>
+            <li>
+              <a
+                href="https://github.com/thesysdev/openui/tree/main/packages/a2ui"
+                >@openuidev/a2ui (A2UI 프로파일)</a
+              >
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <footer>
+        데모는 실제 렌더러를 CDN(esm.sh · jsDelivr)에서 불러와 돌리며, LLM
+        출력은 미리 써 둔 텍스트입니다. 별 개수와 버전은 2026-12-07 기준입니다.
+        · Source:
+        <a
+          href="https://github.com/ysoftman/test_code/tree/main/test_pages/a2ui-openui-comparison"
+          >github.com/ysoftman/test_code</a
+        >
+      </footer>
+    </main>
+
+    <script>
+      (() => {
+        const root = document.documentElement;
+        const icon = document.getElementById("theme-icon");
+        const text = document.getElementById("theme-text");
+        const apply = (theme) => {
+          root.dataset.theme = theme;
+          root.dataset.openuiTheme = theme;
+          for (const el of document.querySelectorAll(".a2ui-host")) {
+            el.classList.toggle("a2ui-dark", theme === "dark");
+            el.classList.toggle("a2ui-light", theme !== "dark");
+          }
+          icon.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="${theme === "dark" ? "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" : "M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"}"/></svg>`;
+          text.textContent = theme === "dark" ? "Light" : "Dark";
+        };
+        apply(root.dataset.theme);
+        document.getElementById("theme-btn").addEventListener("click", () => {
+          const next = root.dataset.theme === "dark" ? "light" : "dark";
+          apply(next);
+          try {
+            localStorage.setItem("theme", next);
+          } catch {}
+        });
+
+        // 지금 읽는 절을 navbar 에 표시
+        const nav = document.querySelector(".section-nav");
+        const links = new Map(
+          [...nav.querySelectorAll("a")].map((a) => [
+            a.getAttribute("href").slice(1),
+            a,
+          ]),
+        );
+        const spy = new IntersectionObserver(
+          (entries) => {
+            for (const e of entries) {
+              if (!e.isIntersecting) continue;
+              const a = links.get(e.target.id);
+              if (!a) continue;
+              for (const l of links.values()) l.removeAttribute("aria-current");
+              a.setAttribute("aria-current", "true");
+              nav.scrollLeft = a.offsetLeft - nav.offsetLeft - 16;
+            }
+          },
+          { rootMargin: "-25% 0px -70% 0px" },
+        );
+        for (const id of links.keys()) spy.observe(document.getElementById(id));
+      })();
+    </script>
+
+    <script type="module">
+      // 버전을 고정한다. agent · lit · markdown-it 이 같은 web_core 인스턴스를 쓰도록 deps 도 고정
+      const WC = "@a2ui/web_core@0.17.0";
+      const CDN = {
+        openuiCss:
+          "https://cdn.jsdelivr.net/npm/@openuidev/browser-bundle@0.2.4/dist/openui-styles.css",
+        openuiJs:
+          "https://cdn.jsdelivr.net/npm/@openuidev/browser-bundle@0.2.4/dist/openui-bundle.min.js",
+        webCore: `https://esm.sh/${WC}`,
+        basicCatalog: `https://esm.sh/${WC}/catalogs/basic/v1`,
+        lit: `https://esm.sh/@a2ui/lit@0.17.0?deps=${WC}`,
+        agent: `https://esm.sh/@a2ui/agent@0.3.0?deps=${WC}`,
+        markdown: `https://esm.sh/@a2ui/markdown-it@0.2.5?deps=${WC}`,
+        catalogJson:
+          "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+        tokenizer: "https://esm.sh/gpt-tokenizer@4.1.2/encoding/o200k_base",
+      };
+
+      // ── 예제: 같은 화면을 두 형식으로 쓴 모델 출력 ─────────────────────────
+      const PRESETS = {
+        booking: {
+          openui: `root = Card([header, form])
+header = CardHeader("회의실 예약", "12월 9일 (수) 오후 2시")
+form = Form("booking", buttons, [nameField, roomField, peopleField, remindField])
+nameField = FormControl("예약자", Input("name", "이름을 입력하세요", "text", {required: true}))
+roomField = FormControl("회의실", RadioGroup("room", [small, medium, large], "small"))
+small = RadioItem("작은 방", "4명 · 모니터", "small")
+medium = RadioItem("중간 방", "8명 · 화상회의 장비", "medium")
+large = RadioItem("큰 방", "16명 · 프로젝터", "large")
+peopleField = FormControl("참석 인원", Slider("people", "discrete", 1, 16, 1, [4], "인원 수"))
+remindField = FormControl("알림", SwitchGroup("notify", [remind]))
+remind = SwitchItem("시작 10분 전 알림", "메신저로 보냅니다", "remind", true)
+buttons = Buttons([submit, cancel])
+submit = Button("예약하기", @ToAssistant("회의실 예약"), "primary")
+cancel = Button("취소", @ToAssistant("예약 취소"), "secondary")`,
+          express: `<a2ui>
+root = Card(form)
+form = Column([title, date, nameField, roomField, peopleField, remindField, buttons])
+title = Text("## 회의실 예약")
+date = Text("12월 9일 (수) 오후 2시", "caption")
+nameField = TextField("예약자", $/booking/name, "이름을 입력하세요", ?required("예약자를 입력하세요"))
+roomField = ChoicePicker("회의실", "mutuallyExclusive", [{label: "작은 방 · 4명 · 모니터", value: "small"}, {label: "중간 방 · 8명 · 화상회의 장비", value: "medium"}, {label: "큰 방 · 16명 · 프로젝터", value: "large"}], $/booking/room)
+peopleField = Slider("참석 인원", 1, 16, $/booking/people, 15)
+remindField = CheckBox("시작 10분 전 알림 (메신저)", $/booking/remind)
+buttons = Row([submit, cancel])
+submit = Button(Text("예약하기"), "primary", Event("book_room", {name: $/booking/name, room: $/booking/room, people: $/booking/people, remind: $/booking/remind}))
+cancel = Button(Text("취소"), action=Event("cancel_booking"))
+$/booking/name = ""
+$/booking/room = ["small"]
+$/booking/people = 4
+$/booking/remind = true
+</a2ui>`,
+          follow: {
+            desc: "에이전트가 인원 수를 보고 더 큰 방을 권하며 값을 바꿉니다. A2UI 는 데이터 모델만 고치면 바인딩된 입력이 따라 바뀌고, OpenUI 는 해당 문장을 다시 보냅니다.",
+            openui: `roomField = FormControl("회의실", RadioGroup("room", [small, medium, large], "medium"), "참석 인원 6명이라 중간 방을 권합니다")
+peopleField = FormControl("참석 인원", Slider("people", "discrete", 1, 16, 1, [6], "인원 수"))`,
+            express: `<a2ui>
+surface("main")
+$/booking/room = ["medium"]
+$/booking/people = 6
+</a2ui>`,
+          },
+        },
+        order: {
+          openui: `root = Card([header, status, items, actions])
+header = CardHeader("주문 A-1042", "12월 7일 결제 · 카드 일시불")
+status = TagBlock(["결제 완료", "12월 9일 도착 예정"])
+items = EntityList([line1, line2, line3], "default", {left: "상품", right: "금액"}, {left: "합계", right: "147,000원", rightVariant: "number"})
+line1 = {left: "기계식 키보드 × 1", right: "129,000원", rightVariant: "number"}
+line2 = {left: "USB-C 케이블 × 2", right: "18,000원", rightVariant: "number"}
+line3 = {left: "배송비", right: "0원", rightVariant: "number"}
+actions = Buttons([track, cancel])
+track = Button("배송 조회", @ToAssistant("배송 조회", {orderId: "A-1042"}), "primary")
+cancel = Button("주문 취소", @ToAssistant("주문 취소", {orderId: "A-1042"}), "secondary", "destructive")`,
+          express: `<a2ui>
+root = Card(body)
+body = Column([title, paidAt, status, items, total, actions])
+title = Text("## 주문 A-1042")
+paidAt = Text("12월 7일 결제 · 카드 일시불", "caption")
+status = Text(formatString("**\${/order/status}** · \${/order/eta} 도착 예정"))
+items = List(_template($/order/items, itemRow))
+itemRow = Row([itemName, itemPrice], "spaceBetween")
+itemName = Text($name)
+itemPrice = Text($price)
+total = Row([totalLabel, totalPrice], "spaceBetween")
+totalLabel = Text("**합계**")
+totalPrice = Text("**147,000원**")
+actions = Row([track, cancel])
+track = Button(Text("배송 조회"), "primary", Event("track_order", {orderId: "A-1042"}))
+cancel = Button(Text("주문 취소"), action=Event("cancel_order", {orderId: "A-1042"}))
+$/order/status = "결제 완료"
+$/order/eta = "12월 9일"
+$/order/items = [{name: "기계식 키보드 × 1", price: "129,000원"}, {name: "USB-C 케이블 × 2", price: "18,000원"}, {name: "배송비", price: "0원"}]
+</a2ui>`,
+          follow: {
+            desc: "배송이 시작돼 에이전트가 상태를 바꿉니다. A2UI 는 데이터 모델의 두 경로만 보내고, OpenUI 는 상태 태그 문장을 다시 보냅니다.",
+            openui: `status = TagBlock(["배송 중", "12월 8일 도착 예정"])`,
+            express: `<a2ui>
+surface("main")
+$/order/status = "배송 중"
+$/order/eta = "12월 8일"
+</a2ui>`,
+          },
+        },
+      };
+
+      // ── DOM ───────────────────────────────────────────────────────────────
+      const $ = (id) => document.getElementById(id);
+      const ui = {
+        status: $("status"),
+        play: $("btn-play"),
+        instant: $("btn-instant"),
+        follow: $("btn-follow"),
+        ouSrc: $("ou-src"),
+        a2Src: $("a2-src"),
+        a2SrcLabel: $("a2-src-label"),
+        a2Pipe: $("a2-pipe"),
+        ouPreview: $("ou-preview"),
+        a2Preview: $("a2-preview"),
+        wireLog: $("wire-log"),
+        wireSum: $("wire-sum"),
+      };
+      const st = {
+        preset: "booking",
+        format: "express",
+        rate: 40,
+        // 사용자가 고친 소스를 예제별로 기억
+        ouText: {},
+        exText: {},
+        run: null,
+        rendered: false,
+      };
+      const lib = { ou: null, a2: null, tok: null };
+
+      const fmtSec = (ms) => `${(ms / 1000).toFixed(1)}초`;
+      const fmtNum = (n) => n.toLocaleString("ko-KR");
+
+      // ── 의존성 불러오기 ───────────────────────────────────────────────────
+      const loadScript = (src) =>
+        new Promise((res, rej) => {
+          const s = document.createElement("script");
+          s.src = src;
+          s.onload = res;
+          s.onerror = () => rej(new Error(`불러오기 실패: ${src}`));
+          document.head.append(s);
+        });
+      const loadCss = (href) =>
+        new Promise((res, rej) => {
+          const l = document.createElement("link");
+          l.rel = "stylesheet";
+          l.href = href;
+          l.onload = res;
+          l.onerror = () => rej(new Error(`불러오기 실패: ${href}`));
+          document.head.append(l);
+        });
+
+      async function loadOpenUI() {
+        await Promise.all([loadCss(CDN.openuiCss), loadScript(CDN.openuiJs)]);
+        const O = window.__OpenUI;
+        if (!O) throw new Error("OpenUI 번들 전역(__OpenUI)이 없습니다");
+        const root = O.createRoot(ui.ouPreview);
+        return { ...O, root };
+      }
+
+      async function loadA2UI() {
+        const [core, cat, , agent, md, catalogJson] = await Promise.all([
+          import(CDN.webCore),
+          import(CDN.basicCatalog),
+          import(CDN.lit),
+          import(CDN.agent),
+          import(CDN.markdown),
+          fetch(CDN.catalogJson).then((r) => {
+            if (!r.ok) throw new Error(`카탈로그 HTTP ${r.status}`);
+            return r.json();
+          }),
+        ]);
+        // Text 의 마크다운은 Lit context 로 받는다. context 프로토콜은 이벤트라 호스트에서 바로 답한다
+        ui.a2Preview.addEventListener("context-request", (e) => {
+          if (e.context === Symbol.for("A2UIMarkdown")) {
+            e.stopPropagation();
+            e.callback(md.renderMarkdown);
+          }
+        });
+        const caps = new core.MessageProcessor([
+          cat.basicCatalog,
+        ]).getRendererCapabilities({ versions: ["1.0"] });
+        const config = new agent.CatalogConfig(
+          new agent.InMemoryCatalogProvider(catalogJson).load(),
+        );
+        const gen = new agent.A2uiGenerator([config]);
+        return {
+          core,
+          agent,
+          basicCatalog: cat.basicCatalog,
+          catalogJson,
+          catalogs: [config.catalog],
+          express: gen.createProcessor(caps),
+          direct: gen.createProcessor(
+            caps,
+            new agent.DirectJsonFormatFactory(),
+          ),
+        };
+      }
+
+      // ── 토큰 ──────────────────────────────────────────────────────────────
+      const countTokens = (text) =>
+        lib.tok ? lib.tok.encode(text).length : Math.ceil(text.length / 4);
+
+      // 토큰 단위 조각. 한글처럼 여러 바이트 글자가 토큰 경계에서 갈리면 온전한 글자가 될 때까지 묶는다
+      function tokenChunks(text) {
+        if (lib.tok) {
+          const ids = lib.tok.encode(text);
+          const out = [];
+          let buf = [];
+          for (const id of ids) {
+            buf.push(id);
+            const s = lib.tok.decode(buf);
+            if (!s.endsWith("�") || buf.length >= 8) {
+              out.push({ s, n: buf.length });
+              buf = [];
+            }
+          }
+          if (buf.length) out.push({ s: lib.tok.decode(buf), n: buf.length });
+          if (out.map((c) => c.s).join("") === text) return out;
+        }
+        return (text.match(/[\s\S]{1,4}/g) ?? []).map((s) => ({ s, n: 1 }));
+      }
+
+      // ── A2UI 형식 변환 ────────────────────────────────────────────────────
+      const blockOf = (parts) =>
+        parts.filter((p) => p.type === "a2ui").flatMap((p) => p.a2ui);
+
+      // Express 를 와이어 메시지로 컴파일한다. 렌더러에 적용하지 않는 별도 상태를 쓴다
+      function compileExpress(text) {
+        return blockOf(lib.a2.express.parseResponse(text));
+      }
+      // 후속 응답은 기존 surface 를 고치므로, 같은 상태에 본 응답을 먼저 컴파일해 둔다
+      function compileFollow(mainText, followText) {
+        const A = lib.a2;
+        const state = A.express.createState();
+        A.express.parseResponse(mainText, { state });
+        return blockOf(A.express.parseResponse(followText, { state }));
+      }
+      const currentExpress = () =>
+        st.exText[st.preset] ?? PRESETS[st.preset].express;
+
+      // 모델이 직접 쓰는 Direct JSON: 메시지 배열 하나를 <a2ui-json> 으로 감싼다.
+      // 토큰이 가장 적은 공백 없는 직렬화를 쓴다 (들여쓰기 크기는 막대 그래프에 따로 표시)
+      const toDirectJson = (msgs) =>
+        `<a2ui-json>\n${JSON.stringify(msgs)}\n</a2ui-json>`;
+
+      function a2SourceFor() {
+        const ex = currentExpress();
+        if (st.format === "express") return ex;
+        return toDirectJson(compileExpress(ex));
+      }
+      function followA2Text() {
+        const F = PRESETS[st.preset].follow;
+        if (st.format === "express") return F.express;
+        return toDirectJson(compileFollow(currentExpress(), F.express));
+      }
+
+      // ── 스트리밍 엔진 ─────────────────────────────────────────────────────
+      let ouKey = 0;
+      function makeOpenUISide(base = "") {
+        const O = lib.ou;
+        // 후속 응답은 같은 key 로 그려 사용자가 입력한 폼 상태를 유지한다
+        if (!base) ouKey++;
+        const key = ouKey;
+        const side = {
+          text: "",
+          renders: 0,
+          first: null,
+          done: null,
+          push(streaming) {
+            side.renders++;
+            const response = base ? `${base}\n${side.text}` : side.text;
+            O.root.render(
+              O.React.createElement(O.Renderer, {
+                key,
+                response,
+                library: O.openuiChatLibrary,
+                isStreaming: streaming,
+                onAction: (ev) => logEvent("ou", ev),
+                onError: (errs) => showErr("ou", errs),
+              }),
+            );
+          },
+        };
+        return side;
+      }
+
+      function makeA2UISide(renderer, proc) {
+        const A = lib.a2;
+        const stream = proc.openStream({
+          state: A.agent.RendererState.of(renderer),
+          afterRejectedBlock: "continue",
+        });
+        const side = {
+          msgs: 0,
+          first: null,
+          done: null,
+          dead: false,
+          handle(parts, t) {
+            for (const p of parts) {
+              if (p.type === "a2ui") {
+                side.msgs += p.a2ui.length;
+                if (side.first == null) side.first = t;
+                for (const m of p.a2ui) logWire(m);
+              } else if (p.type === "error") {
+                showErr("a2", p.error);
+              }
+            }
+          },
+          feed(chunk, t) {
+            if (side.dead) return;
+            try {
+              side.handle(stream.feed(chunk), t);
+            } catch (e) {
+              side.handle(e.partialResults ?? [], t);
+              showErr("a2", e);
+              side.dead = true;
+            }
+          },
+          close(t) {
+            if (side.dead) return;
+            try {
+              side.handle(stream.close(), t);
+            } catch (e) {
+              side.handle(e.partialResults ?? [], t);
+              showErr("a2", e);
+            }
+          },
+        };
+        return side;
+      }
+
+      function newA2Renderer() {
+        const A = lib.a2;
+        ui.a2Preview.replaceChildren();
+        const r = new A.core.MessageProcessor([A.basicCatalog], (action) =>
+          logEvent("a2", action),
+        );
+        r.onSurfaceCreated((s) => {
+          const el = document.createElement("a2ui-surface");
+          el.surface = s;
+          ui.a2Preview.append(el);
+        });
+        return r;
+      }
+
+      function stop() {
+        if (st.run) cancelAnimationFrame(st.run.raf);
+        st.run = null;
+      }
+
+      // 두 쪽에 같은 토큰 속도로 조각을 흘린다. follow 면 이미 그린 화면 위에 후속 응답을 보낸다
+      function play({ instant = false, follow = false } = {}) {
+        stop();
+        const P = PRESETS[st.preset];
+        let ouText, a2Text, ou, a2;
+        clearErr();
+        if (follow) {
+          ouText = P.follow.openui;
+          try {
+            a2Text = followA2Text();
+          } catch (e) {
+            showErr("a2", e);
+            return;
+          }
+          ou = makeOpenUISide(ui.ouSrc.value);
+          const proc = st.format === "express" ? lib.a2.express : lib.a2.direct;
+          a2 = makeA2UISide(st.a2Renderer, proc);
+        } else {
+          ouText = ui.ouSrc.value;
+          a2Text = ui.a2Src.value;
+          ou = makeOpenUISide();
+          ou.push(true);
+          ou.renders = 0;
+          st.a2Renderer = newA2Renderer();
+          const proc = st.format === "express" ? lib.a2.express : lib.a2.direct;
+          a2 = makeA2UISide(st.a2Renderer, proc);
+          resetWire();
+          resetStats();
+        }
+        const chunks = { ou: tokenChunks(ouText), a2: tokenChunks(a2Text) };
+        const total = {
+          ou: chunks.ou.reduce((s, c) => s + c.n, 0),
+          a2: chunks.a2.reduce((s, c) => s + c.n, 0),
+        };
+        const run = {
+          raf: 0,
+          t0: performance.now(),
+          i: { ou: 0, a2: 0 },
+          fed: { ou: 0, a2: 0 },
+        };
+        st.run = run;
+        setBusy(true);
+        // OpenUI 첫 화면: 미리보기에 글자가 처음 생긴 시점
+        const mo = new MutationObserver(() => {
+          if (ou.first == null && ui.ouPreview.textContent.trim()) {
+            ou.first = performance.now() - run.t0;
+          }
+        });
+        if (!follow)
+          mo.observe(ui.ouPreview, {
+            childList: true,
+            subtree: true,
+            characterData: true,
+          });
+
+        const step = () => {
+          if (st.run !== run) return mo.disconnect();
+          const t = performance.now() - run.t0;
+          const due = instant ? Infinity : (t / 1000) * st.rate;
+          let changed = false;
+          while (
+            run.i.ou < chunks.ou.length &&
+            run.fed.ou + chunks.ou[run.i.ou].n <= due
+          ) {
+            ou.text += chunks.ou[run.i.ou].s;
+            run.fed.ou += chunks.ou[run.i.ou].n;
+            run.i.ou++;
+            changed = true;
+          }
+          if (changed) ou.push(true);
+          if (run.i.ou === chunks.ou.length && ou.done == null) {
+            ou.push(false);
+            ou.done = t;
+          }
+          while (
+            run.i.a2 < chunks.a2.length &&
+            run.fed.a2 + chunks.a2[run.i.a2].n <= due
+          ) {
+            a2.feed(chunks.a2[run.i.a2].s, t);
+            run.fed.a2 += chunks.a2[run.i.a2].n;
+            run.i.a2++;
+          }
+          if (run.i.a2 === chunks.a2.length && a2.done == null) {
+            a2.close(t);
+            a2.done = t;
+          }
+          paintRun(follow, instant, run, total, ou, a2);
+          if (ou.done != null && a2.done != null) {
+            // 마지막 렌더 반영을 한 프레임 기다린 뒤 정리
+            requestAnimationFrame(() => {
+              if (ou.first == null && ui.ouPreview.textContent.trim())
+                ou.first = ou.done;
+              paintRun(follow, instant, run, total, ou, a2);
+              mo.disconnect();
+              if (st.run === run) st.run = null;
+              if (!follow) {
+                st.rendered = true;
+                st.followed = false;
+              } else {
+                st.followed = true;
+              }
+              setBusy(false);
+            });
+            return;
+          }
+          run.raf = requestAnimationFrame(step);
+        };
+        step();
+      }
+
+      function paintRun(follow, instant, run, total, ou, a2) {
+        const pct = (a, b) => `${b ? Math.min(100, (a / b) * 100) : 0}%`;
+        $("ou-bar").style.width = pct(run.fed.ou, total.ou);
+        $("a2-bar").style.width = pct(run.fed.a2, total.a2);
+        $("ou-count").textContent =
+          `${fmtNum(run.fed.ou)} / ${fmtNum(total.ou)} 토큰`;
+        $("a2-count").textContent =
+          `${fmtNum(run.fed.a2)} / ${fmtNum(total.a2)} 토큰`;
+        if (follow) return;
+        // 바로 그리기는 시간을 재지 않는다
+        const sec = (v) =>
+          instant ? "바로 그림" : v != null ? fmtSec(v) : "—";
+        $("ou-first").textContent = sec(ou.first);
+        $("a2-first").textContent = sec(a2.first);
+        $("ou-done").textContent = sec(ou.done);
+        $("a2-done").textContent = sec(a2.done);
+        $("ou-renders").textContent = `${fmtNum(ou.renders)}회`;
+        $("a2-msgs").textContent = `${fmtNum(a2.msgs)}개`;
+      }
+
+      function resetStats() {
+        for (const id of [
+          "ou-first",
+          "a2-first",
+          "ou-done",
+          "a2-done",
+          "ou-renders",
+          "a2-msgs",
+        ]) {
+          $(id).textContent = "—";
+        }
+      }
+
+      function setBusy(busy) {
+        ui.play.textContent = busy ? "↻ 처음부터 다시" : "▶ 스트리밍 재생";
+        ui.follow.disabled = busy || !st.rendered || st.followed;
+      }
+
+      // ── 로그 · 오류 ───────────────────────────────────────────────────────
+      let wireCount = 0;
+      let wireBytes = 0;
+      const WIRE_KEEP = 60;
+      function resetWire() {
+        wireCount = 0;
+        wireBytes = 0;
+        ui.wireLog.replaceChildren();
+        ui.wireSum.textContent = "없음";
+      }
+      function logWire(m) {
+        const json = JSON.stringify(m);
+        wireCount++;
+        wireBytes += new TextEncoder().encode(json).length;
+        const kind = Object.keys(m).find((k) => k !== "version") ?? "?";
+        const li = document.createElement("li");
+        const b = document.createElement("b");
+        b.textContent = `#${wireCount} ${kind}`;
+        li.append(b, document.createTextNode(` ${json}`));
+        ui.wireLog.prepend(li);
+        while (ui.wireLog.children.length > WIRE_KEEP)
+          ui.wireLog.lastChild.remove();
+        ui.wireSum.textContent = `${fmtNum(wireCount)}개 · ${fmtNum(wireBytes)} B${wireCount > WIRE_KEEP ? ` · 최근 ${WIRE_KEEP}개만 표시` : ""}`;
+      }
+
+      function logEvent(side, ev) {
+        const list = $(side === "ou" ? "ev-ou" : "ev-a2");
+        list.querySelector(".empty")?.remove();
+        const li = document.createElement("li");
+        const time = new Date().toTimeString().slice(0, 8);
+        let body;
+        try {
+          body = JSON.stringify(ev, null, 1);
+        } catch {
+          body = String(ev);
+        }
+        li.textContent = `${time}  ${body}`;
+        list.prepend(li);
+        while (list.children.length > 20) list.lastChild.remove();
+      }
+
+      function errText(e) {
+        if (Array.isArray(e)) return e.map(errText).join("\n");
+        if (!e) return "";
+        const code = e.code ? `[${e.code}] ` : "";
+        return `${code}${e.message ?? String(e)}`;
+      }
+      function showErr(side, e) {
+        const text = errText(e);
+        const el = $(side === "ou" ? "ou-err" : "a2-err");
+        if (!text) return;
+        el.hidden = false;
+        el.textContent = text;
+      }
+      function clearErr() {
+        for (const id of ["ou-err", "a2-err"]) {
+          $(id).hidden = true;
+          $(id).textContent = "";
+        }
+      }
+
+      // ── 소스 · 예제 · 형식 ─────────────────────────────────────────────────
+      function loadSources() {
+        const P = PRESETS[st.preset];
+        ui.ouSrc.value = st.ouText[st.preset] ?? P.openui;
+        const direct = st.format === "direct";
+        ui.a2Src.classList.toggle("wrap", direct);
+        if (direct && !lib.a2) {
+          ui.a2Src.value =
+            "A2UI Agent SDK 를 불러오면 Express 를 컴파일해 채웁니다.";
+        } else {
+          try {
+            ui.a2Src.value = a2SourceFor();
+          } catch (e) {
+            ui.a2Src.value = "";
+            showErr("a2", e);
+          }
+        }
+        ui.a2SrcLabel.textContent = direct
+          ? "모델 출력 (Direct JSON) — 와이어 메시지를 모델이 직접 씀. Express 에서 컴파일해 만든 값이며, 고치면 이 형식으로 재생"
+          : "모델 출력 (Express) — 서버의 Agent SDK 가 와이어 JSON 으로 컴파일";
+        ui.a2Pipe.innerHTML = direct
+          ? "<span>모델 출력</span><code>Direct JSON</code><i>→</i><code>@a2ui/agent</code><span>문자열 보정 · 검증</span><i>→</i><span>와이어 JSON</span><i>→</i><code>a2ui-surface</code><span>(Lit)</span>"
+          : "<span>모델 출력</span><code>Express</code><i>→</i><code>@a2ui/agent</code><span>컴파일 · 검증</span><i>→</i><span>와이어 JSON</span><i>→</i><code>a2ui-surface</code><span>(Lit)</span>";
+        paintFollow();
+        updateBars();
+        $("ou-count").textContent =
+          `${fmtNum(countTokens(ui.ouSrc.value))} 토큰`;
+        $("a2-count").textContent =
+          `${fmtNum(countTokens(ui.a2Src.value))} 토큰`;
+        $("ou-bar").style.width = "0";
+        $("a2-bar").style.width = "0";
+      }
+
+      function paintFollow() {
+        const F = PRESETS[st.preset].follow;
+        $("follow-desc").textContent = F.desc;
+        $("fu-ou").textContent = F.openui;
+        let a2 = F.express;
+        if (lib.a2 && st.format === "direct") {
+          try {
+            a2 = followA2Text();
+          } catch (e) {
+            a2 = `컴파일 실패: ${errText(e)}`;
+          }
+        }
+        $("fu-a2").textContent = a2;
+        $("fu-ou-count").textContent = `${fmtNum(countTokens(F.openui))} 토큰`;
+        $("fu-a2-count").textContent = `${fmtNum(countTokens(a2))} 토큰`;
+      }
+
+      function bars(el, rows) {
+        const max = Math.max(1, ...rows.map((r) => r.v ?? 0));
+        el.replaceChildren(
+          ...rows.map((r) => {
+            const row = document.createElement("div");
+            row.className = `bar-row ${r.c}`;
+            const lbl = document.createElement("div");
+            lbl.className = "lbl";
+            lbl.textContent = r.label;
+            if (r.sub) {
+              const s = document.createElement("small");
+              s.textContent = r.sub;
+              lbl.append(s);
+            }
+            const track = document.createElement("div");
+            track.className = "track";
+            const i = document.createElement("i");
+            track.append(i);
+            const val = document.createElement("div");
+            val.className = "val";
+            val.textContent = r.v == null ? "—" : `${fmtNum(r.v)}`;
+            row.append(lbl, track, val);
+            requestAnimationFrame(() => {
+              i.style.width = `${r.v == null ? 0 : (r.v / max) * 100}%`;
+            });
+            return row;
+          }),
+        );
+      }
+
+      let barsTimer = 0;
+      function updateBars() {
+        clearTimeout(barsTimer);
+        barsTimer = setTimeout(() => {
+          const ouText = ui.ouSrc.value;
+          const exText = currentExpress();
+          let wire = null;
+          let pretty = null;
+          let wireErr = "";
+          if (lib.a2) {
+            try {
+              const msgs = compileExpress(exText);
+              wire = countTokens(JSON.stringify(msgs));
+              pretty = countTokens(JSON.stringify(msgs, null, 2));
+            } catch (e) {
+              wireErr = "Express 컴파일 실패";
+            }
+          }
+          const est = lib.tok ? "" : " (추정)";
+          bars($("bars-out"), [
+            {
+              c: "ou",
+              label: "OpenUI Lang",
+              sub: `모델 출력 = 와이어${est}`,
+              v: countTokens(ouText),
+            },
+            {
+              c: "a2",
+              label: "A2UI Express",
+              sub: `모델 출력${est}`,
+              v: countTokens(exText),
+            },
+            {
+              c: "wire",
+              label: "A2UI 와이어 JSON",
+              sub: wireErr || `공백 없이 · 렌더러가 받는 것${est}`,
+              v: wire,
+            },
+            {
+              c: "wire",
+              label: "A2UI 와이어 JSON",
+              sub: wireErr || `2칸 들여쓰기 · 모델이 흔히 쓰는 모양${est}`,
+              v: pretty,
+            },
+          ]);
+        }, 250);
+      }
+
+      function updatePromptBars() {
+        const O = lib.ou;
+        const A = lib.a2;
+        const ouN = O
+          ? Object.keys(O.openuiChatLibrary.toSpec().components ?? {}).length
+          : null;
+        const a2N = A
+          ? Object.keys(A.catalogJson.components ?? {}).length
+          : null;
+        bars($("bars-prompt"), [
+          {
+            c: "ou",
+            label: "OpenUI 채팅 라이브러리",
+            sub: ouN ? `컴포넌트 ${ouN}종 · library.prompt()` : "",
+            v: O ? countTokens(O.openuiChatLibrary.prompt()) : null,
+          },
+          {
+            c: "a2",
+            label: "A2UI Express",
+            sub: a2N ? `Basic Catalog ${a2N}종` : "",
+            v: A ? countTokens(A.express.promptSnippet) : null,
+          },
+          {
+            c: "wire",
+            label: "A2UI Direct JSON",
+            sub: a2N ? `Basic Catalog ${a2N}종 + 메시지 스키마` : "",
+            v: A ? countTokens(A.direct.promptSnippet) : null,
+          },
+        ]);
+      }
+
+      function setSeg(id, v) {
+        for (const b of $(id).querySelectorAll("button")) {
+          b.setAttribute("aria-pressed", String(b.dataset.v === v));
+        }
+      }
+      function onSeg(id, fn) {
+        $(id).addEventListener("click", (e) => {
+          const b = e.target.closest("button");
+          if (!b) return;
+          setSeg(id, b.dataset.v);
+          fn(b.dataset.v);
+        });
+      }
+
+      onSeg("seg-preset", (v) => {
+        stop();
+        st.preset = v;
+        st.rendered = false;
+        st.followed = false;
+        setBusy(false);
+        loadSources();
+        if (ready()) play({ instant: true });
+      });
+      onSeg("seg-format", (v) => {
+        stop();
+        st.format = v;
+        st.rendered = false;
+        st.followed = false;
+        setBusy(false);
+        loadSources();
+        if (ready()) play({ instant: true });
+      });
+      onSeg("seg-rate", (v) => {
+        st.rate = Number(v);
+      });
+
+      ui.ouSrc.addEventListener("input", () => {
+        st.ouText[st.preset] = ui.ouSrc.value;
+        $("ou-count").textContent =
+          `${fmtNum(countTokens(ui.ouSrc.value))} 토큰`;
+        updateBars();
+      });
+      ui.a2Src.addEventListener("input", () => {
+        if (st.format === "express") st.exText[st.preset] = ui.a2Src.value;
+        $("a2-count").textContent =
+          `${fmtNum(countTokens(ui.a2Src.value))} 토큰`;
+        updateBars();
+      });
+
+      const ready = () => lib.ou && lib.a2;
+      ui.play.addEventListener("click", () => play());
+      ui.instant.addEventListener("click", () => play({ instant: true }));
+      ui.follow.addEventListener("click", () => play({ follow: true }));
+
+      // ── 시작 ──────────────────────────────────────────────────────────────
+      const parts = { ou: "…", a2: "…", tok: "…" };
+      const paintStatus = () => {
+        ui.status.innerHTML = `OpenUI <b>${parts.ou}</b> · A2UI <b>${parts.a2}</b> · 토크나이저 <b>${parts.tok}</b>`;
+      };
+      paintStatus();
+      loadSources();
+
+      const tasks = [
+        loadOpenUI().then(
+          (v) => ((lib.ou = v), (parts.ou = "준비됨")),
+          (e) => (
+            (parts.ou = `<span class="bad">실패</span>`),
+            console.error(e)
+          ),
+        ),
+        loadA2UI().then(
+          (v) => ((lib.a2 = v), (parts.a2 = "준비됨")),
+          (e) => (
+            (parts.a2 = `<span class="bad">실패</span>`),
+            console.error(e)
+          ),
+        ),
+        import(CDN.tokenizer).then(
+          (v) => ((lib.tok = v), (parts.tok = "o200k_base")),
+          (e) => (
+            (parts.tok = `<span class="bad">실패 · 글자 수로 추정</span>`),
+            console.error(e)
+          ),
+        ),
+      ];
+      for (const t of tasks) t.then(paintStatus);
+      await Promise.allSettled(tasks);
+      paintStatus();
+      loadSources();
+      updatePromptBars();
+      if (ready()) {
+        ui.play.disabled = false;
+        ui.instant.disabled = false;
+        play({ instant: true });
+      }
+    </script>
+  </body>
+</html>
