@@ -1,0 +1,420 @@
+/* TLS 1.3 편 스테이지. 모든 selector 는 .tls 아래로 스코프하고 값은 theme.css 의 변수를 쓴다.
+   스테이지 규칙상 transition · animation 은 쓰지 않는다. 움직임은 stage.js 가 t 로 계산해 넣는다. */
+
+/* 요소 상자(끝점 머리 · 메시지 칩 · 아래 상자와 그 안의 카드 · secret 칸 · transcript 칸)의 테두리 굵기 ·
+   종류 색 · 강조 배경은 kit 의 .xk-box 와 putBox 가 정한다 (kit/README.md "박스"). 종류 색은 stage.js 의
+   KIND 표에 있다. 여기서는 자리와 안쪽 여백만 정한다. 테두리가 굵어진 만큼(--xk-box-grow) 안쪽 여백을
+   줄여서, 상자의 바깥 크기와 글자 자리는 얇은 테두리 때와 같다. 작은 상자는 모서리를 --xk-radius-sm 으로 둔다 */
+.tls .xk-box.tls-head,
+.tls .xk-box.tls-chip,
+.tls .xk-box.tls-card,
+.tls .xk-box.tls-secret,
+.tls .xk-box.tls-cell-box {
+  border-radius: var(--xk-radius-sm);
+}
+
+.tls .tls-canvas {
+  pointer-events: none;
+}
+
+/* ---------- 머리 줄: client · 공개된 길 · server ---------- */
+/* 이름(28px)은 왼쪽, 지금 가진 것(22px)은 오른쪽. 테두리 색 · 배경색은 stage.js 의 putBox 가 넣는다 */
+.tls .tls-head {
+  position: absolute;
+  top: 0;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: var(--xk-box-pad-thick);
+  white-space: nowrap;
+}
+.tls .tls-head-name {
+  color: var(--xk-fg);
+  font-size: var(--xk-size-body);
+  line-height: var(--tls-l1);
+}
+.tls .tls-head-note {
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+}
+
+/* ---------- 메시지 줄 ---------- */
+/* 한 줄 = 보내는 쪽 칩 + 길(화살표와 평문 · 암호문 표시) + 받는 쪽이 하는 일.
+   칩과 메모는 길 쪽으로 붙인다 (왼쪽 칸은 오른쪽 정렬, 오른쪽 칸은 왼쪽 정렬) */
+.tls .tls-scene {
+  position: absolute;
+  inset: 0;
+}
+.tls .tls-row {
+  position: absolute;
+  left: 0;
+}
+.tls .tls-cell {
+  position: absolute;
+  top: 0;
+  display: flex;
+  align-items: center;
+  height: 100%;
+  white-space: nowrap;
+}
+.tls .tls-cell.is-l {
+  justify-content: flex-end;
+}
+.tls .tls-cell.is-w {
+  justify-content: center;
+}
+.tls .tls-cell.is-w.is-from {
+  justify-content: flex-start;
+}
+/* 메시지 칩: 아직 보내지 않은 것은 회색 점선(예정), 보낸 것은 종류 색 실선이다. 색만으로 구분하지 않도록
+   테두리 모양과 글자 밝기도 다르다. 테두리 색 · 배경색 · 바탕은 stage.js 의 putBox 가 넣는다 */
+.tls .tls-chip {
+  flex: none;
+  padding: var(--xk-box-pad-thick);
+  font-size: var(--xk-size-small);
+  line-height: var(--tls-chip-line);
+  white-space: nowrap;
+}
+.tls .xk-box.tls-chip {
+  border-style: dashed;
+}
+.tls .xk-box.tls-chip.is-sent {
+  border-style: solid;
+}
+.tls .tls-chip-name {
+  color: var(--xk-dim);
+}
+.tls .tls-chip.is-sent .tls-chip-name {
+  color: var(--xk-fg);
+}
+.tls .tls-chip-ext {
+  color: var(--xk-dim);
+}
+/* 01 의 평문 메시지는 큰 글자(28px)로 쓴다 */
+.tls .tls-chip.is-big {
+  font-size: var(--xk-size-body);
+  line-height: var(--tls-l1);
+}
+.tls .tls-chip.is-big .tls-chip-name {
+  color: var(--xk-fg);
+}
+/* 받는 쪽이 하는 일. 읽어야 하는 설명이라 dim 이다. 확인이 끝나면 ✓(green), 위험이면 ✗(red)가 붙는다 */
+.tls .tls-note {
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+}
+.tls .tls-ok {
+  margin-left: 1ch;
+  color: var(--xk-green);
+  font-size: var(--xk-size-small);
+}
+.tls .tls-ok.is-bad {
+  color: var(--xk-red);
+}
+/* 길 위에서 보이는 모습: 평문(blue, 그대로 읽힌다) · 암호문(dim). 바탕을 깔아 뒤의 화살표 선을 가린다 */
+.tls .tls-tag {
+  padding: 0 var(--xk-gap);
+  background: var(--xk-bg);
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+}
+.tls .tls-tag.is-plain {
+  color: var(--xk-blue);
+}
+
+/* 06: 첫 접속의 끝(NewSessionTicket 줄)과 다음 접속 사이의 구분선. 선이 두 줄 사이 틈을 지나고 이름은 오른쪽 끝에 선다 */
+.tls .tls-next {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: var(--xk-gap);
+  pointer-events: none;
+}
+.tls .tls-next-line {
+  flex: 1 1 0;
+  height: var(--xk-border);
+  background: var(--xk-line-strong);
+}
+.tls .tls-next-name {
+  flex: none;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: var(--tls-l2);
+  white-space: nowrap;
+}
+
+/* 01: 위험의 이름(28px)과 그 아래 설명(22px). 이름은 메시지가 공격자를 지나는 순간 red 가 된다 */
+.tls .tls-threat-name {
+  padding: 0 var(--xk-gap);
+  background: var(--xk-bg);
+  color: var(--xk-dim);
+  font-size: var(--xk-size-body);
+  line-height: var(--tls-l1);
+}
+.tls .tls-threat-sub {
+  position: absolute;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: var(--tls-l2);
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* ---------- 아래 상자: 단계마다 내용이 바뀐다 ---------- */
+/* 제목은 kit 의 .xk-pane-title 을 그대로 써서 윗선 위에 얹는다. 안쪽 여백은 --xk-box-pad-thick 이고
+   위쪽만 제목의 아래 절반(--tls-title-gap, stage.js 가 넣는다)을 비운다 */
+.tls .tls-panel {
+  position: absolute;
+  left: 0;
+}
+.tls .tls-layer {
+  position: absolute;
+  top: calc(var(--tls-title-gap) - var(--xk-box-grow));
+  right: var(--xk-box-pad-thick-x);
+  bottom: var(--xk-box-pad-thick-y);
+  left: var(--xk-box-pad-thick-x);
+  font-size: var(--xk-size-small);
+  white-space: nowrap;
+}
+.tls .tls-dim {
+  color: var(--xk-dim);
+}
+.tls .tls-fg {
+  color: var(--xk-fg);
+}
+.tls .tls-green {
+  color: var(--xk-green);
+}
+.tls .tls-red {
+  color: var(--xk-red);
+}
+.tls .tls-blue {
+  color: var(--xk-blue);
+}
+.tls .tls-cyan {
+  color: var(--xk-cyan);
+}
+.tls .tls-yellow {
+  color: var(--xk-yellow);
+}
+
+/* 카드 셋 + 한 줄 (01 의 위험 → 성질, 06 의 0-RTT 의 대가). 세로 가운데에 모아 위아래 빈 띠를 같게 둔다 */
+.tls .tls-layer.is-cards {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--tls-cards-gap);
+}
+/* 카드는 제 내용 폭만큼만 차지하고(오른쪽에 빈 띠를 남기지 않는다), 남는 폭은 카드 사이에 고르게 둔다 */
+.tls .tls-cards {
+  display: flex;
+  justify-content: space-between;
+}
+.tls .tls-card {
+  flex: none;
+  padding: var(--xk-box-pad-thick);
+}
+.tls .tls-card-title {
+  color: var(--xk-fg);
+  font-size: var(--xk-size-body);
+  line-height: var(--tls-l1);
+}
+.tls .tls-card-text {
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: var(--tls-l2);
+}
+.tls .tls-line {
+  color: var(--xk-fg);
+  font-size: var(--xk-size-body);
+  line-height: var(--tls-l1);
+}
+.tls .tls-line-small {
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: var(--tls-l2);
+}
+
+/* 02: 작은 수 Diffie-Hellman. 세 칸이 위의 메시지 줄(client · 길 · server)과 같은 자리에 선다 */
+.tls .tls-dh-col {
+  position: absolute;
+  top: 0;
+}
+.tls .tls-dh-line {
+  display: flex;
+  align-items: baseline;
+  gap: 1ch;
+  height: var(--tls-dh-line);
+  line-height: var(--tls-dh-line);
+}
+.tls .tls-dh-col.is-w .tls-dh-line {
+  justify-content: center;
+}
+.tls .tls-dh-label {
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+}
+.tls .tls-dh-value {
+  color: var(--xk-fg);
+  font-size: var(--xk-size-body);
+}
+.tls .tls-dh-value.is-small {
+  font-size: var(--xk-size-small);
+}
+/* 지수는 위첨자로 쓴다. 줄 높이를 늘리지 않게 한다 */
+.tls .tls-layer sup {
+  font-size: 0.7em;
+  line-height: 0;
+}
+.tls .tls-dh-foot {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  color: var(--xk-dim);
+  line-height: var(--tls-l2);
+  text-align: center;
+}
+
+/* 03 · 06: secret 이 이어지는 그림. 칸의 자리와 폭은 stage.js 가 넣는다 (화살표를 canvas 가 같은 좌표로 그린다) */
+.tls .tls-secret {
+  position: absolute;
+  padding: var(--xk-box-pad-thick);
+  color: var(--xk-fg);
+  font-size: var(--xk-size-body);
+  line-height: var(--tls-l1);
+  text-align: center;
+}
+.tls .tls-secret.is-key {
+  font-size: var(--xk-size-small);
+  line-height: var(--tls-key-line);
+}
+/* 이 접속에서 쓰이지 않는 key 칸은 물러난 상자다: 테두리는 stage.js 가 faint 실선으로 넣고 글자는 dim 으로 낮춘다
+   (점선은 아직 정해지지 않은 것에만 쓴다) */
+.tls .tls-secret.is-off {
+  color: var(--xk-dim);
+}
+.tls .tls-secret-sub {
+  color: var(--xk-dim);
+}
+.tls .tls-label {
+  position: absolute;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: var(--tls-label-line);
+}
+.tls .tls-label.is-center {
+  text-align: center;
+}
+
+/* 04: transcript 칸과 그 아래 두 줄 (서명 · HMAC 이 덮는 범위) */
+.tls .tls-cell-box {
+  position: absolute;
+  top: 0;
+  padding: var(--xk-box-pad-thick);
+  color: var(--xk-fg);
+  font-size: var(--xk-size-small);
+  line-height: var(--tls-chip-line);
+  text-align: center;
+}
+.tls .tls-fx {
+  position: absolute;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: var(--tls-l2);
+}
+.tls .tls-fx-name {
+  color: var(--xk-fg);
+}
+
+/* 05: 왕복 수 비교. 선은 canvas 가 그리고 글자만 여기 둔다 */
+.tls .tls-rtt-name {
+  position: absolute;
+  color: var(--xk-fg);
+  font-size: var(--xk-size-body);
+  line-height: var(--tls-l1);
+}
+.tls .tls-rtt-sub {
+  position: absolute;
+  font-size: var(--xk-size-small);
+  line-height: var(--tls-l2);
+}
+.tls .tls-rtt-text {
+  position: absolute;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: var(--tls-label-line);
+  text-align: center;
+}
+.tls .tls-rtt-data {
+  position: absolute;
+  color: var(--xk-green);
+  font-size: var(--xk-size-small);
+  text-align: center;
+}
+
+/* ---------- side: 실제 출력(코드 창)과 로그 ---------- */
+/* [코드 창 + 로그] 한 벌(.tls-deck)이 side 를 꽉 채운다. 코드 창은 fit 높이(flex: none), 로그는 남은 높이,
+   둘 사이는 구획선 하나이고 로그 제목이 그 선에 얹힌다.
+   로그는 첫 항목과 함께 나타나므로, side 의 바깥 테두리는 투명하게 두고 테두리를 두 상자가 나눠 그린다:
+   코드 창은 네 변(아랫변이 구획선), 로그는 왼 · 오른 · 아래 변. 벌은 side 테두리 자리까지 덮어서 두 상자의
+   바깥선이 side 테두리와 같은 자리에 온다 */
+.tls .xk-side {
+  border-color: transparent;
+}
+.tls .tls-deck {
+  position: absolute;
+  inset: calc(var(--xk-border) * -1);
+  display: flex;
+  flex-direction: column;
+}
+.tls .tls-deck > .xk-code {
+  flex: none;
+  padding-bottom: var(--xk-pane-title-gap);
+}
+.tls .tls-deck > .xk-log {
+  flex: 1 1 0;
+  min-height: 0;
+  border-top: 0;
+  border-radius: 0 0 var(--xk-radius) var(--xk-radius);
+}
+
+/* ---------- 07 정리 ---------- */
+.tls .tls-recap {
+  position: absolute;
+}
+.tls .tls-recap-title {
+  color: var(--xk-dim);
+  font-size: var(--xk-size-body);
+  line-height: 1.4;
+}
+.tls .tls-recap-title + .tls-recap-item {
+  margin-top: 4px;
+}
+.tls .tls-recap-item + .tls-recap-title {
+  margin-top: var(--tls-recap-gap);
+}
+.tls .tls-recap-item {
+  display: grid;
+  grid-template-columns: 1.5em minmax(0, 1fr);
+  color: var(--xk-fg);
+  font-size: var(--xk-size-caption);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.tls .tls-good .tls-recap-mark {
+  color: var(--xk-green);
+}
+.tls .tls-bad .tls-recap-mark {
+  color: var(--xk-red);
+}
+.tls .tls-info .tls-recap-mark {
+  color: var(--xk-dim);
+}
+.tls .tls-recap-foot {
+  margin-top: var(--tls-recap-gap);
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: 1.4;
+  white-space: nowrap;
+}

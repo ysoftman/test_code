@@ -1,0 +1,251 @@
+/* Container 편 스테이지. 모든 selector 는 .ctr 아래로 스코프하고 값은 theme.css 의 변수를 쓴다.
+   스테이지 규칙상 transition · animation 은 쓰지 않는다. 움직임은 stage.js 와 장면 모듈(s1 ~ s6)이 t 로 계산해 넣는다.
+   요소 상자의 테두리 굵기 · 색 · 강조 배경색은 kit 의 .xk-box 와 putBox 가 정한다 (kit/README.md "박스").
+   종류 색은 stage.js 의 KIND 표에 있다. 줄 높이(--ctr-line1 · --ctr-line2)와 제목 자리(--ctr-title-gap)는
+   stage.js 가 세로 배치에 쓰는 값과 같게 넣는다 */
+
+/* ---------- 공통 ---------- */
+.ctr .ctr-scene {
+  position: absolute;
+  inset: 0;
+}
+/* 요소 상자. 자리와 크기는 장면 모듈이 넣는다 */
+.ctr .ctr-box {
+  position: absolute;
+}
+/* 한 줄 · 두 줄 상자 (process, kernel, 파일 칸). 테두리가 굵어진 만큼 안쪽 여백을 줄인다 */
+.ctr .ctr-chip {
+  padding: var(--xk-box-pad-thick);
+  border-radius: var(--xk-radius-sm);
+  color: var(--xk-fg);
+  font-size: var(--xk-size-body);
+  line-height: var(--ctr-line1);
+  white-space: nowrap;
+}
+.ctr .ctr-pre {
+  white-space: pre;
+}
+.ctr .ctr-l2 {
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: var(--ctr-line2);
+}
+/* 바닥에 깔리는 넓은 상자(hypervisor · kernel)는 글자를 가운데에 둔다 */
+.ctr .ctr-bar {
+  border-radius: var(--xk-radius);
+  text-align: center;
+}
+/* 상자 밖의 보조 문구. 읽어야 하는 글자라 dim 이상이다 */
+.ctr .ctr-note {
+  position: absolute;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-body);
+  line-height: var(--ctr-line1);
+  white-space: nowrap;
+}
+.ctr .ctr-small {
+  font-size: var(--xk-size-small);
+  line-height: var(--ctr-line2);
+}
+.ctr .ctr-center {
+  text-align: center;
+}
+.ctr .ctr-right {
+  text-align: right;
+}
+/* 빈 자리 표시. 요소가 아니라 장식이라 얇은 faint 점선이다 (kit/README.md "박스 · 모양") */
+.ctr .ctr-slot {
+  position: absolute;
+  border: var(--xk-border) dashed var(--xk-faint);
+  border-radius: var(--xk-radius-sm);
+}
+
+/* ---------- 01 ---------- */
+/* 카드: 윗선에 제목, 안에 세 줄. 줄 높이(--ctr-card-line)는 s1 이 카드 높이를 셋으로 나눠 넣는다 */
+.ctr .ctr-card {
+  padding: calc(var(--ctr-title-gap) - var(--xk-box-grow))
+    var(--xk-box-pad-thick-x) var(--xk-box-pad-thick-y);
+  font-size: var(--xk-size-body);
+  line-height: var(--ctr-card-line);
+  white-space: nowrap;
+}
+
+/* ---------- 02 ---------- */
+/* namespace 안에서 보이지 않는 process 자리: 왼쪽에 흐린 이름, 오른쪽에 판정 */
+.ctr .ctr-slot-text {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 var(--xk-box-pad-x);
+  font-size: var(--xk-size-body);
+  line-height: calc(var(--ctr-line1) + 2 * var(--xk-box-pad-y));
+  white-space: nowrap;
+}
+/* namespace 칸: 이름(28px) · flag · 가르는 것(22px). 줄 높이(--ctr-ns-line)는 s2 가 칸 높이를 셋으로 나눠 넣는다 */
+.ctr .ctr-ns {
+  padding: var(--xk-box-pad-thick);
+  border-radius: var(--xk-radius-sm);
+  font-size: var(--xk-size-small);
+  line-height: var(--ctr-ns-line);
+  white-space: nowrap;
+}
+.ctr .ctr-ns-name {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: var(--xk-size-body);
+}
+.ctr .ctr-ns-made {
+  color: var(--xk-green);
+  font-size: var(--xk-size-small);
+}
+/* 예외가 있는 칸의 각주 (time 칸의 "clone() 은 안 됨") */
+.ctr .ctr-ns-tag {
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+}
+
+/* ---------- 03 ---------- */
+/* cgroup directory 안의 파일 한 줄: 이름과 값(오른쪽), 그 아래 작은 설명 */
+.ctr .ctr-file {
+  position: absolute;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: var(--xk-gap);
+  color: var(--xk-fg);
+  font-size: var(--xk-size-body);
+  line-height: var(--ctr-line1);
+  white-space: nowrap;
+}
+.ctr .ctr-file-value {
+  color: var(--xk-dim);
+  text-align: right;
+}
+.ctr .ctr-file-desc {
+  grid-column: 1 / -1;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: var(--ctr-line2);
+}
+/* 한 줄의 왼쪽 글자와 오른쪽 꼬리표 */
+.ctr .ctr-split {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--xk-gap);
+}
+/* 범례. 표본은 canvas 막대의 칠과 같은 색 · 무늬다 */
+.ctr .ctr-legend {
+  display: flex;
+  justify-content: flex-end;
+  gap: calc(2 * var(--xk-gap));
+}
+.ctr .ctr-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.ctr .ctr-swatch {
+  width: 22px;
+  height: 14px;
+  border: var(--xk-border) solid currentColor;
+}
+.ctr .ctr-swatch-run {
+  background: color-mix(in srgb, var(--xk-green) 60%, transparent);
+  color: var(--xk-green);
+}
+.ctr .ctr-swatch-wait {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--xk-yellow) 0 2px,
+    transparent 2px 7px
+  );
+  color: var(--xk-yellow);
+}
+
+/* ---------- 04 ---------- */
+/* 층 이름과 설명 (상자 안 왼쪽). 이름의 빈칸 두 개를 그대로 둔다 */
+.ctr .ctr-label {
+  position: absolute;
+  color: var(--xk-fg);
+  font-size: var(--xk-size-body);
+  line-height: var(--ctr-line1);
+  white-space: pre;
+}
+/* 빈 칸 가운데의 판정 글자 */
+.ctr .ctr-slot-mid {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  white-space: nowrap;
+}
+.ctr .ctr-slot-off > span {
+  margin-left: 120px;
+}
+
+/* ---------- 05 ---------- */
+/* config.json 한 줄. 줄 높이는 s5 가 카드 높이를 줄 수로 나눠 넣는다 */
+.ctr .ctr-cfg {
+  position: absolute;
+  font-size: var(--xk-size-small);
+  white-space: pre;
+}
+
+/* ---------- 06 ---------- */
+/* 정리 표 한 줄: 이름 · 하는 일 · 수단 */
+.ctr .ctr-recap {
+  display: grid;
+  grid-template-columns: 190px 330px 1fr;
+}
+
+/* ---------- 글자색 ---------- */
+/* 위의 부품 규칙과 같은 요소에 함께 붙으므로 맨 뒤에 둔다 (같은 명시도에서는 뒤의 규칙이 이긴다) */
+.ctr .ctr-fg {
+  color: var(--xk-fg);
+}
+.ctr .ctr-dim {
+  color: var(--xk-dim);
+}
+.ctr .ctr-faint {
+  color: var(--xk-faint);
+}
+/* 의미색. 편 안에서 뜻이 늘 같다: blue 내가 적어 넣는 명령 · 값, cyan 경로 · 저장소 · 흐름, green 그대로 · 시작됨 · 찾음,
+   yellow 기다림 · 옮기는 중, red 죽음 · 가림 · 한계 */
+.ctr .ctr-good {
+  color: var(--xk-green);
+}
+.ctr .ctr-bad {
+  color: var(--xk-red);
+}
+.ctr .ctr-warn {
+  color: var(--xk-yellow);
+}
+.ctr .ctr-info {
+  color: var(--xk-blue);
+}
+.ctr .ctr-path {
+  color: var(--xk-cyan);
+}
+/* 지금 봐야 할 글자. 색이 있으므로 kit 의 xk-glow 처럼 제 색으로 빛난다 (세기는 --xk-glow-k) */
+.ctr .ctr-hot {
+  --xk-glow-e: calc(var(--xk-glow) * var(--xk-glow-k, 1));
+  --xk-glow-r: calc(var(--xk-glow-sm) * var(--xk-glow-e));
+  --xk-glow-c: color-mix(
+    in srgb,
+    currentColor calc(min(1, var(--xk-glow-alpha) * var(--xk-glow-e)) * 100%),
+    transparent
+  );
+  color: var(--xk-accent);
+  text-shadow:
+    0 0 calc(var(--xk-glow-r) * var(--xk-glow-core)) var(--xk-glow-c),
+    0 0 var(--xk-glow-r) var(--xk-glow-c);
+}
+.ctr .ctr-kind-violet {
+  color: var(--xk-violet);
+}
+.ctr .ctr-kind-indigo {
+  color: var(--xk-indigo);
+}
+.ctr .ctr-kind-cyan {
+  color: var(--xk-cyan);
+}

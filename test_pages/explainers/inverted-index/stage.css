@@ -1,0 +1,245 @@
+/* Inverted Index · BM25 편 스테이지. 모든 selector 는 .inv 아래로 스코프하고 값은 theme.css 의 변수를 쓴다.
+   스테이지 규칙상 transition · animation 은 쓰지 않는다. 움직임은 stage.js 가 t 로 계산해 넣는다.
+   자리(left · top · width · height)는 stage.js 가 고정폭 글자 칸으로 계산해 넣고, 여기서는 모양만 정한다.
+   요소 상자의 테두리 굵기 · 색 · 강조 배경색은 kit 의 .xk-box 와 stage.js 의 putBox · drawBox 가 정한다. */
+
+/* 글자색. 뜻은 편 안에서 늘 같다 (stage.js 머리말): red 비용 · 한계, green 일치 · 선택, accent 지금 봐야 할 것 */
+.inv .inv-dim {
+  color: var(--xk-dim);
+}
+.inv .inv-faint {
+  color: var(--xk-faint);
+}
+.inv .inv-red {
+  color: var(--xk-red);
+}
+.inv .inv-green {
+  color: var(--xk-green);
+}
+.inv .inv-accent {
+  color: var(--xk-accent);
+}
+.inv .inv-b {
+  font-weight: 600;
+}
+.inv .inv-right {
+  text-align: right;
+}
+.inv .inv-center {
+  text-align: center;
+}
+
+/* 장면 하나의 요소를 묶는 층. 장면이 바뀔 때 통째로 나타나고 사라진다 */
+.inv .inv-layer {
+  position: absolute;
+  inset: 0;
+}
+/* 요소 상자(.xk-box). 제목은 kit 의 .xk-pane-title 을 직계 자식으로 둬서 윗선 위에 얹는다 */
+.inv .inv-box {
+  position: absolute;
+}
+/* 줄 안에서 글자 칸 자리에 놓는 조각 */
+.inv .inv-cell {
+  position: absolute;
+  top: 0;
+}
+
+/* ---------- 문서 상자 ---------- */
+/* 문서 한 줄: 이름 · token · dl · term 별 tf. 강조할 때 줄 바탕이 물든다 */
+.inv .inv-doc,
+.inv .inv-term,
+.inv .inv-rank-row {
+  position: absolute;
+  border-radius: var(--xk-radius-sm);
+  font-size: var(--xk-size-small);
+  white-space: pre;
+}
+/* query 상자: 문서 상자의 윗선에 걸친다. 뒤의 윗선은 putBox 의 base 가 가린다 */
+.inv .inv-query {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--xk-box-pad-thick-x);
+  border-radius: var(--xk-radius-sm);
+  font-size: var(--xk-size-small);
+  line-height: 1;
+  white-space: pre;
+}
+.inv .inv-q-sign {
+  flex: none;
+  width: 2ch;
+  color: var(--xk-dim);
+}
+.inv .inv-q-term {
+  color: var(--xk-blue);
+  font-weight: 600;
+}
+
+/* ---------- 01 scan: 읽은 양 ---------- */
+.inv .inv-stat {
+  position: absolute;
+  white-space: nowrap;
+}
+.inv .inv-stat-label {
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: 30px;
+}
+.inv .inv-stat-value {
+  font-size: var(--xk-size-caption);
+  font-weight: 600;
+  line-height: 48px;
+}
+.inv .inv-stat-of {
+  color: var(--xk-dim);
+  font-weight: 400;
+}
+.inv .inv-note,
+.inv .inv-note-small {
+  position: absolute;
+  white-space: nowrap;
+}
+.inv .inv-note {
+  font-size: var(--xk-size-body);
+  line-height: var(--xk-leading);
+}
+.inv .inv-note-small {
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: 28px;
+}
+
+/* ---------- 02 analyzer ---------- */
+.inv .inv-ana-row {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  white-space: pre;
+}
+.inv .inv-ana-label {
+  flex: none;
+  width: 96px;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+}
+.inv .inv-ana-text {
+  font-size: var(--xk-size-body);
+  line-height: var(--xk-leading);
+}
+/* 소문자로 바뀐 글자 */
+.inv .inv-ana-text .inv-ch {
+  color: var(--xk-accent);
+}
+/* token 칸 (.xk-box) */
+.inv .inv-chip {
+  display: inline-block;
+  margin-right: 10px;
+  padding: var(--xk-box-pad-thick);
+  border-radius: var(--xk-radius-sm);
+  font-size: var(--xk-size-small);
+  line-height: var(--xk-leading);
+}
+.inv .inv-ana-dl {
+  display: inline-block;
+  margin-left: 10px;
+  font-size: var(--xk-size-body);
+}
+/* term 별 횟수: 제목의 아래 절반만큼 위를 비우고 줄을 쌓는다 */
+.inv .inv-counts,
+.inv .inv-card {
+  padding: calc(
+      var(--xk-size-small) * var(--xk-leading) / 2 + 2px - var(--xk-box-grow)
+    )
+    var(--xk-box-pad-thick-x) 0;
+}
+.inv .inv-count {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--xk-size-body);
+  white-space: pre;
+}
+
+/* ---------- 02 · 03 색인 ---------- */
+/* n = 그 term 이 나온 문서 수. 줄의 오른쪽 끝에 적는다 */
+.inv .inv-term-n {
+  color: var(--xk-dim);
+}
+
+/* ---------- 04 점수 ---------- */
+.inv .inv-formula {
+  font-size: var(--xk-size-body);
+  line-height: var(--xk-leading);
+  white-space: pre;
+}
+.inv .inv-card-note {
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: 31px;
+  white-space: nowrap;
+}
+.inv .inv-line {
+  font-size: var(--xk-size-small);
+  white-space: pre;
+}
+/* 왼쪽에 무엇을, 오른쪽에 계산을 적는 줄 */
+.inv .inv-split {
+  display: flex;
+  justify-content: space-between;
+}
+/* 곡선 오른쪽에 적는 읽은 값 */
+.inv .inv-read {
+  position: absolute;
+  top: calc(var(--xk-size-small) * var(--xk-leading) / 2 + 4px);
+}
+
+/* ---------- 05 점수 표 ---------- */
+.inv .inv-bar {
+  position: absolute;
+  top: 7px;
+  height: 14px;
+  border-radius: var(--xk-radius-sm);
+}
+/* top-k 아래의 구분선 */
+.inv .inv-cut {
+  position: absolute;
+  height: 0;
+  border-top: var(--xk-border) dashed var(--xk-dim);
+}
+
+/* ---------- 06 정리 ---------- */
+/* 폭 · 높이 · 배율(scale)과 간격 변수는 stage.js 가 가장 긴 항목을 재서 넣는다 */
+.inv .inv-recap {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  transform-origin: 0 0;
+  font-size: var(--xk-size-body);
+  white-space: nowrap;
+}
+.inv .inv-recap-title {
+  color: var(--xk-dim);
+  line-height: var(--xk-leading);
+}
+.inv .inv-recap-title:not(:first-child) {
+  margin-top: var(--inv-recap-group-gap, 24px);
+}
+.inv .inv-recap-item {
+  display: flex;
+  margin-top: var(--inv-recap-gap, 8px);
+  color: var(--xk-fg);
+  line-height: var(--inv-recap-lead, 1.5);
+}
+.inv .inv-recap-mark {
+  flex: none;
+  width: 2ch;
+  color: var(--xk-dim);
+}
+.inv .inv-recap-good .inv-recap-mark {
+  color: var(--xk-green);
+}
+.inv .inv-recap-bad .inv-recap-mark {
+  color: var(--xk-red);
+}

@@ -1,0 +1,212 @@
+/* Backpropagation 편. selector 는 전부 .bp 아래다. 색 · 글꼴 · 모서리는 theme.css 토큰만 쓴다.
+   요소 상자(node · weight 칩 · 정리의 네 상자)의 테두리 · 배경색은 kit 의 .xk-box 와 putBox 가 정한다.
+   여기서는 자리와 여백만 정한다. 좌표는 stage.js 가 넣는다 (main 은 1212 × 608) */
+
+.bp .bp-scene,
+.bp .bp-recap {
+  position: absolute;
+  inset: 0;
+}
+
+/* ---------- 신경망 그림 ---------- */
+.bp .bp-head {
+  position: absolute;
+  height: 28px;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: 28px;
+  text-align: center;
+  white-space: nowrap;
+}
+.bp .bp-head-side {
+  text-align: right;
+}
+
+/* node 와 weight 칩. 첫 줄은 이름 + 값, 둘째 줄은 grad 다. 값은 오른쪽 끝에 맞춘다 */
+.bp :is(.bp-node, .bp-chip) {
+  position: absolute;
+  padding: var(--xk-box-pad-thick);
+  white-space: nowrap;
+}
+.bp .bp-chip {
+  border-radius: var(--xk-radius-sm);
+}
+.bp :is(.bp-r1, .bp-r2) {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.bp .bp-r1 {
+  height: 34px;
+  line-height: 34px;
+}
+.bp .bp-r2,
+.bp .bp-chip .bp-r1 {
+  height: 28px;
+  font-size: var(--xk-size-small);
+  line-height: 28px;
+}
+.bp .bp-name {
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+}
+.bp .bp-gval {
+  color: var(--xk-cyan);
+}
+.bp .bp-val.is-red {
+  color: var(--xk-red);
+}
+.bp .bp-val.is-green {
+  color: var(--xk-green);
+}
+.bp :is(.bp-val, .bp-gval).is-unknown {
+  color: var(--xk-dim);
+}
+
+/* 예시의 조건 (오른쪽 위) */
+.bp .bp-legend {
+  position: absolute;
+  top: 0;
+  right: 0;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: 30px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* ---------- 계산 줄 ---------- */
+.bp .bp-strip {
+  position: absolute;
+}
+.bp .bp-line {
+  position: absolute;
+  left: 0;
+  height: 40px;
+  line-height: 40px;
+  white-space: pre;
+}
+.bp .bp-line.bp-small {
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+}
+.bp .bp-line sup {
+  font-size: var(--xk-size-small);
+  line-height: 0;
+}
+/* 줄 앞에 나중에 붙는 접두. 폭 0 으로 접혀 있다가 stage.js 가 max-width 를 늘려 편다.
+   overflow 를 자른 inline-block 은 baseline 이 바닥이 되므로 줄 위쪽에 맞춘다 (높이가 줄 높이와 같다) */
+.bp .bp-pre {
+  display: inline-block;
+  overflow: hidden;
+  max-width: 0;
+  vertical-align: top;
+}
+.bp .bp-k {
+  color: var(--xk-dim);
+}
+.bp .bp-cy {
+  color: var(--xk-cyan);
+}
+.bp .bp-re {
+  color: var(--xk-red);
+}
+.bp .bp-gr {
+  color: var(--xk-green);
+}
+/* 윗줄과 = 자리를 맞추는 보이지 않는 자리 채움 */
+.bp .bp-ghost {
+  visibility: hidden;
+}
+/* 줄 끝의 작은 설명 */
+.bp .bp-tag {
+  margin-left: 20px;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+}
+/* sigmoid 를 설명하는 동안 σ 가 주황으로 켜진다 (stage.js 가 is-sig 를 붙인다) */
+.bp .bp-group.is-sig .bp-sig {
+  color: var(--xk-accent);
+  text-shadow: 0 0 var(--xk-glow-sm)
+    color-mix(
+      in srgb,
+      var(--xk-accent) calc(var(--xk-glow-alpha) * 100%),
+      transparent
+    );
+}
+
+/* ---------- 정리 (06) ---------- */
+.bp .bp-phase {
+  position: absolute;
+  padding: var(--xk-box-pad-thick);
+  text-align: center;
+  white-space: nowrap;
+}
+.bp .bp-phase-name {
+  height: 36px;
+  line-height: 36px;
+}
+.bp .bp-phase-text {
+  height: 30px;
+  font-size: var(--xk-size-small);
+  line-height: 30px;
+}
+.bp .bp-arrow {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--xk-dim);
+}
+/* 마지막 상자에서 첫 상자로 돌아가는 선. 아래로 내려가 왼쪽으로 가서 첫 상자로 올라간다 */
+.bp .bp-again {
+  position: absolute;
+  height: 30px;
+  border: var(--xk-border) solid var(--xk-dim);
+  border-top: 0;
+  border-radius: 0 0 var(--xk-radius) var(--xk-radius);
+}
+.bp .bp-again-head {
+  position: absolute;
+  top: -1px;
+  left: -6px;
+  border: 6px solid transparent;
+  border-top: 0;
+  border-bottom: 9px solid var(--xk-dim);
+}
+.bp .bp-again-text {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  padding: 0 var(--xk-gap);
+  background: var(--xk-bg);
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: 28px;
+  translate: -50% 50%;
+}
+.bp .bp-row {
+  position: absolute;
+  left: 0;
+  display: flex;
+  align-items: baseline;
+  width: 100%;
+  height: 64px;
+  line-height: 64px;
+  white-space: nowrap;
+}
+.bp .bp-term {
+  flex: none;
+  width: 296px;
+}
+.bp .bp-row-text {
+  font-size: var(--xk-size-small);
+}
+.bp .bp-notes {
+  position: absolute;
+  left: 0;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: 36px;
+  white-space: nowrap;
+}

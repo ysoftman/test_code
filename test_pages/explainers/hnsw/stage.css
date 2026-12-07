@@ -1,0 +1,202 @@
+/* HNSW 편 스테이지. 모든 selector 는 .hnsw 아래로 스코프하고 값은 theme.css 의 변수를 쓴다.
+   스테이지 규칙상 transition · animation 은 쓰지 않는다. 움직임은 stage.js 가 t 로 계산해 넣는다.
+   점 · link · 층 · 탐색 경로는 canvas 에 그리고, 여기에는 글자 상자(범례, 각주, 오른쪽 열의 정보 상자, 정리)만 있다.
+   요소 상자의 테두리 굵기 · 색 · 강조 배경색은 kit 의 .xk-box 와 stage.js 의 putBox · boxStyle 이 정한다. */
+
+/* ---------- 왼쪽: 범례(평면으로 볼 때 위 한 줄)와 각주(아래 한 줄) ---------- */
+.hnsw .hn-legend,
+.hnsw .hn-note {
+  position: absolute;
+  left: 0;
+  display: flex;
+  align-items: center;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: 1;
+  white-space: pre;
+}
+.hnsw .hn-legend {
+  top: 0;
+  gap: 32px;
+}
+.hnsw .hn-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+/* 범례의 표본 점: canvas 의 점과 같은 색이다 (stage.js 가 크기와 색을 넣는다) */
+.hnsw .hn-legend-dot {
+  border-radius: 50%;
+}
+/* 05 에만 있는 표본: 위층에서 지나간 길. canvas 의 cyan 점선(굵기 2.5, 둥근 끝의 [5, 5])과 같은 무늬다 */
+.hnsw .hn-legend-dash {
+  width: 37.5px;
+  height: 2.5px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--xk-cyan) 0 7.5px,
+    transparent 7.5px 10px
+  );
+}
+
+/* ---------- 오른쪽 열의 정보 상자 ---------- */
+/* 요소 상자(.xk-box). 테두리 굵기 · 색 · 모서리는 kit 이 정하고 여기서는 자리만 정한다 (kit/README.md "박스").
+   제목은 kit 의 .xk-pane-title 을 직계 자식으로 둬서 윗선 위에 얹는다. 테두리가 굵어진 만큼(--xk-box-grow)
+   안쪽 여백을 줄여서, 바깥선에서 글자까지의 거리는 얇은 테두리 때와 같다.
+   줄들이 높이를 똑같이 나눠 갖는다. 위 여백은 윗선에 얹힌 제목의 아래 절반만큼 더 둔다 */
+.hnsw .hn-card {
+  position: absolute;
+  display: grid;
+  grid-auto-rows: minmax(0, 1fr);
+  padding: calc(
+      var(--xk-size-small) * var(--xk-leading) / 2 + 4px - var(--xk-box-grow)
+    )
+    var(--xk-box-pad-thick-x) var(--xk-box-pad-thick-y);
+}
+/* 줄: 이름 · 막대 자리 · 값. 막대가 없는 줄은 가운데 칸이 비고 값이 오른쪽 끝에 선다 */
+.hnsw .hn-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
+  font-size: var(--xk-size-body);
+  line-height: var(--xk-leading);
+  white-space: pre;
+}
+.hnsw .hn-row-label {
+  color: var(--xk-dim);
+}
+.hnsw .hn-row-value {
+  color: var(--xk-fg);
+  text-align: right;
+}
+/* 값의 의미색 (stage.js 가 줄마다 class 로 고른다). 편 안에서 뜻이 늘 같다: blue query 와 새로 넣는 점(입력), cyan 탐색이 지나간 경로, yellow 지금 재는 점과 들고 있는 후보,
+   green 찾은 점 · 고른 이웃 · 가장 적은 거리 계산, red 비용(전부 잰 횟수) · 놓친 결과 · 건너뛴 후보 · 끊은 link, accent 지금 보는 점 */
+.hnsw .hn-row-value.hn-red {
+  color: var(--xk-red);
+}
+.hnsw .hn-row-value.hn-green {
+  color: var(--xk-green);
+}
+.hnsw .hn-row-value.hn-blue {
+  color: var(--xk-blue);
+}
+.hnsw .hn-row-value.hn-yellow {
+  color: var(--xk-yellow);
+}
+.hnsw .hn-row-value.hn-accent {
+  color: var(--xk-accent);
+}
+
+/* 막대는 전부 잰 횟수(vector 수)를 폭 전체로 본다 */
+.hnsw .hn-track {
+  position: relative;
+  height: 16px;
+}
+.hnsw .hn-track.has-bar {
+  border-radius: var(--xk-radius-sm);
+  background: var(--xk-line);
+}
+.hnsw .hn-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: var(--xk-radius-sm);
+}
+.hnsw .hn-bar-red {
+  background: var(--xk-red);
+}
+.hnsw .hn-bar-yellow {
+  background: var(--xk-yellow);
+}
+.hnsw .hn-bar-green {
+  background: var(--xk-green);
+}
+.hnsw .hn-bar-dim {
+  background: var(--xk-dim);
+}
+/* 세 방법의 거리 계산 수: 줄마다 이름 · 값을 한 줄에 두고 막대를 그 아래 폭 전체에 둔다 */
+.hnsw .hn-card-compare .hn-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  align-content: center;
+  row-gap: 6px;
+}
+.hnsw .hn-card-compare .hn-track {
+  grid-area: 2 / 1 / 3 / 3;
+  height: 14px;
+}
+.hnsw .hn-card-compare .hn-row-value {
+  grid-area: 1 / 2;
+}
+/* 뒤에 채울 줄의 자리 표시 (세 방법의 비교 상자와 05 의 표). 요소가 아니라 장식이라 얇은 faint 점선만 쓴다 (glow 없음).
+   줄과 같은 칸에 겹쳐 두고 (grid-row 는 stage.js 가 넣는다) 줄이 나오기 직전에 지운다 */
+.hnsw .hn-card-compare .hn-row,
+.hnsw .hn-card-compare .hn-slot,
+.hnsw .hn-card-table .hn-row,
+.hnsw .hn-card-table .hn-slot {
+  grid-column: 1;
+}
+.hnsw .hn-slot {
+  align-self: center;
+  height: calc(100% - 2 * var(--xk-gap));
+  border: var(--xk-border) dashed var(--xk-faint);
+  border-radius: var(--xk-radius-sm);
+}
+
+/* 05 의 표: ef · recall@1 · 막대 · 평균 거리 계산 수. 칸 폭은 가장 긴 값에 맞춘 고정값이다 */
+.hnsw .hn-card-table .hn-row {
+  grid-template-columns: 66px 108px minmax(0, 1fr) 66px;
+  font-size: var(--xk-size-small);
+}
+/* 머리 줄: 마지막 칸("거리 계산")이 막대와 값 두 칸을 함께 덮는다 */
+.hnsw .hn-card-table .hn-head {
+  grid-template-columns: 66px 108px minmax(0, 1fr);
+}
+.hnsw .hn-card-table .hn-cell {
+  color: var(--xk-fg);
+}
+.hnsw .hn-card-table .hn-cell-num {
+  text-align: right;
+}
+.hnsw .hn-card-table .hn-head .hn-cell {
+  color: var(--xk-dim);
+}
+
+/* ---------- 06 정리 ---------- */
+/* 폭 · 높이 · 배율(scale)과 간격 변수는 stage.js 가 가장 긴 항목을 재서 넣는다 */
+.hnsw .hn-recap {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  transform-origin: 0 0;
+  font-size: var(--xk-size-body);
+  white-space: nowrap;
+}
+.hnsw .hn-recap-title {
+  color: var(--xk-dim);
+  line-height: var(--xk-leading);
+}
+.hnsw .hn-recap-title:not(:first-child) {
+  margin-top: var(--hn-recap-group-gap, 24px);
+}
+.hnsw .hn-recap-item {
+  display: flex;
+  margin-top: var(--hn-recap-gap, 8px);
+  color: var(--xk-fg);
+  line-height: var(--hn-recap-lead, 1.5);
+}
+.hnsw .hn-recap-mark {
+  flex: none;
+  width: 2ch;
+  color: var(--xk-dim);
+}
+.hnsw .hn-recap-good .hn-recap-mark {
+  color: var(--xk-green);
+}
+.hnsw .hn-recap-bad .hn-recap-mark {
+  color: var(--xk-red);
+}

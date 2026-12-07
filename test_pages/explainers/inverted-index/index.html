@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Inverted Index 와 BM25 로 키워드 검색이 동작하는 과정을 단계별 애니메이션으로 설명"
+    />
+    <title>Inverted Index · BM25 · Explainers</title>
+    <link rel="stylesheet" href="../kit/theme.css" />
+    <link rel="stylesheet" href="../kit/player.css" />
+    <link rel="stylesheet" href="./stage.css" />
+  </head>
+  <body>
+    <main id="player"></main>
+    <script type="module">
+      import { mountPlayer } from "../kit/player.js";
+      // stage.js 는 동적 import 로 넘긴다. 정적 import 면 stage.js 의 404·문법 오류가
+      // player.js 실행까지 막아 오류 문구를 띄울 수 없다
+      mountPlayer(document.getElementById("player"), import("./stage.js"), {
+        title: "Inverted Index · BM25",
+      });
+    </script>
+  </body>
+</html>

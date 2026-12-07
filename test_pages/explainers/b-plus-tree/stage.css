@@ -1,0 +1,197 @@
+/* B+tree 편 스테이지. 모든 selector 는 .bpt 아래로 스코프하고 값은 theme.css 의 변수를 쓴다.
+   스테이지 규칙상 transition · animation 은 쓰지 않는다. 움직임은 stage.js 가 t 로 계산해 넣는다.
+   트리(node · key · 연결선 · 찾는 key 칩)와 01 의 이진 트리 · page 는 canvas 에 그리고, 여기에는 글자 상자만 있다.
+   요소 상자의 테두리 굵기 · 색 · 강조 배경색은 kit 의 .xk-box 와 stage.js 의 drawBox 가 정한다. */
+
+/* ---------- 01 문제: 두 열의 제목, 큰 숫자, 계산 줄 ---------- */
+.bpt .bpt-head,
+.bpt .bpt-count,
+.bpt .bpt-calc {
+  position: absolute;
+  white-space: nowrap;
+}
+.bpt .bpt-head {
+  top: 0;
+}
+.bpt .bpt-head-name {
+  color: var(--xk-fg);
+  font-size: var(--xk-size-body);
+  font-weight: 600;
+  line-height: 36px;
+}
+.bpt .bpt-head-sub {
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: 30px;
+}
+/* 큰 숫자: 단 수. 아래 줄은 그만큼의 page 읽기 */
+.bpt .bpt-count-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  line-height: 1;
+}
+.bpt .bpt-count-num {
+  font-size: var(--xk-size-title);
+  font-weight: 600;
+}
+.bpt .bpt-count-unit {
+  font-size: var(--xk-size-body);
+}
+.bpt .bpt-count-sub {
+  margin-top: 10px;
+  color: var(--xk-fg);
+  font-size: var(--xk-size-small);
+  line-height: var(--xk-leading);
+}
+/* 계산 줄: 이름 · 식 · 덧말. 세 칸의 폭을 줄마다 같게 두어 식이 세로로 맞는다 */
+.bpt .bpt-calc-row {
+  display: grid;
+  grid-template-columns: 176px 330px minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: 12px;
+  height: 46px;
+  line-height: 46px;
+}
+.bpt .bpt-calc-label,
+.bpt .bpt-calc-note {
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+}
+.bpt .bpt-calc-text {
+  color: var(--xk-fg);
+  font-size: var(--xk-size-body);
+}
+.bpt .bpt-calc-text.bpt-accent {
+  color: var(--xk-accent);
+}
+.bpt .bpt-calc-text.bpt-green {
+  color: var(--xk-green);
+}
+.bpt .bpt-calc-foot {
+  margin-top: 14px;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: var(--xk-leading);
+}
+
+/* ---------- 02~06 위쪽의 카드 두 장: 연산(왼쪽) · 규칙(오른쪽) ---------- */
+/* 요소 상자(.xk-box). 테두리 굵기 · 색 · 모서리는 kit 이 정하고 여기서는 자리만 정한다 (kit/README.md "박스").
+   제목은 kit 의 .xk-pane-title 을 직계 자식으로 둬서 윗선 위에 얹는다. 자리 · 크기와 줄 높이(--bpt-row-h),
+   위 여백(--bpt-card-pad-t: 윗선에 얹힌 제목의 아래 절반만큼)은 stage.js 가 넣는다 */
+.bpt .bpt-card {
+  position: absolute;
+}
+/* 카드 안의 쪽: 여러 쪽이 같은 자리에 겹쳐 있고 stage.js 가 제 시각의 한 쪽만 보인다.
+   테두리가 굵어진 만큼(--xk-box-grow) 안쪽 여백을 줄여, 바깥선에서 글자까지의 거리는 얇은 테두리 때와 같다 */
+.bpt .bpt-page {
+  position: absolute;
+  top: var(--bpt-card-pad-t);
+  right: var(--xk-box-pad-thick-x);
+  left: var(--xk-box-pad-thick-x);
+  font-size: var(--xk-size-small);
+  white-space: pre;
+}
+.bpt .bpt-op-head,
+.bpt .bpt-row,
+.bpt .bpt-rule-row {
+  height: var(--bpt-row-h);
+  line-height: var(--bpt-row-h);
+}
+/* 연산 카드: 머리 한 줄(연산 이름) 아래에 이름 · 값 줄 */
+.bpt .bpt-op-head {
+  color: var(--xk-fg);
+  font-weight: 600;
+}
+.bpt .bpt-row {
+  display: grid;
+  grid-template-columns: var(--bpt-label-w) minmax(0, 1fr);
+  align-items: baseline;
+}
+.bpt .bpt-row-label {
+  color: var(--xk-dim);
+}
+.bpt .bpt-row-text {
+  color: var(--xk-fg);
+}
+/* 규칙 카드: 차례 번호(또는 종류 색 표본) · 글. is-sub 는 윗줄에 딸린 줄이라 번호가 없다 */
+.bpt .bpt-rule-row {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  align-items: center;
+  color: var(--xk-fg);
+}
+.bpt .bpt-rule-no {
+  color: var(--xk-dim);
+}
+/* 뜻이 있는 색의 줄은 글자만 그 색이다 (.bpt-red · .bpt-green 의 색을 물려받는다) */
+.bpt .bpt-rule-row.bpt-red .bpt-rule-text {
+  color: var(--xk-red);
+}
+.bpt .bpt-rule-row.bpt-green .bpt-rule-text {
+  color: var(--xk-green);
+}
+/* 종류 색 표본: canvas 에 그리는 node 상자와 같은 요소 상자(.xk-box)의 작은 조각 */
+.bpt .bpt-mark {
+  width: 20px;
+  height: 16px;
+  border-radius: var(--xk-radius-sm);
+}
+
+/* ---------- 07 정리 ---------- */
+/* 폭 · 높이 · 배율(scale)과 간격 변수는 stage.js 가 가장 긴 항목을 재서 넣는다 */
+.bpt .bpt-recap {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  transform-origin: 0 0;
+  font-size: var(--xk-size-body);
+  white-space: nowrap;
+}
+.bpt .bpt-recap-title {
+  color: var(--xk-dim);
+  line-height: var(--xk-leading);
+}
+.bpt .bpt-recap-title:not(:first-child) {
+  margin-top: var(--bpt-recap-group-gap, 24px);
+}
+.bpt .bpt-recap-item {
+  display: flex;
+  align-self: flex-start;
+  margin-top: var(--bpt-recap-gap, 8px);
+  color: var(--xk-fg);
+  line-height: var(--bpt-recap-lead, 1.5);
+}
+.bpt .bpt-recap-mark {
+  flex: none;
+  width: 2ch;
+  color: var(--xk-dim);
+}
+.bpt .bpt-recap-good .bpt-recap-mark {
+  color: var(--xk-green);
+}
+.bpt .bpt-recap-bad .bpt-recap-mark {
+  color: var(--xk-red);
+}
+
+/* ---------- 의미색 ---------- */
+/* 편 안에서 뜻이 늘 같다: red 넘침 · 멈춤 · 비용, green 찾음 · 넣음 · 결과, yellow 견주는 길잡이 key,
+   cyan leaf 와 leaf 연결 · 내려가는 경로, accent 지금 보는 것(갈래 수, 올라가는 key).
+   위의 글자색 규칙(.bpt-row-text 등)과 specificity 가 같아서, 이 색이 이기도록 파일 맨 끝에 둔다 */
+.bpt .bpt-red {
+  color: var(--xk-red);
+}
+.bpt .bpt-green {
+  color: var(--xk-green);
+}
+.bpt .bpt-yellow {
+  color: var(--xk-yellow);
+}
+.bpt .bpt-cyan {
+  color: var(--xk-cyan);
+}
+.bpt .bpt-accent {
+  color: var(--xk-accent);
+}

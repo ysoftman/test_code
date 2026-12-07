@@ -6,7 +6,7 @@ explainers 에 새 편을 만드는 사람을 위한 규칙이다. 배포에서�
 
 - `<편>/index.html`: `quicksort/index.html` 을 복사해 제목과 description 만 바꾼다. `../kit/theme.css` · `../kit/player.css` · `./stage.css` 를 링크하고 `mountPlayer(document.getElementById("player"), import("./stage.js"), { title })` 를 부른다.
 - `<편>/stage.js`: `createStage(mountEl)` 을 export 한다. 길어지면 `data.js` 같은 하위 모듈로 나눈다.
-- `<편>/stage.css`: selector 를 전부 편 class 아래로 스코프한다. `createStage` 가 `mountEl.classList.add(...)` 로 붙인다 (`.cnn` · `.tf` · `.rag` · `.qs` · `.ch` · `.kraft` · `.ebpf` · `.k8s`).
+- `<편>/stage.css`: selector 를 전부 편 class 아래로 스코프한다. `createStage` 가 `mountEl.classList.add(...)` 로 붙인다 (`.cnn` · `.bp` · `.bpe` · `.tf` · `.rag` · `.inv` · `.hnsw` · `.qs` · `.bloom` · `.bpt` · `.lsm` · `.ch` · `.kraft` · `.krep` · `.tls` · `.gogc` · `.ebpf` · `.ctr` · `.k8s`).
 - 다 만들면 `explainers/index.html` 목록(주제 흐름 순서)에 한 줄 더한다. 루트 `test_pages/index.html` 카드는 "… 등" 문구라 고치지 않아도 된다.
 
 ## createStage 계약

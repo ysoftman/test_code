@@ -1,0 +1,259 @@
+/* BPE 편 스테이지. 모든 selector 는 .bpe 아래로 스코프하고 값은 theme.css 의 변수를 쓴다.
+   스테이지 규칙상 transition · animation 은 쓰지 않는다. 움직임은 stage.js 가 t 로 계산해 넣는다. */
+
+/* 장면 하나가 main 전체를 쓴다. 보이고 사라지는 것은 stage.js 가 넣는다 */
+.bpe .bpe-layer {
+  position: absolute;
+  inset: 0;
+}
+
+/* 글자색. 의미색은 자막 · 로그 점 · 상자의 강조색과 같은 뜻으로 쓴다 */
+.bpe .bpe-fg {
+  color: var(--xk-fg);
+}
+.bpe .bpe-blue {
+  color: var(--xk-blue);
+}
+.bpe .bpe-red {
+  color: var(--xk-red);
+}
+.bpe .bpe-yellow {
+  color: var(--xk-yellow);
+}
+.bpe .bpe-green {
+  color: var(--xk-green);
+}
+.bpe .bpe-accent {
+  color: var(--xk-accent);
+}
+
+/* 한 줄 글자. 기본은 22px 회색이고 자리는 stage.js 가 넣는다 */
+.bpe .bpe-t {
+  position: absolute;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: 30px;
+  white-space: pre;
+}
+.bpe .bpe-t.is-body {
+  color: var(--xk-fg);
+  font-size: var(--xk-size-body);
+  line-height: 40px;
+}
+.bpe .bpe-t.is-fg {
+  color: var(--xk-fg);
+}
+.bpe .bpe-t.is-red {
+  color: var(--xk-red);
+}
+.bpe .bpe-t.is-yellow {
+  color: var(--xk-yellow);
+}
+.bpe .bpe-t.is-green {
+  color: var(--xk-green);
+}
+/* 판정 줄 앞의 기호 (✗ − ✓) */
+.bpe .bpe-mark {
+  display: inline-block;
+  width: 2ch;
+}
+/* 화살표 · 연산 기호: 제 칸의 가운데에 선다 */
+.bpe .bpe-t.bpe-arrow {
+  color: var(--xk-dim);
+  text-align: center;
+}
+
+/* 요소 상자(카드 · 칩)의 테두리 굵기 · 종류 색 · 강조 배경은 kit 의 .xk-box 와 putBox 가 정한다
+   (kit/README.md "박스"). 종류 색은 stage.js 의 KIND 표에 있다. 여기서는 자리와 안쪽 여백만 정한다 */
+
+/* 카드: 윗선에 제목(.xk-pane-title)을 얹은 상자. 내용은 안쪽 칸(.bpe-in)에 절대 좌표로 놓는다 */
+.bpe .bpe-card {
+  position: absolute;
+}
+.bpe .bpe-in,
+.bpe .bpe-row {
+  position: absolute;
+}
+
+/* 칩: symbol · token · byte 하나. 글자 줄 높이는 stage.js 가 크기마다 변수로 넣는다 (--bpe-chip-line-*).
+   테두리가 굵어진 만큼 안쪽 여백을 줄여(--xk-box-pad-thick) 바깥선에서 글자까지의 거리는 얇은 테두리 때와 같다 */
+.bpe .xk-box.bpe-chip {
+  position: absolute;
+  padding: var(--xk-box-pad-thick);
+  border-radius: var(--xk-radius-sm);
+  color: var(--xk-fg);
+  white-space: pre;
+}
+.bpe .bpe-chip-cap {
+  font-size: var(--xk-size-caption);
+  line-height: var(--bpe-chip-line-cap);
+}
+.bpe .bpe-chip-body {
+  font-size: var(--xk-size-body);
+  line-height: var(--bpe-chip-line-body);
+}
+.bpe .bpe-chip-small {
+  font-size: var(--xk-size-small);
+  line-height: var(--bpe-chip-line-small);
+}
+/* 좁은 칸 (kit/README.md "화면 틀과 여백"): 05 의 token 칩은 한 줄에 22개가 들어가야 해서 폭을 넓힐 수 없고,
+   글자는 이미 최소 크기다 */
+.bpe .xk-box.bpe-chip.is-tight {
+  padding-right: var(--xk-box-pad-thick-tight-x);
+  padding-left: var(--xk-box-pad-thick-tight-x);
+}
+.bpe .bpe-chip.is-red {
+  color: var(--xk-red);
+}
+
+/* 01: 카드 안에서 vocabulary 와 결과를 나누는 선 */
+.bpe .bpe-rule {
+  position: absolute;
+  height: var(--xk-border);
+  background: var(--xk-line-strong);
+}
+
+/* 02 · 03: 쌍 빈도 막대. 길이와 색은 stage.js 가 넣는다 */
+.bpe .bpe-bar {
+  position: absolute;
+  border-radius: 2px;
+}
+
+/* merge 표의 한 줄: 순위 · 쌍 → 새 symbol · 빈도 · (04) 맞았는지 */
+.bpe .bpe-mrow {
+  position: absolute;
+  color: var(--xk-fg);
+  font-size: var(--xk-size-small);
+  white-space: pre;
+}
+.bpe .bpe-mrow > * {
+  position: absolute;
+}
+/* 아직 배우지 않은 순위는 번호만 흐리게 보인다 (자리 표시) */
+.bpe .bpe-mrank {
+  width: 2ch;
+  color: var(--xk-faint);
+  text-align: right;
+}
+.bpe .bpe-mrow.is-on .bpe-mrank {
+  color: var(--xk-dim);
+}
+.bpe .bpe-mrow.is-cur .bpe-mrank {
+  color: var(--xk-accent);
+}
+.bpe .bpe-mop,
+.bpe .bpe-mcount {
+  color: var(--xk-dim);
+}
+/* merge 로 만든 symbol 은 칩의 종류 색과 같은 violet, 막 적힌 순간은 green */
+.bpe .bpe-mnew {
+  color: var(--xk-violet);
+}
+.bpe .bpe-mnew.is-fresh {
+  color: var(--xk-green);
+}
+.bpe .bpe-mmark {
+  color: var(--xk-dim);
+  text-align: center;
+}
+.bpe .bpe-mrow.is-hit .bpe-mmark {
+  color: var(--xk-green);
+}
+/* 04: merge 표를 1번부터 훑는 포인터 */
+.bpe .bpe-ptr {
+  position: absolute;
+  color: var(--xk-accent);
+  font-size: var(--xk-size-small);
+}
+
+/* 05: 글자마다 제 byte 묶음 위에 서고, 아래 선이 그 글자의 byte 를 묶는다 */
+.bpe .bpe-t.bpe-char {
+  color: var(--xk-blue);
+  text-align: center;
+}
+.bpe .bpe-brace {
+  position: absolute;
+  height: 4px;
+  border: var(--xk-border) solid var(--xk-line-strong);
+  border-bottom: 0;
+}
+/* 범례: 표지는 token 칩의 테두리와 같은 굵기 · 색이다 */
+.bpe .bpe-legend {
+  position: absolute;
+  right: 0;
+  display: flex;
+  gap: 3ch;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  white-space: nowrap;
+}
+.bpe .bpe-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 1ch;
+}
+.bpe .xk-box.bpe-key {
+  display: inline-block;
+  width: 2ch;
+  height: 1em;
+  border-radius: var(--xk-radius-sm);
+}
+
+/* ---------- side: 코드와 로그 ---------- */
+/* [코드 창 + 로그] 한 벌(.bpe-deck)이 side 를 꽉 채운다. 코드 창은 fit 높이(flex: none), 로그는 남은 높이,
+   둘 사이는 구획선 하나이고 로그 제목이 그 선에 얹힌다.
+   로그는 첫 항목과 함께 나타나므로, side 의 바깥 테두리는 투명하게 두고 테두리를 두 상자가 나눠 그린다:
+   코드 창은 네 변(아랫변이 구획선), 로그는 왼 · 오른 · 아래 변. 벌은 side 테두리 자리까지 덮어서 두 상자의
+   바깥선이 side 테두리와 같은 자리에 온다 */
+.bpe .xk-side {
+  border-color: transparent;
+}
+.bpe .bpe-deck {
+  position: absolute;
+  inset: calc(var(--xk-border) * -1);
+  display: flex;
+  flex-direction: column;
+}
+.bpe .bpe-deck > .xk-code {
+  flex: none;
+  padding-bottom: var(--xk-pane-title-gap);
+}
+.bpe .bpe-deck > .xk-log {
+  flex: 1 1 0;
+  min-height: 0;
+  border-top: 0;
+  border-radius: 0 0 var(--xk-radius) var(--xk-radius);
+}
+
+/* ---------- 06 정리 ---------- */
+.bpe .bpe-recap {
+  position: absolute;
+}
+.bpe .bpe-recap-title {
+  color: var(--xk-dim);
+  font-size: var(--xk-size-body);
+  line-height: 1.4;
+}
+.bpe .bpe-recap-title + .bpe-recap-item {
+  margin-top: 4px;
+}
+.bpe .bpe-recap-item + .bpe-recap-title {
+  margin-top: 52px;
+}
+.bpe .bpe-recap-item {
+  display: grid;
+  grid-template-columns: 1.5em minmax(0, 1fr);
+  color: var(--xk-fg);
+  font-size: var(--xk-size-caption);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.bpe .bpe-good .bpe-recap-mark {
+  color: var(--xk-green);
+}
+.bpe .bpe-bad .bpe-recap-mark {
+  color: var(--xk-red);
+}
+.bpe .bpe-info .bpe-recap-mark {
+  color: var(--xk-dim);
+}

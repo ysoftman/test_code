@@ -1,0 +1,274 @@
+/* Bloom Filter 편 스테이지. 모든 selector 는 .bloom 아래로 스코프하고 값은 theme.css 의 변수를 쓴다.
+   스테이지 규칙상 transition · animation 은 쓰지 않는다. 움직임은 stage.js 가 t 로 계산해 넣는다.
+   연산의 선과 큰 filter 의 bit 그림 · 그래프는 canvas 에 그리고, 여기에는 글자와 상자의 자리만 있다.
+   요소 상자의 테두리 굵기 · 색 · 강조 배경색은 kit 의 .xk-box 와 stage.js 의 putBox · drawBox 가 정한다. */
+
+.bloom .bloom-dim {
+  color: var(--xk-dim);
+}
+/* 의미색. 편 안에서 뜻이 늘 같다: violet 집합에 넣는 key, cyan hash 가 가리키는 자리와 켜진 bit,
+   accent 지금 보는 식 */
+.bloom .bloom-violet {
+  color: var(--xk-violet);
+}
+.bloom .bloom-cyan {
+  color: var(--xk-cyan);
+}
+.bloom .bloom-accent {
+  color: var(--xk-accent);
+}
+.bloom .bloom-strong {
+  font-weight: 600;
+}
+/* 식의 지수. 줄 높이를 밀어 올리지 않게 하고, 본문 크기에서도 최소 글자 크기 아래로 내려가지 않게 한다 */
+.bloom sup {
+  font-size: 0.8em;
+  line-height: 0;
+}
+
+/* ---------- 작은 예시 (01~04, 06) ---------- */
+.bloom .bloom-toy {
+  position: absolute;
+  inset: 0;
+}
+
+/* key 줄: 이름표 · key 칩 여섯 · 오른쪽 끝의 메모 */
+.bloom .bloom-set {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: pre;
+}
+.bloom .bloom-set-label {
+  margin-right: 6px;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+}
+/* key 칩: key 상자(.xk-box)다. 폭은 글자에 맞추고 높이는 줄을 채운다 */
+.bloom .bloom-key {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding: 0 var(--xk-box-pad-thick-x);
+  border-radius: var(--xk-radius-sm);
+  font-size: var(--xk-size-body);
+  line-height: 1;
+}
+.bloom .bloom-set-note {
+  margin-left: auto;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+}
+
+/* 연산 줄: (key 의 실제 처지) [연산 칩] → [filter 의 답] (맞았는지). 가로 자리는 stage.js 가 넣는다 */
+.bloom .bloom-op {
+  position: absolute;
+  right: 0;
+  left: 0;
+  font-size: var(--xk-size-body);
+  white-space: pre;
+}
+.bloom .bloom-truth {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  color: var(--xk-dim);
+}
+.bloom .bloom-op-chip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--xk-radius-sm);
+  color: var(--xk-fg);
+  font-weight: 600;
+  line-height: 1;
+}
+.bloom .bloom-answer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.bloom .bloom-arrow {
+  color: var(--xk-dim);
+}
+.bloom .bloom-verdict {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding: 0 var(--xk-box-pad-thick-x);
+  border-radius: var(--xk-radius-sm);
+  font-weight: 600;
+  line-height: 1;
+}
+.bloom .bloom-mark {
+  font-weight: 600;
+}
+
+/* hash 상자: 윗선에 계산식(.xk-pane-title), 안에는 왼쪽에 값(자리)과 오른쪽에 그 bit 에 한 일.
+   위 여백은 윗선에 얹힌 제목의 아래 절반만큼 둔다 */
+.bloom .bloom-hash {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(var(--xk-size-small) * var(--xk-leading) / 2 - 4px)
+    calc(var(--xk-pane-pad) - var(--xk-box-grow)) 0;
+  white-space: pre;
+}
+.bloom .bloom-hash-value {
+  color: var(--xk-cyan);
+  font-size: var(--xk-size-body);
+  font-weight: 600;
+  line-height: 1;
+}
+.bloom .bloom-hash-effect {
+  font-size: var(--xk-size-small);
+  line-height: 1;
+}
+
+/* bit 칸과 그 아래 자리 번호. 자리 · 크기는 stage.js 가 넣는다 */
+.bloom .bloom-bit {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--xk-radius-sm);
+  font-size: var(--xk-size-body);
+  font-weight: 600;
+  line-height: 1;
+}
+.bloom .bloom-index {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--xk-size-small);
+  line-height: 1;
+}
+/* 배열 이름(왼쪽)과 1 인 bit 수(오른쪽) */
+.bloom .bloom-array {
+  position: absolute;
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: 1;
+  white-space: pre;
+}
+/* false positive 의 bit 를 켠 key: "자리 ← key" */
+.bloom .bloom-owner {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  font-size: var(--xk-size-small);
+  line-height: 1;
+  white-space: pre;
+}
+
+/* 메모리 상자: 두 줄이 높이를 똑같이 나눠 갖는다. 줄 = 이름 · 막대 · 값 */
+.bloom .bloom-mem {
+  position: absolute;
+  left: 0;
+  display: grid;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  padding: calc(var(--xk-size-small) * var(--xk-leading) / 2 - 2px)
+    calc(var(--xk-pane-pad) - var(--xk-box-grow)) var(--xk-box-pad-thick-y);
+}
+.bloom .bloom-mem-row {
+  display: grid;
+  grid-template-columns: 424px minmax(0, 1fr) 296px;
+  align-items: center;
+  column-gap: 16px;
+  font-size: var(--xk-size-body);
+  line-height: 1;
+  white-space: pre;
+}
+.bloom .bloom-mem-label {
+  color: var(--xk-dim);
+}
+.bloom .bloom-mem-value {
+  color: var(--xk-fg);
+  text-align: right;
+}
+/* 막대는 key 문자열의 bit 수를 폭 전체로 본다 */
+.bloom .bloom-mem-track {
+  position: relative;
+  height: 16px;
+  border-radius: var(--xk-radius-sm);
+  background: var(--xk-line);
+}
+.bloom .bloom-mem-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: var(--xk-radius-sm);
+}
+.bloom .bloom-mem-gray {
+  background: var(--xk-dim);
+}
+.bloom .bloom-mem-cyan {
+  background: var(--xk-cyan);
+}
+
+/* ---------- 05 확률: 그래프 안의 식 (그래프는 canvas) ---------- */
+.bloom .bloom-formula {
+  position: absolute;
+  font-size: var(--xk-size-body);
+  line-height: var(--xk-leading);
+  white-space: pre;
+}
+
+/* ---------- 07 정리 ---------- */
+/* 폭 · 높이 · 배율(scale)과 간격 변수는 stage.js 가 가장 긴 항목을 재서 넣는다 */
+.bloom .bloom-recap {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  transform-origin: 0 0;
+  font-size: var(--xk-size-body);
+  white-space: nowrap;
+}
+.bloom .bloom-recap-title {
+  color: var(--xk-dim);
+  line-height: var(--xk-leading);
+}
+.bloom .bloom-recap-title:not(:first-child) {
+  margin-top: var(--bloom-recap-group-gap, 24px);
+}
+.bloom .bloom-recap-item {
+  display: flex;
+  margin-top: var(--bloom-recap-gap, 8px);
+  color: var(--xk-fg);
+  line-height: var(--bloom-recap-lead, 1.5);
+}
+.bloom .bloom-recap-mark {
+  flex: none;
+  width: 2ch;
+  color: var(--xk-dim);
+}
+.bloom .bloom-recap-good .bloom-recap-mark {
+  color: var(--xk-green);
+}
+.bloom .bloom-recap-bad .bloom-recap-mark {
+  color: var(--xk-red);
+}

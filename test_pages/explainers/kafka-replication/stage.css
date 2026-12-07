@@ -1,0 +1,298 @@
+/* Kafka partition 복제 편 스테이지. 모든 selector 는 .krep 아래로 스코프하고 값은 theme.css 의 변수를 쓴다.
+   스테이지 규칙상 transition · animation 은 쓰지 않는다. 움직임은 stage.js 가 t 로 계산해 넣는다. */
+
+.krep .krep-faint {
+  color: var(--xk-faint);
+}
+
+/* 요소 상자(producer 이름표 · controller · 기록 칸 · broker · log 칸 · consumer)의 테두리 굵기 · 종류 색 · 강조 배경은
+   kit 의 .xk-box 와 putBox 가 정한다 (kit/README.md "박스"). 종류 색은 stage.js 의 KIND 표에 있다.
+   여기서는 자리와 안쪽 여백만 정한다. 테두리가 굵어진 만큼(--xk-box-grow) 안쪽 여백과 안쪽 absolute 좌표를
+   줄여서, 상자의 바깥 크기와 글자 자리는 얇은 테두리 때와 같다. 작은 상자라 모서리는 --xk-radius-sm 이다 */
+.krep .xk-box.krep-chip,
+.krep .xk-box.krep-node,
+.krep .xk-box.krep-meta,
+.krep .xk-box.krep-cell {
+  border-radius: var(--xk-radius-sm);
+}
+
+/* ---------- 01~06 클러스터 ---------- */
+.krep .krep-cluster {
+  position: absolute;
+  inset: 0;
+}
+
+/* producer 이름표: 이름 · acks 와, 오른쪽에 응답 상태. 밖에서 들어오는 쓰기라 blue (테두리 색 · 배경색은 stage.js 의
+   putBox 가 넣는다). 쓰기 자체는 bus 를 따라 점으로 간다 */
+.krep .krep-chip {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--xk-box-pad-thick-x);
+  font-size: var(--xk-size-small);
+  line-height: 30px;
+  white-space: nowrap;
+}
+.krep .krep-chip-name {
+  color: var(--xk-blue);
+}
+.krep .krep-chip-note {
+  color: var(--xk-dim);
+}
+
+/* 범례 한 줄: high watermark 선과 칸의 두 상태 */
+.krep .krep-legend {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 3ch;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  white-space: nowrap;
+}
+.krep .krep-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 1ch;
+}
+/* 범례의 표지는 log 칸의 테두리와 같은 굵기 · 색 · 모양이다 */
+.krep .krep-key {
+  display: inline-block;
+  width: 2ch;
+  height: 1em;
+  border-radius: var(--xk-radius-sm);
+}
+.krep .krep-key-hw {
+  width: 3px;
+  background: var(--xk-green);
+}
+.krep .krep-key-commit {
+  border: var(--xk-box-border) solid var(--xk-green);
+}
+.krep .krep-key-pending {
+  border: var(--xk-box-border) dashed var(--xk-yellow);
+}
+
+/* controller · broker · consumer 상자: 이름 · 덧붙임(28px 줄), 역할 · 상태(22px 줄). consumer 는 첫 줄만 있다.
+   테두리 색과 바탕(뒤의 선을 가린다)은 stage.js 의 putBox 가 넣는다 */
+.krep .krep-node {
+  position: absolute;
+  padding: var(--xk-box-pad-thick);
+  white-space: nowrap;
+}
+.krep .krep-node-l1 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  color: var(--xk-fg);
+  font-size: var(--xk-size-body);
+  line-height: var(--krep-l1);
+}
+.krep .krep-node-note {
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+}
+.krep .krep-node-l2 {
+  display: flex;
+  justify-content: space-between;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: var(--krep-l2);
+}
+/* 역할 글자는 의미색: leader 는 지금 쓰기를 받는 것(주황), 죽은 broker 는 red. follower 는 본문색이다 */
+.krep .krep-role.is-follower {
+  color: var(--xk-fg);
+}
+.krep .krep-role.is-leader {
+  color: var(--xk-accent);
+}
+.krep .krep-role.is-down {
+  color: var(--xk-red);
+}
+/* Fetch 가 멈춘 follower 의 상태 글자. 기다림이라 yellow 다 */
+.krep .krep-state {
+  color: var(--xk-yellow);
+}
+/* 기다리는 시간을 보이는 막대 (broker 의 lag, controller 의 session timeout). 기다림이라 yellow 다.
+   폭은 stage.js 가 넣는다. 상자 안쪽 기준 좌표라 굵어진 테두리만큼 뺀다 */
+.krep .krep-timer {
+  position: absolute;
+  bottom: calc(2px - var(--xk-box-grow));
+  height: 3px;
+  border-radius: 2px;
+  background: var(--xk-yellow);
+}
+
+/* controller 가 기록한 값 한 칸: 이름 한 줄 + 값 한 줄 */
+.krep .krep-meta {
+  position: absolute;
+  padding: var(--xk-box-pad-thick);
+  font-size: var(--xk-size-small);
+  line-height: var(--krep-cell-line);
+  white-space: nowrap;
+}
+.krep .krep-meta-label {
+  color: var(--xk-dim);
+}
+.krep .krep-meta-value {
+  color: var(--xk-fg);
+}
+
+/* topic 띠와 log 칸 위의 offset 표시 */
+.krep .krep-band,
+.krep .krep-col {
+  position: absolute;
+  font-size: var(--xk-size-small);
+  line-height: var(--krep-band-h);
+  white-space: nowrap;
+}
+.krep .krep-band {
+  color: var(--xk-fg);
+}
+.krep .krep-col {
+  color: var(--xk-dim);
+  text-align: center;
+}
+
+/* 한 broker 의 log 줄, consumer 가 읽은 줄 */
+.krep .krep-log {
+  position: absolute;
+}
+/* record 가 놓일 빈자리. 요소가 아니라 자리 표시(장식)라 굵은 요소 상자로 바꾸지 않고 얇은 faint 점선만 쓴다
+   (글자 · glow 없음) */
+.krep .krep-slot {
+  position: absolute;
+  border: var(--xk-border) dashed var(--xk-faint);
+  border-radius: var(--xk-radius-sm);
+}
+/* log 칸: 메시지 한 줄 + leader epoch 한 줄. 아직 commit 되지 않은 칸은 yellow 점선, commit 된 칸은 green 실선,
+   잃은 칸은 red 점선이다. 색만으로 구분하지 않도록 테두리 모양도 다르다.
+   테두리 색 · 배경색 · 바탕은 stage.js 의 putBox 가 넣는다 */
+.krep .krep-cell {
+  position: absolute;
+  padding: var(--xk-box-pad-thick);
+  font-size: var(--xk-size-small);
+  line-height: var(--krep-cell-line);
+  white-space: nowrap;
+}
+.krep .xk-box.krep-cell {
+  border-style: dashed;
+}
+.krep .xk-box.krep-cell.is-commit {
+  border-style: solid;
+}
+.krep .krep-cell-msg {
+  color: var(--xk-yellow);
+}
+.krep .krep-cell.is-commit .krep-cell-msg {
+  color: var(--xk-fg);
+}
+.krep .krep-cell.is-lost .krep-cell-msg {
+  color: var(--xk-red);
+}
+.krep .krep-cell-info {
+  color: var(--xk-dim);
+}
+/* consumer 가 읽은 칸은 한 줄이다. 폭은 stage.js 가 메시지 이름에 맞춰 잡고, 글자는 그 가운데에 둔다 */
+.krep .krep-read {
+  line-height: var(--krep-l1);
+  text-align: center;
+}
+/* high watermark 선: 왼쪽 칸은 commit 된 것이다. log 줄 안에서 칸보다 먼저 놓여 칸 뒤에 그려진다 */
+.krep .krep-hw {
+  position: absolute;
+  border-radius: 2px;
+  background: var(--xk-green);
+}
+
+/* 덧붙이는 말 두세 줄. acks 표(세 줄)와 같은 자리를 쓴다. 두 줄일 때 세 줄 높이의 가운데에 오게 하는
+   위 여백(padding-top)은 줄 수에 따라 stage.js 가 넣는다 */
+.krep .krep-foot {
+  position: absolute;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: var(--krep-foot-line);
+  white-space: nowrap;
+}
+/* acks 표: 표시 · 설정 · 언제 응답하나 · 무엇을 잃을 수 있나. 지금 producer 가 쓰는 줄만 밝다 */
+.krep .krep-acks {
+  position: absolute;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: var(--krep-foot-line);
+  white-space: nowrap;
+}
+.krep .krep-acks-row {
+  display: grid;
+  grid-template-columns: 2ch 10ch 34ch auto;
+  justify-content: start;
+}
+.krep .krep-acks-mark {
+  color: var(--xk-accent);
+}
+.krep .krep-acks-row.is-active {
+  color: var(--xk-fg);
+}
+.krep .krep-acks-row.is-active .krep-acks-name {
+  color: var(--xk-accent);
+}
+
+/* ---------- side: 설정과 로그 ---------- */
+/* [코드 창 + 로그] 한 벌(.krep-deck)이 side 를 꽉 채운다. 코드 창은 fit 높이(flex: none), 로그는 남은 높이,
+   둘 사이는 구획선 하나이고 로그 제목이 그 선에 얹힌다.
+   로그는 01 동안 없다가 첫 항목과 함께 나타나므로, side 의 바깥 테두리는 투명하게 두고 테두리를 두 상자가
+   나눠 그린다: 코드 창은 네 변(아랫변이 구획선), 로그는 왼 · 오른 · 아래 변. 벌은 side 테두리 자리까지
+   덮어서 두 상자의 바깥선이 side 테두리와 같은 자리에 온다 */
+.krep .xk-side {
+  border-color: transparent;
+}
+.krep .krep-deck {
+  position: absolute;
+  inset: calc(var(--xk-border) * -1);
+  display: flex;
+  flex-direction: column;
+}
+.krep .krep-deck > .xk-code {
+  flex: none;
+  padding-bottom: var(--xk-pane-title-gap);
+}
+.krep .krep-deck > .xk-log {
+  flex: 1 1 0;
+  min-height: 0;
+  border-top: 0;
+  border-radius: 0 0 var(--xk-radius) var(--xk-radius);
+}
+
+/* ---------- 07 정리 ---------- */
+.krep .krep-recap {
+  position: absolute;
+}
+.krep .krep-recap-title {
+  color: var(--xk-dim);
+  font-size: var(--xk-size-body);
+  line-height: 1.4;
+}
+.krep .krep-recap-title + .krep-recap-item {
+  margin-top: 4px;
+}
+.krep .krep-recap-item + .krep-recap-title {
+  margin-top: 52px;
+}
+.krep .krep-recap-item {
+  display: grid;
+  grid-template-columns: 1.5em minmax(0, 1fr);
+  color: var(--xk-fg);
+  font-size: var(--xk-size-caption);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.krep .krep-good .krep-recap-mark {
+  color: var(--xk-green);
+}
+.krep .krep-bad .krep-recap-mark {
+  color: var(--xk-red);
+}
+.krep .krep-info .krep-recap-mark {
+  color: var(--xk-dim);
+}

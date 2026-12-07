@@ -1,0 +1,300 @@
+/* LSM-tree 편 스테이지. 모든 selector 는 .lsm 아래로 스코프하고 값은 theme.css 의 변수를 쓴다.
+   스테이지 규칙상 transition · animation 은 쓰지 않는다. 움직임은 stage.js 가 t 로 계산해 넣는다. */
+
+.lsm .lsm-dim {
+  color: var(--xk-dim);
+}
+.lsm .lsm-canvas {
+  pointer-events: none;
+}
+
+/* 요소 상자(카드 · page · 요청 이름표 · WAL · memtable · SSTable · 값 칸 · bloom filter 표지)의 테두리 굵기 ·
+   종류 색 · 강조 배경은 kit 의 .xk-box 와 putBox 가 정한다 (kit/README.md "박스"). 종류 색은 stage.js 의
+   KIND 표에 있다. 여기서는 자리와 안쪽 여백만 정한다.
+   카드와 줄 상자 말고는 작은 칸이라 모서리를 --xk-radius-sm 으로 둔다 */
+.lsm .xk-box.lsm-chip,
+.lsm .xk-box.lsm-page,
+.lsm .xk-box.lsm-cell,
+.lsm .xk-box.lsm-wcell,
+.lsm .xk-box.lsm-bloom {
+  border-radius: var(--xk-radius-sm);
+}
+
+/* 빈자리 표시. 요소가 아니라 자리 표시(장식)라 굵은 요소 상자로 바꾸지 않고 얇은 faint 점선만 쓴다 */
+.lsm .lsm-slot {
+  position: absolute;
+  border: var(--xk-border) dashed var(--xk-faint);
+  border-radius: var(--xk-radius-sm);
+}
+.lsm .lsm-rowslot {
+  border-radius: var(--xk-radius);
+}
+
+/* 요청 이름표: 밖에서 들어오는 입력이라 blue. 테두리 색 · 배경색은 stage.js 의 putBox 가 넣는다 */
+.lsm .lsm-chip {
+  flex: none;
+  padding: 0 var(--xk-box-pad-thick-x);
+  color: var(--xk-blue);
+  font-size: var(--xk-size-body);
+  line-height: 36px;
+  white-space: nowrap;
+}
+
+/* 덧붙이는 말 (01 은 한 줄, 02~05 는 두 줄). 읽어야 하는 사실이라 dim 이다 */
+.lsm .lsm-note {
+  position: absolute;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: 30px;
+  white-space: nowrap;
+}
+
+/* ---------- 01 제자리 갱신과 이어 쓰기 ---------- */
+.lsm .lsm-intro {
+  position: absolute;
+  inset: 0;
+}
+.lsm .lsm-req {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--xk-gap) * 2);
+  white-space: nowrap;
+}
+.lsm .lsm-req-label {
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+}
+/* 카드: 제목은 kit 의 .xk-pane-title 을 그대로 써서 윗선 위에 얹는다. 안의 칸 · 글자는 stage.js 가
+   카드와 같은 좌표계(main)에 따로 놓는다 */
+.lsm .lsm-card {
+  position: absolute;
+}
+.lsm .lsm-ilabel {
+  position: absolute;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: 28px;
+  text-align: center;
+  white-space: nowrap;
+}
+/* page · 이어 쓴 칸. 아직 쓰지 않은 page 는 key 이름만 dim 으로 보인다 */
+.lsm .lsm-page {
+  position: absolute;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-body);
+  line-height: 60px;
+  text-align: center;
+  white-space: nowrap;
+}
+.lsm .lsm-page.is-set {
+  color: var(--xk-fg);
+}
+.lsm .lsm-itrace {
+  position: absolute;
+  color: var(--xk-fg);
+  font-size: var(--xk-size-body);
+  line-height: 36px;
+  white-space: pre;
+}
+.lsm .lsm-itail {
+  margin-left: 2ch;
+}
+.lsm .lsm-itail.is-red {
+  color: var(--xk-red);
+}
+.lsm .lsm-itail.is-cyan {
+  color: var(--xk-cyan);
+}
+
+/* ---------- 02~05 저장소 ---------- */
+.lsm .lsm-store {
+  position: absolute;
+  inset: 0;
+}
+/* 줄 이름: 이름 한 줄 + 덧붙임 한 줄 */
+.lsm .lsm-label {
+  position: absolute;
+  color: var(--xk-fg);
+  font-size: var(--xk-size-small);
+  line-height: 24px;
+  white-space: pre;
+}
+/* key 범위가 겹친다고 말하는 동안의 범위 글자 (yellow: 비교 중) */
+.lsm .lsm-range-hot {
+  color: var(--xk-yellow);
+}
+/* level 이름과 그 level 의 줄들을 묶는 괄호 (구분선이라 얇은 선 그대로다) */
+.lsm .lsm-rail {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  color: var(--xk-fg);
+  font-size: var(--xk-size-small);
+  white-space: nowrap;
+}
+.lsm .lsm-bracket {
+  position: absolute;
+  border: var(--xk-border) solid var(--xk-line-strong);
+  border-right: 0;
+  border-radius: var(--xk-radius-sm) 0 0 var(--xk-radius-sm);
+}
+/* WAL · memtable · SSTable 상자. 안의 칸은 stage.js 가 같은 좌표계에 따로 놓는다 */
+.lsm .lsm-box {
+  position: absolute;
+}
+.lsm .lsm-side-note {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  white-space: nowrap;
+}
+/* compaction 결과 두 줄. 비워진 L0 의 빈자리 안에 적는다 */
+.lsm .lsm-sum {
+  position: absolute;
+  color: var(--xk-fg);
+  font-size: var(--xk-size-body);
+  line-height: 50px;
+  text-align: center;
+  white-space: pre;
+}
+.lsm .lsm-sum-drop {
+  color: var(--xk-red);
+}
+/* key 축. 지금 처리하는 요청의 key 는 blue 다 */
+.lsm .lsm-axis {
+  position: absolute;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: 26px;
+  text-align: center;
+}
+.lsm .lsm-axis.is-on {
+  color: var(--xk-blue);
+}
+/* 값 칸: "key=값". 더 새 값이 생긴 옛 값은 글자를 dim 으로 낮춘다 */
+.lsm .lsm-cell {
+  position: absolute;
+  color: var(--xk-fg);
+  font-size: var(--xk-size-body);
+  line-height: 36px;
+  text-align: center;
+  white-space: nowrap;
+}
+.lsm .lsm-cell.is-stale,
+.lsm .lsm-cell.is-out {
+  color: var(--xk-dim);
+}
+/* tombstone 기호 */
+.lsm .lsm-x {
+  color: var(--xk-red);
+}
+/* WAL 칸: "#순번 key=값" */
+.lsm .lsm-wcell {
+  position: absolute;
+  color: var(--xk-fg);
+  font-size: var(--xk-size-small);
+  line-height: 36px;
+  text-align: center;
+  white-space: pre;
+}
+/* bloom filter 표지: 평소에는 이름만, 읽기가 물으면 물음과 답을 적는다 */
+.lsm .lsm-bloom {
+  position: absolute;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: 32px;
+  text-align: center;
+  white-space: nowrap;
+}
+.lsm .lsm-bloom.is-on {
+  color: var(--xk-fg);
+}
+/* 맨 윗줄: 요청 이름표와 그 요청이 지나간 길 */
+.lsm .lsm-op {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 1.5ch;
+  color: var(--xk-fg);
+  font-size: var(--xk-size-small);
+  white-space: nowrap;
+}
+.lsm .lsm-seg.is-dim {
+  color: var(--xk-dim);
+}
+.lsm .lsm-seg.is-green {
+  color: var(--xk-green);
+}
+.lsm .lsm-seg.is-red {
+  color: var(--xk-red);
+}
+
+/* ---------- side: 코드와 로그 ---------- */
+/* [코드 창 + 로그] 한 벌(.lsm-deck)이 side 를 꽉 채운다. 코드 창은 fit 높이(flex: none), 로그는 남은 높이,
+   둘 사이는 구획선 하나이고 로그 제목이 그 선에 얹힌다.
+   로그는 첫 항목과 함께 나타나므로, side 의 바깥 테두리는 투명하게 두고 테두리를 두 상자가 나눠 그린다:
+   코드 창은 네 변(아랫변이 구획선), 로그는 왼 · 오른 · 아래 변. 벌은 side 테두리 자리까지 덮어서
+   두 상자의 바깥선이 side 테두리와 같은 자리에 온다 */
+.lsm .xk-side {
+  border-color: transparent;
+}
+.lsm .lsm-deck {
+  position: absolute;
+  inset: calc(var(--xk-border) * -1);
+  display: flex;
+  flex-direction: column;
+}
+.lsm .lsm-deck > .xk-code {
+  flex: none;
+  padding-bottom: var(--xk-pane-title-gap);
+}
+.lsm .lsm-deck > .xk-log {
+  flex: 1 1 0;
+  min-height: 0;
+  border-top: 0;
+  border-radius: 0 0 var(--xk-radius) var(--xk-radius);
+}
+
+/* ---------- 06 정리 ---------- */
+.lsm .lsm-recap {
+  position: absolute;
+}
+.lsm .lsm-recap-title {
+  color: var(--xk-dim);
+  font-size: var(--xk-size-body);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.lsm .lsm-recap-title + .lsm-recap-item {
+  margin-top: 4px;
+}
+.lsm .lsm-recap-item + .lsm-recap-title {
+  margin-top: 36px;
+}
+.lsm .lsm-recap-item {
+  display: grid;
+  grid-template-columns: 1.5em minmax(0, 1fr);
+  color: var(--xk-fg);
+  font-size: var(--xk-size-caption);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.lsm .lsm-good .lsm-recap-mark {
+  color: var(--xk-green);
+}
+.lsm .lsm-bad .lsm-recap-mark {
+  color: var(--xk-red);
+}
+.lsm .lsm-info .lsm-recap-mark {
+  color: var(--xk-dim);
+}
+/* 자막이 같은 색 em 으로 말하는 줄: 비교 대상(yellow), 지금 봐야 할 줄(accent) */
+.lsm .lsm-warn .lsm-recap-mark {
+  color: var(--xk-yellow);
+}
+.lsm .lsm-now .lsm-recap-mark {
+  color: var(--xk-accent);
+}

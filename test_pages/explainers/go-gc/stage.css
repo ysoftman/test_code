@@ -1,0 +1,430 @@
+/* Go GC 편 스테이지. 모든 selector 는 .gogc 아래로 스코프하고 값은 theme.css 의 변수를 쓴다.
+   스테이지 규칙상 transition · animation 은 쓰지 않는다. 움직임은 stage.js 가 t 로 계산해 넣는다.
+
+   요소 상자(root · heap · object · phase 칩 · program 칩 · write barrier 칩 · queue 칸 · 이름표 · 버전 칸)의
+   테두리 굵기 · 종류 색 · 강조 배경은 kit 의 .xk-box 와 putBox 가 정한다 (kit/README.md "박스").
+   종류 색은 stage.js 의 KIND 표에 있다. 여기서는 자리와 안쪽 여백, 글자 크기만 정한다 */
+
+.gogc .gogc-graph,
+.gogc .gogc-pacer {
+  position: absolute;
+  inset: 0;
+}
+
+/* 큰 틀(heap) 안의 작은 상자는 모서리를 --xk-radius-sm 으로 둔다 */
+.gogc
+  .xk-box:is(
+    .gogc-phase,
+    .gogc-root,
+    .gogc-obj,
+    .gogc-chip,
+    .gogc-cell,
+    .gogc-key,
+    .gogc-pchip,
+    .gogc-ver
+  ) {
+  border-radius: var(--xk-radius-sm);
+}
+
+/* ---------- phase 띠: GC 의 네 단계 ---------- */
+/* 칩 높이(34px)에서 위아래 테두리를 뺀 만큼이 한 줄이다 */
+.gogc .gogc-phase {
+  position: absolute;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: calc(34px - 2 * var(--xk-box-border));
+  text-align: center;
+  white-space: nowrap;
+}
+/* 단계 사이의 화살표. 순서를 뜻하는 기호라 dim 이다 */
+.gogc .gogc-phase-arrow {
+  position: absolute;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: 34px;
+  text-align: center;
+}
+/* 칩 아래 한 줄: program 이 멈추는지, 05 에서는 gctrace 가 잰 시간 */
+.gogc .gogc-phase-sub {
+  position: absolute;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: 28px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* ---------- root 열과 heap 틀 ---------- */
+/* "root" 제목은 heap 틀의 제목(윗선에 얹힌다)과 같은 높이에 선다 */
+.gogc .gogc-col-title {
+  position: absolute;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: 30px;
+  text-align: center;
+  white-space: nowrap;
+}
+/* root 상자: 어디에 있는지(22px) 한 줄 + 변수 이름(28px) 한 줄 */
+.gogc .gogc-root {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 var(--xk-box-pad-thick-x);
+  white-space: nowrap;
+}
+.gogc .gogc-root-place {
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: 26px;
+}
+.gogc .gogc-root-name {
+  color: var(--xk-fg);
+  font-size: var(--xk-size-body);
+  line-height: 32px;
+}
+.gogc .gogc-heap {
+  position: absolute;
+}
+/* heap 틀의 윗선 오른쪽에 얹는 말 (제목처럼 선 가운데에 걸친다). 위 자리는 틀의 안쪽(padding box) 기준이라
+   테두리 가운데(-border / 2)에서 줄 높이의 절반을 올린다 */
+.gogc .gogc-tag {
+  position: absolute;
+  top: calc(var(--xk-box-border) / -2 - 15px);
+  right: var(--xk-pane-pad);
+  padding: 0 var(--xk-gap);
+  background: var(--xk-bg);
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: 30px;
+  white-space: nowrap;
+}
+.gogc .gogc-tag.is-bad {
+  color: var(--xk-red);
+}
+
+/* object 상자: 이름(28px) + 색 이름(22px 두 글자). 색 이름 칸의 폭은 stage.js 가 넣는다 (GC 가 시작할 때 열린다) */
+.gogc .gogc-obj {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+.gogc .gogc-obj-name {
+  color: var(--xk-fg);
+  font-size: var(--xk-size-body);
+}
+.gogc .gogc-obj-status {
+  display: inline-block;
+  overflow: hidden;
+  font-size: var(--xk-size-small);
+  text-align: right;
+}
+.gogc .gogc-obj-color {
+  color: var(--xk-dim);
+}
+/* 03 의 끝: 놓친 object 의 오른쪽에 붙는 말 (red: 놓침). 높이 30px 의 세로 가운데가 object 의 가운데다 */
+.gogc .gogc-lost {
+  position: absolute;
+  color: var(--xk-red);
+  font-size: var(--xk-size-small);
+  line-height: 30px;
+  white-space: nowrap;
+}
+/* sweep 이 거둔 자리. 요소가 아니라 자리 표시(장식)라 얇은 faint 점선만 쓴다 (glow 없음) */
+.gogc .gogc-slot {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: var(--xk-border) dashed var(--xk-faint);
+  border-radius: var(--xk-radius-sm);
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  white-space: nowrap;
+}
+/* pointer 화살표에 얹는 field 이름. 선을 가리도록 바탕색을 깐다. 자리(left · top)는 화살표 위의 한 점이다 */
+.gogc .gogc-field {
+  position: absolute;
+  padding: 0 4px;
+  transform: translate(-50%, -50%);
+  background: var(--xk-bg);
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: 24px;
+  white-space: nowrap;
+}
+
+/* ---------- 아래 줄: program → write barrier → work queue → scan ---------- */
+.gogc .gogc-block {
+  position: absolute;
+}
+.gogc .gogc-block-title {
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: 26px;
+  white-space: nowrap;
+}
+.gogc .gogc-block-body {
+  position: relative;
+}
+.gogc .gogc-chip {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--xk-size-small);
+  white-space: nowrap;
+}
+/* 칩 안의 말. 색은 의미색이다: program 의 쓰기 blue · 멈춤 red · 없음(가정) red · 켜짐 주황 · 회색으로 칠함 yellow */
+.gogc .gogc-chip-text {
+  color: var(--xk-fg);
+}
+.gogc .gogc-chip-text.is-code {
+  color: var(--xk-blue);
+}
+.gogc .gogc-chip-text:is(.is-stop, .is-none) {
+  color: var(--xk-red);
+}
+.gogc .gogc-chip-text.is-on {
+  color: var(--xk-accent);
+}
+/* write barrier 가 쓰기 하나에 한 일: 옛 값 · 새 값의 두 부분. 방금 칠한 부분만 yellow 로 빛나고,
+   이미 회색인 부분은 흰 글자, nil 이라 건너뛴 부분과 가운뎃점은 dim 이다 (dim 은 빛나지 않는다) */
+.gogc .gogc-chip-text.is-fire {
+  color: var(--xk-dim);
+}
+.gogc .gogc-chip-part.is-shade {
+  color: var(--xk-yellow);
+}
+.gogc .gogc-chip-part.is-seen {
+  color: var(--xk-fg);
+}
+.gogc .gogc-chip-part:is(.is-seen, .is-skip),
+.gogc .gogc-chip-sep {
+  text-shadow: none;
+}
+.gogc .gogc-chip-text.is-off {
+  color: var(--xk-dim);
+}
+/* work queue · scan 칸의 빈자리 (장식) 와 그 위에 놓이는 object 이름 */
+.gogc .gogc-cell-slot {
+  position: absolute;
+  border: var(--xk-border) dashed var(--xk-faint);
+  border-radius: var(--xk-radius-sm);
+}
+.gogc .gogc-cell {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--xk-fg);
+  font-size: var(--xk-size-body);
+}
+
+/* ---------- 범례와 덧붙이는 말 ---------- */
+.gogc .gogc-legend {
+  position: absolute;
+  display: flex;
+  gap: 40px;
+  align-items: center;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  white-space: nowrap;
+}
+.gogc .gogc-legend-item {
+  display: inline-flex;
+  gap: 10px;
+  align-items: center;
+}
+/* 범례의 표본. object 상자와 같은 값(putBox)으로 그린다 */
+.gogc .gogc-key {
+  padding: 0 var(--xk-gap);
+  color: var(--xk-dim);
+  line-height: 26px;
+}
+.gogc .gogc-key:is(.is-grey) {
+  color: var(--xk-yellow);
+}
+.gogc .gogc-key:is(.is-black, .is-reach) {
+  color: var(--xk-green);
+}
+.gogc .gogc-key.is-unreach {
+  color: var(--xk-red);
+}
+.gogc .gogc-foot {
+  position: absolute;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  white-space: nowrap;
+}
+.gogc .gogc-foot-line {
+  height: var(--gogc-foot-line);
+  line-height: var(--gogc-foot-line);
+}
+
+/* ---------- 06 pacer ---------- */
+/* 식: 위 줄은 이름, 아래 줄은 이 예시의 값. 칸마다 위아래가 맞는다 */
+.gogc .gogc-formula {
+  position: absolute;
+  display: grid;
+  grid-template-columns: repeat(12, max-content);
+  gap: 4px 14px;
+  font-size: var(--xk-size-body);
+  line-height: 1.4;
+  text-align: center;
+  white-space: nowrap;
+}
+.gogc .gogc-f-top {
+  color: var(--xk-fg);
+}
+.gogc .gogc-f-bottom {
+  color: var(--xk-dim);
+}
+.gogc .gogc-f-bottom.is-fg {
+  color: var(--xk-fg);
+}
+.gogc .gogc-f-bottom.is-accent {
+  color: var(--xk-accent);
+}
+.gogc .gogc-f-bottom.is-green {
+  color: var(--xk-green);
+}
+.gogc .gogc-f-bottom.is-violet {
+  color: var(--xk-violet);
+}
+/* 그림의 이름표. 높이는 모두 34px 이고 stage.js 가 선에 맞춰 놓는다 */
+.gogc .gogc-tick,
+.gogc .gogc-ptag,
+.gogc .gogc-axis-x,
+.gogc .gogc-gc {
+  position: absolute;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: 34px;
+  white-space: nowrap;
+}
+.gogc .gogc-tick {
+  text-align: right;
+}
+.gogc .gogc-gc {
+  line-height: 30px;
+  text-align: center;
+}
+.gogc .gogc-ptag.is-green {
+  color: var(--xk-green);
+}
+.gogc .gogc-pchip {
+  position: absolute;
+  padding: 0 var(--xk-gap);
+  color: var(--xk-fg);
+  font-size: var(--xk-size-small);
+  line-height: calc(34px - 2 * var(--xk-box-border));
+  white-space: nowrap;
+}
+/* 그림 안 오른쪽 끝에 붙는 이름표: 자리(left)가 오른쪽 끝이고 글자는 왼쪽으로 뻗는다 */
+.gogc .gogc-inside {
+  position: absolute;
+  transform: translateX(-100%);
+}
+.gogc .gogc-inside > :is(.gogc-ptag, .gogc-pchip) {
+  position: static;
+}
+
+/* ---------- 07 정리 ---------- */
+.gogc .gogc-recap {
+  position: absolute;
+}
+.gogc .gogc-recap-title {
+  color: var(--xk-dim);
+  font-size: var(--xk-size-body);
+  line-height: 1.4;
+}
+.gogc .gogc-recap-title + .gogc-recap-item {
+  margin-top: 4px;
+}
+.gogc .gogc-recap-item + .gogc-recap-title {
+  margin-top: 24px;
+}
+.gogc .gogc-recap-item {
+  display: grid;
+  grid-template-columns: 1.5em minmax(0, 1fr);
+  color: var(--xk-fg);
+  font-size: var(--xk-size-caption);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.gogc .gogc-good .gogc-recap-mark {
+  color: var(--xk-green);
+}
+.gogc .gogc-bad .gogc-recap-mark {
+  color: var(--xk-red);
+}
+.gogc .gogc-info .gogc-recap-mark {
+  color: var(--xk-dim);
+}
+/* 버전 띠: 이 편에 나온 기능이 들어온 Go 버전 */
+.gogc .gogc-ver-label {
+  margin-top: 24px;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.gogc .gogc-vers {
+  display: flex;
+  align-items: stretch;
+  margin-top: 4px;
+}
+.gogc .gogc-ver-arrow {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-body);
+}
+.gogc .gogc-ver {
+  flex: none;
+  padding: var(--xk-box-pad-thick);
+  white-space: nowrap;
+}
+.gogc .gogc-ver-no {
+  color: var(--xk-fg);
+  font-size: var(--xk-size-body);
+  line-height: 34px;
+}
+.gogc .gogc-ver-text {
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: 28px;
+}
+
+/* ---------- side: 코드 창과 로그 ---------- */
+/* [코드 창 + 로그] 한 벌(.gogc-deck)이 side 를 꽉 채운다. 코드 창 셋은 같은 자리를 번갈아 쓰고(stage.js 가 display 로
+   하나만 보인다) fit 높이(flex: none), 로그는 남은 높이, 둘 사이는 구획선 하나이고 로그 제목이 그 선에 얹힌다.
+   로그는 처음에 없다가 첫 항목과 함께 나타나므로, side 의 바깥 테두리는 투명하게 두고 테두리를 두 상자가
+   나눠 그린다: 코드 창은 네 변(아랫변이 구획선), 로그는 왼 · 오른 · 아래 변. 벌은 side 테두리 자리까지
+   덮어서 두 상자의 바깥선이 side 테두리와 같은 자리에 온다 */
+.gogc .xk-side {
+  border-color: transparent;
+}
+.gogc .gogc-deck {
+  position: absolute;
+  inset: calc(var(--xk-border) * -1);
+  display: flex;
+  flex-direction: column;
+}
+.gogc .gogc-deck > .xk-code {
+  flex: none;
+  padding-bottom: var(--xk-pane-title-gap);
+}
+.gogc .gogc-deck > .xk-log {
+  flex: 1 1 0;
+  min-height: 0;
+  border-top: 0;
+  border-radius: 0 0 var(--xk-radius) var(--xk-radius);
+}
