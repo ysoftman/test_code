@@ -1,0 +1,1683 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="GSAP 3.15.1 데모 · timeline · ease · ScrollTrigger · SplitText · MorphSVG · Flip · Draggable"
+    />
+    <title>GSAP</title>
+    <script>
+      (() => {
+        let saved = null;
+        try {
+          saved = localStorage.getItem("theme");
+        } catch {}
+        const os = matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.dataset.theme =
+          saved || (os ? "dark" : "light");
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;800&display=swap"
+    />
+    <link rel="stylesheet" href="../common/doc.css" />
+    <style>
+      /* 데모 도형 색. 장식용이라 두 테마 모두에서 무대 배경과 구분되는 밝기로 고른다 */
+      :root {
+        --c1: #0f9a4f;
+        --c2: #c98a00;
+        --c3: #4361ee;
+        --c4: #e03e45;
+        --c5: #8b4fd0;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          --c1: #3ddc84;
+          --c2: #ffcc2a;
+          --c3: #7c93ff;
+          --c4: #ff6b6b;
+          --c5: #c39bff;
+        }
+      }
+      :root[data-theme="dark"] {
+        --c1: #3ddc84;
+        --c2: #ffcc2a;
+        --c3: #7c93ff;
+        --c4: #ff6b6b;
+        --c5: #c39bff;
+      }
+
+      pre.code {
+        margin: 0;
+        padding: 14px 16px;
+        background: var(--code-bg);
+        border-radius: 8px;
+        font: 12.5px/1.6 var(--f-mono);
+        color: var(--ink-2);
+        overflow-x: auto;
+        tab-size: 2;
+      }
+      pre,
+      code {
+        font-variant-ligatures: none;
+      }
+      pre code {
+        background: none;
+        padding: 0;
+        font-size: inherit;
+        white-space: pre;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        min-height: 34px;
+        padding: 0 12px;
+        font: 500 13px/1 var(--f-body);
+        color: var(--ink);
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .btn:hover {
+        border-color: var(--muted);
+      }
+      .btn[aria-pressed="true"] {
+        background: var(--ink);
+        border-color: var(--ink);
+        color: var(--surface);
+      }
+      .btn:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+      .btn:disabled:hover {
+        border-color: var(--line);
+      }
+      .mono {
+        font-family: var(--f-mono);
+      }
+
+      /* 01 · 데모 카드 */
+      .gallery {
+        display: grid;
+        gap: 20px;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+      }
+      .demo {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+      }
+      .demo-head {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 12px 10px 16px;
+      }
+      .demo-head h3 {
+        flex: 1;
+        font-size: 15px;
+        min-width: 0;
+      }
+      .tag {
+        font: 11px/1.6 var(--f-mono);
+        color: var(--muted);
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 1px 8px;
+        white-space: nowrap;
+      }
+      .stage {
+        position: relative;
+        height: 12rem;
+        padding: 16px;
+        background: var(--bg);
+        border-block: 1px solid var(--line);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 10px;
+      }
+      .stage.row {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-around;
+      }
+      .demo pre {
+        flex: 1;
+        margin: 0;
+        padding: 12px 16px;
+        font: 12px/1.55 var(--f-mono);
+        color: var(--ink-2);
+        overflow-x: auto;
+        tab-size: 2;
+      }
+      .box {
+        width: 32px;
+        height: 32px;
+        border-radius: 6px;
+        background: var(--c1);
+        flex: none;
+      }
+      .box.b {
+        background: var(--c2);
+      }
+      .box.c {
+        background: var(--c3);
+      }
+      .dots {
+        display: grid;
+        grid-template-columns: repeat(11, 14px);
+        gap: 8px;
+        justify-content: center;
+      }
+      .dot {
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: var(--c1);
+        cursor: pointer;
+      }
+      .follower {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 28px;
+        height: 28px;
+        margin: -14px 0 0 -14px;
+        border-radius: 50%;
+        background: var(--c3);
+        pointer-events: none;
+      }
+      .follower:nth-child(2) {
+        background: var(--c1);
+        transform: scale(0.75);
+      }
+      .follower:nth-child(3) {
+        background: var(--c2);
+        transform: scale(0.5);
+      }
+      .big {
+        margin: 0;
+        text-align: center;
+        font: 800 44px/1 var(--f-mono);
+        font-variant-numeric: tabular-nums;
+        letter-spacing: -0.02em;
+      }
+      .swatches {
+        --hue: 0;
+        display: flex;
+        justify-content: center;
+        gap: 12px;
+      }
+      .swatches i {
+        --lift: 0;
+        width: 44px;
+        height: 64px;
+        border-radius: 10px;
+        translate: 0 calc(var(--lift) * -28px);
+        background: hsl(calc(var(--hue) + var(--off)) 80% 58%);
+      }
+      .title {
+        margin: 0;
+        text-align: center;
+        font-size: 26px;
+        font-weight: 700;
+        line-height: 1.3;
+      }
+      .title.mono {
+        font: 700 26px/1.3 var(--f-mono);
+        letter-spacing: 0.02em;
+      }
+      .typed {
+        min-height: 1.3em;
+      }
+      .typed::after {
+        content: "";
+        display: inline-block;
+        width: 2px;
+        height: 1em;
+        margin-left: 4px;
+        vertical-align: -0.12em;
+        background: var(--ink);
+        animation: caret 1s steps(1) infinite;
+      }
+      @keyframes caret {
+        50% {
+          opacity: 0;
+        }
+      }
+      .lines {
+        display: block;
+        width: min(100%, 280px);
+        height: auto;
+        margin: auto;
+        fill: none;
+        stroke-width: 4;
+        stroke-linecap: round;
+      }
+      .lines > :nth-child(1) {
+        stroke: var(--c1);
+      }
+      .lines > :nth-child(2) {
+        stroke: var(--c2);
+      }
+      .lines > :nth-child(3) {
+        stroke: var(--c4);
+      }
+      .morph {
+        display: block;
+        margin: auto;
+      }
+      .morph .ghost {
+        display: none;
+      }
+      .route {
+        position: relative;
+        width: min(100%, 300px);
+        margin: auto;
+      }
+      .route svg {
+        display: block;
+        width: 100%;
+        height: auto;
+        fill: none;
+        stroke: var(--axis);
+        stroke-width: 2;
+        stroke-dasharray: 6 6;
+      }
+      .car {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 26px;
+        height: 16px;
+        border-radius: 4px 8px 8px 4px;
+        background: var(--c4);
+      }
+      .cells {
+        display: grid;
+        grid-template-columns: repeat(3, 48px);
+        gap: 8px;
+        justify-content: center;
+      }
+      .cells.wide {
+        grid-template-columns: repeat(6, 36px);
+      }
+      .cell {
+        display: grid;
+        place-items: center;
+        height: 40px;
+        border-radius: 8px;
+        background: var(--surface);
+        border: 2px solid var(--c3);
+        font: 700 15px var(--f-mono);
+      }
+      .ball {
+        width: 56px;
+        height: 56px;
+        border-radius: 50%;
+        background: var(--c2);
+        cursor: grab;
+        touch-action: none;
+      }
+      .knob {
+        position: relative;
+        width: 76px;
+        height: 76px;
+        border-radius: 50%;
+        background: var(--surface);
+        border: 3px solid var(--c3);
+        cursor: grab;
+        touch-action: none;
+      }
+      .knob i {
+        position: absolute;
+        left: 50%;
+        top: 6px;
+        width: 6px;
+        height: 22px;
+        margin-left: -3px;
+        border-radius: 3px;
+        background: var(--c3);
+      }
+      .slides {
+        position: absolute;
+        inset: 0;
+        cursor: ns-resize;
+        touch-action: none;
+      }
+      .slide {
+        position: absolute;
+        inset: 0;
+        margin: 0;
+        display: grid;
+        place-items: center;
+        font: 800 30px/1 var(--f-mono);
+      }
+      .slide:nth-child(2) {
+        color: var(--c1);
+      }
+      .slide:nth-child(3) {
+        color: var(--c3);
+      }
+      .slide:nth-child(4) {
+        color: var(--c4);
+        font-size: 22px;
+      }
+      .fountain {
+        position: absolute;
+        left: 50%;
+        bottom: 20px;
+      }
+      .spark {
+        position: absolute;
+        left: -4px;
+        top: -4px;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--c2);
+        opacity: 0;
+      }
+      .spark:nth-child(3n) {
+        background: var(--c1);
+      }
+      .spark:nth-child(3n + 1) {
+        background: var(--c4);
+      }
+      .drop {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        background: var(--c1);
+      }
+      .bell {
+        width: 56px;
+        height: 64px;
+        border-radius: 28px 28px 8px 8px;
+        background: var(--c2);
+      }
+      .crowd .pip {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 16px;
+        height: 16px;
+        margin: -8px 0 0 -8px;
+        border-radius: 50%;
+        background: var(--c1);
+      }
+      .crowd .pip:nth-child(3n) {
+        background: var(--c2);
+      }
+      .crowd .pip:nth-child(3n + 1) {
+        background: var(--c3);
+      }
+      .gauge {
+        position: relative;
+        width: 180px;
+        height: 90px;
+        margin: 0 auto;
+        border: 3px solid var(--axis);
+        border-bottom: 0;
+        border-radius: 90px 90px 0 0;
+      }
+      .needle {
+        position: absolute;
+        left: 50%;
+        bottom: 0;
+        width: 6px;
+        height: 78px;
+        margin-left: -3px;
+        border-radius: 3px;
+        background: var(--c1);
+        transform-origin: 50% 100%;
+      }
+      .deg {
+        margin: 0;
+        text-align: center;
+        font: 700 22px/1 var(--f-mono);
+      }
+      .scroller {
+        position: absolute;
+        inset: 0;
+        overflow-y: auto;
+        padding: 16px;
+      }
+      .scroller p {
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .scroller .box {
+        margin: 13rem 0;
+      }
+
+      /* 02 · 타임라인 */
+      .tl {
+        display: grid;
+        gap: 20px;
+      }
+      .scene-wrap {
+        display: grid;
+        place-items: center;
+        min-height: 320px;
+        padding: 24px;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+      }
+      .scene {
+        width: min(100%, 440px);
+        display: grid;
+        gap: 14px;
+        padding: 24px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        box-shadow: var(--shadow);
+      }
+      .sc-title {
+        font: 800 26px/1.15 var(--f-display);
+        letter-spacing: -0.02em;
+      }
+      .sc-sub {
+        color: var(--ink-2);
+        font-size: 15px;
+      }
+      .sc-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .sc-chip {
+        display: inline-block;
+        padding: 6px 10px;
+        border-radius: 999px;
+        border: 2px solid var(--c3);
+        font: 600 12px/1 var(--f-mono);
+      }
+      .sc-meter {
+        height: 8px;
+        border-radius: 99px;
+        background: var(--code-bg);
+        overflow: hidden;
+      }
+      .sc-bar {
+        height: 100%;
+        width: 72%;
+        border-radius: inherit;
+        background: var(--c4);
+      }
+      .sc-cta {
+        justify-self: start;
+        padding: 10px 16px;
+        border-radius: 8px;
+        background: var(--c5);
+        color: #fff;
+        font: 600 14px/1 var(--f-mono);
+      }
+      :root[data-theme="dark"] .sc-cta {
+        color: #15181d;
+      }
+      .tl-panel {
+        --p: 0;
+        display: grid;
+        gap: 10px;
+        padding: 16px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        min-width: 0;
+      }
+      #tl-rows {
+        display: grid;
+        gap: 10px;
+      }
+      .tl-row {
+        display: grid;
+        grid-template-columns: minmax(0, 17rem) 8rem minmax(0, 1fr);
+        gap: 12px;
+        align-items: center;
+      }
+      .tl-label {
+        display: grid;
+        gap: 2px;
+        min-width: 0;
+        font: 12.5px/1.4 var(--f-mono);
+      }
+      .tl-label b {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 600;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .tl-label b::before {
+        content: "";
+        flex: none;
+        width: 10px;
+        height: 10px;
+        border-radius: 3px;
+        background: var(--row);
+      }
+      .tl-label span {
+        padding-left: 18px;
+        color: var(--muted);
+        font-size: 11.5px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .tl-row select {
+        min-height: 34px;
+        padding: 0 6px;
+        font: 12.5px var(--f-mono);
+        color: var(--ink);
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+      }
+      .tl-lane,
+      .tl-ruler {
+        position: relative;
+        height: 26px;
+      }
+      .tl-lane {
+        background: var(--bg);
+        border-radius: 6px;
+        cursor: pointer;
+      }
+      .tl-bar {
+        position: absolute;
+        top: 4px;
+        bottom: 4px;
+        min-width: 3px;
+        border-radius: 4px;
+        background: var(--row);
+      }
+      .tl-lane::after,
+      .tl-ruler::after {
+        content: "";
+        position: absolute;
+        top: -5px;
+        bottom: -5px;
+        left: calc(var(--p) * 100%);
+        width: 2px;
+        margin-left: -1px;
+        background: var(--ink);
+        pointer-events: none;
+      }
+      .tl-ruler {
+        height: 20px;
+        font: 11px/20px var(--f-mono);
+        color: var(--muted);
+        cursor: pointer;
+      }
+      .tl-ruler span {
+        position: absolute;
+        translate: -50% 0;
+        pointer-events: none;
+      }
+      .tl-ruler span:first-child {
+        translate: 0 0;
+      }
+      .tl-ctl {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        padding-top: 6px;
+      }
+      .tl-ctl .sep {
+        width: 1px;
+        height: 22px;
+        background: var(--line);
+      }
+      .tl-ctl input[type="range"] {
+        flex: 1 1 160px;
+        min-width: 120px;
+        accent-color: var(--ink);
+      }
+      .tl-clock {
+        min-width: 12ch;
+        font: 12.5px var(--f-mono);
+        color: var(--muted);
+        text-align: right;
+      }
+
+      /* 03 · ease */
+      .ease {
+        display: grid;
+        gap: 20px;
+      }
+      .ease-graph {
+        padding: 16px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+      }
+      .ease-graph svg {
+        display: block;
+        width: 100%;
+        height: auto;
+        overflow: visible;
+      }
+      .ease-graph .ref {
+        stroke: var(--axis);
+        stroke-dasharray: 4 5;
+      }
+      .ease-graph .frame {
+        fill: none;
+        stroke: var(--line);
+      }
+      .ease-graph text {
+        fill: var(--muted);
+        font: 12px var(--f-mono);
+      }
+      .ease-curve {
+        fill: none;
+        stroke: var(--c1);
+        stroke-width: 3;
+        stroke-linejoin: round;
+      }
+      .ease-dot {
+        fill: var(--ink);
+      }
+      .ease-guide {
+        stroke: var(--ink);
+        stroke-opacity: 0.35;
+        stroke-dasharray: 2 4;
+      }
+      .ease-side {
+        display: grid;
+        gap: 14px;
+        align-content: start;
+        min-width: 0;
+      }
+      .ease-side h4 {
+        font-family: var(--f-mono);
+        font-size: 12px;
+        color: var(--muted);
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+      .picks {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .picks .btn {
+        font-family: var(--f-mono);
+        font-size: 12.5px;
+      }
+      .ease-track {
+        position: relative;
+        height: 60px;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+      }
+      .ease-box {
+        position: absolute;
+        left: 0;
+        top: 13px;
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        background: var(--c1);
+      }
+      .ease-readout {
+        font: 12.5px var(--f-mono);
+        color: var(--muted);
+      }
+      .rev {
+        display: grid;
+        gap: 14px;
+        padding: 16px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+      }
+      .rev-row {
+        display: grid;
+        grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+        gap: 12px;
+        align-items: center;
+      }
+      .rev-row code {
+        white-space: normal;
+      }
+      .rev-name {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 14px;
+      }
+      .rev-name::before {
+        content: "";
+        flex: none;
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: var(--row);
+      }
+      .rev-track {
+        position: relative;
+        height: 40px;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 999px;
+      }
+      .rev-knob {
+        position: absolute;
+        left: 4px;
+        top: 4px;
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        background: var(--row);
+      }
+      .rev canvas {
+        display: block;
+        width: 100%;
+        height: 150px;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+      }
+      .rev-ctl {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+
+      /* 04 · ScrollTrigger */
+      /* 안쪽 줄(.pin-track)이 max-content 라 열을 1fr 로 묶지 않으면 머리글까지 줄 폭만큼 늘어난다 */
+      .pin-wrap {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 16px;
+        padding: 20px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        overflow: hidden;
+      }
+      .pin-head {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font: 12.5px var(--f-mono);
+        color: var(--muted);
+      }
+      .pin-head b {
+        color: var(--ink);
+        font-weight: 600;
+      }
+      .pin-progress {
+        flex: 1;
+        height: 6px;
+        border-radius: 99px;
+        background: var(--code-bg);
+        overflow: hidden;
+      }
+      .pin-progress i {
+        display: block;
+        height: 100%;
+        background: var(--c1);
+        transform-origin: 0 50%;
+        transform: scaleX(0);
+      }
+      .pin-track {
+        display: flex;
+        gap: 20px;
+        width: max-content;
+      }
+      .pin-panel {
+        flex: none;
+        width: min(78vw, 720px);
+        display: grid;
+        gap: 12px;
+        align-content: start;
+        padding: 24px;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+      }
+      .pin-panel header {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+      .pin-panel h3 {
+        font-family: var(--f-mono);
+        font-size: 20px;
+      }
+      .pin-panel p {
+        color: var(--ink-2);
+      }
+      .pin-icon {
+        flex: none;
+        width: 48px;
+        height: 48px;
+        border-radius: 12px;
+        background: var(--c1);
+      }
+      .pin-panel:nth-child(2) .pin-icon {
+        background: var(--c2);
+        border-radius: 50%;
+      }
+      .pin-panel:nth-child(3) .pin-icon {
+        background: var(--c3);
+      }
+      .pin-panel:nth-child(4) .pin-icon {
+        background: var(--c4);
+        border-radius: 50%;
+      }
+      .pin-panel:nth-child(5) .pin-icon {
+        background: var(--c5);
+      }
+
+      .pos-table td:first-child,
+      .pos-table th:first-child {
+        white-space: nowrap;
+      }
+      .cmp td {
+        min-width: 13rem;
+      }
+      .yes {
+        color: var(--pro);
+        font-weight: 600;
+      }
+
+      @media (min-width: 1100px) {
+        .tl {
+          grid-template-columns: minmax(340px, 2fr) minmax(0, 3fr);
+          align-items: start;
+        }
+        .ease {
+          grid-template-columns: minmax(0, 560px) minmax(0, 1fr);
+        }
+      }
+      @media (max-width: 767px) {
+        .tl-row {
+          grid-template-columns: minmax(0, 1fr) auto;
+          gap: 6px 10px;
+        }
+        .tl-lane,
+        .tl-ruler {
+          grid-column: 1 / -1;
+        }
+        .tl-row.ruler > :not(.tl-ruler) {
+          display: none;
+        }
+        .rev-row {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 6px;
+        }
+        .pin-panel {
+          padding: 18px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .typed::after {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <a class="skip" href="#main">본문으로 건너뛰기</a>
+    <header class="navbar">
+      <div class="nav-inner">
+        <div class="nav-brand">
+          <a class="nav-back" href="../">← test_pages</a>
+          <span class="nav-sep">/</span>
+          <span class="nav-title">GSAP</span>
+        </div>
+        <div class="nav-actions">
+          <nav class="section-nav" aria-label="Sections">
+            <a href="#demos">데모</a>
+            <a href="#timeline">타임라인</a>
+            <a href="#ease">ease</a>
+            <a href="#scroll">스크롤</a>
+            <a href="#setup">사용법</a>
+            <a href="#files">구성</a>
+            <a href="#vs">비교</a>
+          </nav>
+          <button
+            class="theme-btn"
+            id="theme-btn"
+            type="button"
+            aria-label="Toggle theme"
+          >
+            <span id="theme-icon" aria-hidden="true"></span>
+            <span id="theme-text">Dark</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="page" id="main">
+      <header>
+        <div class="eyebrow">
+          greensock/GSAP · JavaScript 애니메이션 플랫폼 · 2026-12-07
+        </div>
+        <h1>GSAP</h1>
+        <p class="lede">
+          GreenSock 이 2008년부터 만들어 온
+          <strong>JavaScript 애니메이션 라이브러리</strong>입니다. CSS 속성 ·
+          SVG 속성 · canvas 객체 · 평범한 JS 객체까지, 자바스크립트로 값을 바꿀
+          수 있으면 무엇이든 시간에 따라 움직입니다. 핵심은 tween 을
+          <strong>timeline</strong> 에 position 파라미터로 배치하고 재생 헤드
+          하나로 play · reverse · seek · timeScale 을 다루는 구조입니다.
+          ScrollTrigger · SplitText · MorphSVG · Flip · Draggable 같은
+          플러그인이 같은 API 위에서 스크롤 연출, 텍스트, SVG, 레이아웃 전환,
+          드래그를 맡습니다. 2024년 Webflow 가 인수한 뒤 3.13(2025-04)부터는
+          예전 유료 (Club GSAP) 플러그인까지
+          <strong>상업용 포함 전부 무료</strong>입니다.
+        </p>
+        <div class="meta">
+          <span><b>GSAP Standard "No Charge" License</b> · JavaScript</span>
+          <span>npm <b>gsap@3.15.1</b> (2026-11-04)</span>
+          <span>★ <b>32k</b> · 2008 GreenSock → 2024 Webflow</span>
+          <span>core <b>28.5KB</b> min+gz · 의존성 0</span>
+          <span>플러그인 · 도구 24개까지 전부 무료 (3.13~)</span>
+        </div>
+      </header>
+
+      <section id="demos">
+        <h2>
+          <small>01 · 데모</small>카드 20개, 보이는 코드가 그대로 실행된다
+        </h2>
+        <p>
+          각 카드는 아래 코드를 <code>gsap.context(fn, 무대)</code> 안에서
+          실행합니다. context 가 선택자를 그 카드의 무대 안으로 한정하므로
+          <code>".box"</code> 는 그 카드의 상자만 가리킵니다. <b>다시 재생</b>은
+          <code>ctx.revert()</code> 로 tween · SplitText · Draggable · Observer
+          · ScrollTrigger 를 한꺼번에 원래대로 되돌린 뒤 다시 실행합니다. 코드
+          안의 <code>stage</code> 는 카드의 무대 요소입니다.
+        </p>
+        <div class="gallery" id="gallery"></div>
+      </section>
+
+      <section id="timeline">
+        <h2>
+          <small>02 · 타임라인</small>position 파라미터 하나로 순서와 겹침을
+          정한다
+        </h2>
+        <p>
+          tween 다섯 개를 timeline 하나에 담았습니다. 줄마다 position 값을
+          바꾸면 timeline 을 다시 만들어서 막대(시작 시각과 길이)와 아래 코드가
+          함께 바뀝니다. 막대 줄을 클릭하거나 슬라이더를 끌면 그 시점으로 seek
+          합니다. tween 은 모두 <code>from()</code> 이라 장면의 최종 모습이 원래
+          HTML 이고, timeline 이 그 상태로 <em>들어오는</em> 과정을 만듭니다.
+        </p>
+        <div class="tl">
+          <div class="scene-wrap" id="tl-scene">
+            <div class="scene">
+              <div class="sc-title">Hello, timeline</div>
+              <div class="sc-sub">
+                tween 다섯 개가 재생 헤드 하나를 함께 씁니다
+              </div>
+              <div class="sc-chips">
+                <span class="sc-chip">play()</span>
+                <span class="sc-chip">reverse()</span>
+                <span class="sc-chip">seek()</span>
+                <span class="sc-chip">timeScale()</span>
+              </div>
+              <div class="sc-meter"><div class="sc-bar"></div></div>
+              <div class="sc-cta">tl.play()</div>
+            </div>
+          </div>
+          <div class="tl-panel" id="tl-panel">
+            <div id="tl-rows"></div>
+            <div class="tl-row ruler">
+              <span></span><span></span>
+              <div class="tl-ruler" id="tl-ruler"></div>
+            </div>
+            <div class="tl-ctl">
+              <button class="btn" type="button" data-tl="play">▶ play</button>
+              <button class="btn" type="button" data-tl="pause">
+                ❚❚ pause
+              </button>
+              <button class="btn" type="button" data-tl="reverse">
+                ◀ reverse
+              </button>
+              <button class="btn" type="button" data-tl="restart">
+                ↺ restart
+              </button>
+              <span class="sep" aria-hidden="true"></span>
+              <button class="btn" type="button" data-scale="0.25">0.25×</button>
+              <button class="btn" type="button" data-scale="1">1×</button>
+              <button class="btn" type="button" data-scale="2">2×</button>
+              <span class="sep" aria-hidden="true"></span>
+              <button class="btn" type="button" data-tl="reset">기본값</button>
+              <input
+                type="range"
+                id="tl-range"
+                min="0"
+                max="1"
+                step="0.001"
+                value="0"
+                aria-label="timeline 진행률"
+              />
+              <span class="tl-clock" id="tl-clock">0.00 / 0.00s</span>
+            </div>
+            <pre class="code"><code id="tl-code"></code></pre>
+          </div>
+        </div>
+        <div class="scroll">
+          <table class="pos-table">
+            <thead>
+              <tr>
+                <th>position</th>
+                <th>놓이는 곳</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>(생략)</code></td>
+                <td>
+                  timeline 의 끝. 바로 앞 tween 이 앞쪽에 놓였더라도 지금까지
+                  가장 늦게 끝나는 지점 뒤에 붙습니다
+                </td>
+              </tr>
+              <tr>
+                <td><code>"&gt;"</code></td>
+                <td>바로 앞에 추가한 tween 이 끝나는 지점</td>
+              </tr>
+              <tr>
+                <td><code>"&lt;"</code> · <code>"&lt;0.2"</code></td>
+                <td>바로 앞 tween 이 시작하는 지점 · 그보다 0.2초 뒤</td>
+              </tr>
+              <tr>
+                <td><code>"-=0.2"</code> · <code>"+=0.3"</code></td>
+                <td>
+                  timeline 끝에서 0.2초 겹쳐서 · 0.3초 쉬었다가 (기준은 앞 tween
+                  이 아니라 timeline 끝)
+                </td>
+              </tr>
+              <tr>
+                <td><code>0</code> · <code>1</code></td>
+                <td>timeline 의 절대 시각(초)</td>
+              </tr>
+              <tr>
+                <td><code>"intro"</code> · <code>"intro+=0.5"</code></td>
+                <td>
+                  <code>addLabel("intro")</code> 로 붙인 이름 기준 (이 데모에는
+                  없음)
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="ease">
+        <h2>
+          <small>03 · ease</small>같은 0 → 1 이라도 곡선이 움직임의 느낌을
+          정한다
+        </h2>
+        <p>
+          ease 는 시간 진행률(가로축)을 값 진행률(세로축)로 바꾸는 함수입니다.
+          <code>power1</code>~<code>power4</code> 는 숫자가 클수록 가속 · 감속이
+          강하고, <code>.in</code> 은 천천히 출발, <code>.out</code> 은 천천히
+          도착, <code>.inOut</code> 은 둘 다입니다. <code>back</code> ·
+          <code>elastic</code> 은 목표를 넘었다가 돌아오므로 그래프가 1 위로
+          올라갑니다. 기본값은 <code>"power1.out"</code> 이고,
+          <code>rough</code> · <code>slow</code> 는 EasePack, 곡선을 직접 그리는
+          것은 CustomEase 플러그인입니다.
+        </p>
+        <div class="ease">
+          <div class="ease-graph">
+            <svg id="ease-svg" viewBox="0 0 420 320" role="img">
+              <title>선택한 ease 곡선</title>
+            </svg>
+          </div>
+          <div class="ease-side">
+            <h4>ease</h4>
+            <div class="picks" id="ease-picks"></div>
+            <h4>type</h4>
+            <div class="picks" id="ease-types"></div>
+            <div class="ease-track" id="ease-track">
+              <div class="ease-box"></div>
+            </div>
+            <div class="ease-readout" id="ease-readout">
+              시간 0.00 → 값 0.00
+            </div>
+            <pre class="code"><code id="ease-code"></code></pre>
+          </div>
+        </div>
+
+        <h3>3.15 의 새 옵션 · easeReverse</h3>
+        <p>
+          3.15.0 에서 <code>easeReverse</code> 가 추가되고
+          <code>yoyoEase</code> 는 deprecated 됐습니다. 재생 방향이 바뀌는 순간
+          <em>현재 위치에서</em> 지정한 ease 를 새로 시작합니다. 열기 · 닫기처럼
+          <code>play()</code> / <code>reverse()</code> 를 오가는 UI 에 쓰기
+          좋습니다. 기본 동작(위 줄)은 reverse 가 곡선을 거꾸로 되감기 때문에
+          <code>power3.out</code> 이 닫힐 때는 느리게 출발해서 끝에서 급하게
+          멈춥니다. <code>easeReverse: true</code>(아래 줄)는 닫힐 때도 같은
+          감속으로 도착하고, 중간에 방향을 바꿔도 그 자리에서 새 곡선으로
+          이어집니다.
+        </p>
+        <div class="rev" id="rev">
+          <div class="rev-row" style="--row: var(--c3)">
+            <span class="rev-name"><code>ease: "power3.out"</code></span>
+            <div class="rev-track"><div class="rev-knob"></div></div>
+          </div>
+          <div class="rev-row" style="--row: var(--c1)">
+            <span class="rev-name"><code>+ easeReverse: true</code></span>
+            <div class="rev-track"><div class="rev-knob"></div></div>
+          </div>
+          <canvas
+            id="rev-canvas"
+            aria-label="두 손잡이의 위치를 시간에 따라 그린 그래프"
+          ></canvas>
+          <div class="rev-ctl">
+            <button class="btn" type="button" id="rev-toggle">열기</button>
+            <button class="btn" type="button" id="rev-flip">
+              열다가 0.3초에 닫기
+            </button>
+            <span class="note"
+              >그래프는 최근 4초 동안의 위치입니다 (위 = 열림)</span
+            >
+          </div>
+        </div>
+      </section>
+
+      <section id="scroll">
+        <h2><small>04 · ScrollTrigger</small>스크롤 위치를 재생 헤드로 쓴다</h2>
+        <p>
+          아래 상자는 페이지를 스크롤하면 navbar 아래에 고정(pin)되고, 그동안
+          안쪽 줄이 가로로 흘러갑니다. 가로 이동 tween 하나에 ScrollTrigger 를
+          붙여 진행률을 스크롤 위치에 묶었고(scrub), 스크롤을 멈추면 가장 가까운
+          카드로 맞춥니다(snap). 카드의 아이콘은 가로로 움직이는 tween 안에서
+          각자 따로 트리거됩니다(containerAnimation).
+        </p>
+        <div class="pin-wrap" id="pin-wrap">
+          <div class="pin-head">
+            <span>progress <b id="pin-num">0.00</b></span>
+            <div class="pin-progress"><i id="pin-bar"></i></div>
+            <span>카드 <b id="pin-idx">1</b> / 5</span>
+          </div>
+          <div class="pin-track" id="pin-track">
+            <article class="pin-panel">
+              <header>
+                <i class="pin-icon"></i>
+                <h3>trigger · start · end</h3>
+              </header>
+              <p>
+                트리거 요소(이 상자)의 top 이 뷰포트의 navbar 바로 아래 지점에
+                닿을 때 시작하고, 가로로 밀어야 하는 거리만큼 더 스크롤하면
+                끝납니다. 값은 함수라서 창 크기가 바뀌면 다시 계산합니다.
+              </p>
+              <pre
+                class="code"
+              ><code>start: () => `top ${navbar.offsetHeight + 16}`,
+end: () => "+=" + distance(),
+invalidateOnRefresh: true,</code></pre>
+            </article>
+            <article class="pin-panel">
+              <header>
+                <i class="pin-icon"></i>
+                <h3>scrub: 1</h3>
+              </header>
+              <p>
+                tween 진행률을 스크롤 위치에 묶습니다. <code>true</code> 면
+                즉시, 숫자면 그 초만큼 걸려 스크롤 위치를 따라잡아서 휠 입력이
+                계단처럼 끊겨도 부드럽게 움직입니다.
+              </p>
+              <pre class="code"><code>gsap.to(track, {
+  x: () => -distance(),
+  ease: "none",
+  scrollTrigger: { scrub: 1 },
+});</code></pre>
+            </article>
+            <article class="pin-panel">
+              <header>
+                <i class="pin-icon"></i>
+                <h3>pin: true</h3>
+              </header>
+              <p>
+                구간 동안 상자를 고정합니다. ScrollTrigger 가 상자를 pin-spacer
+                로 감싸고 구간 길이만큼 여백을 넣어서, 고정이 풀리면 다음 내용이
+                이어서 올라옵니다.
+              </p>
+              <pre class="code"><code>scrollTrigger: {
+  trigger: "#pin-wrap",
+  pin: true,
+}</code></pre>
+            </article>
+            <article class="pin-panel">
+              <header>
+                <i class="pin-icon"></i>
+                <h3>snap</h3>
+              </header>
+              <p>
+                스크롤을 멈추면 진행률을 가장 가까운 1/4 지점으로 맞춥니다. 카드
+                다섯 장이라 네 칸입니다. 함수나 label 이름으로 기준점을 정할
+                수도 있습니다.
+              </p>
+              <pre class="code"><code>snap: {
+  snapTo: 1 / 4,
+  duration: { min: 0.2, max: 0.6 },
+  ease: "power1.inOut",
+}</code></pre>
+            </article>
+            <article class="pin-panel">
+              <header>
+                <i class="pin-icon"></i>
+                <h3>containerAnimation</h3>
+              </header>
+              <p>
+                세로 스크롤이 가로 tween 을 움직이는 동안, 카드 하나하나가 화면
+                오른쪽에서 들어오는 순간을 따로 잡습니다. 각 카드의 아이콘
+                회전이 이 옵션으로 만든 ScrollTrigger 입니다.
+              </p>
+              <pre class="code"><code>gsap.from(icon, {
+  scale: 0, rotation: -120,
+  scrollTrigger: {
+    trigger: panel,
+    containerAnimation: slide,
+    start: "left 85%",
+    toggleActions: "play none none reverse",
+  },
+});</code></pre>
+            </article>
+          </div>
+        </div>
+        <p class="note">
+          카드 안에서만 스크롤하는 예시는 01 의 ScrollTrigger 카드 (<code
+            >scroller</code
+          >
+          옵션)에 있습니다.
+        </p>
+      </section>
+
+      <section id="setup">
+        <h2><small>05 · 사용법</small>불러오고, 등록하고, 정리한다</h2>
+        <ul class="cols-2">
+          <li class="card">
+            <h3>CDN · script 태그</h3>
+            <p class="note">
+              <code>dist/</code> 의 UMD 파일은 <code>window.gsap</code> 과
+              플러그인 전역을 만듭니다. 이 페이지도 이렇게 불러옵니다.
+            </p>
+            <pre
+              class="code"
+            ><code>&lt;script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js"&gt;&lt;/script&gt;
+&lt;script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/ScrollTrigger.min.js"&gt;&lt;/script&gt;
+&lt;script&gt;
+  gsap.registerPlugin(ScrollTrigger);
+  gsap.to(".box", { x: 200, scrollTrigger: ".box" });
+&lt;/script&gt;</code></pre>
+          </li>
+          <li class="card">
+            <h3>npm · 번들러</h3>
+            <p class="note">
+              플러그인도 모두 같은 <code>gsap</code> 패키지에 들어 있습니다.
+              예전처럼 회원 전용 레지스트리나 토큰이 필요 없습니다.
+            </p>
+            <pre class="code"><code>// bun add gsap
+import { gsap } from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { SplitText } from "gsap/SplitText";
+
+gsap.registerPlugin(ScrollTrigger, SplitText);</code></pre>
+          </li>
+          <li class="card">
+            <h3>React · @gsap/react</h3>
+            <p class="note">
+              <code>useGSAP()</code> 은 <code>useLayoutEffect</code> 대신 쓰는
+              hook 으로, 안에서 만든 애니메이션을 unmount 때 자동으로
+              <code>revert()</code> 합니다. <code>scope</code> 를 주면 선택자가
+              그 요소 안으로 한정됩니다.
+            </p>
+            <pre class="code"><code>import { useRef } from "react";
+import { gsap } from "gsap";
+import { useGSAP } from "@gsap/react";
+
+gsap.registerPlugin(useGSAP);
+
+export function Hero() {
+  const root = useRef(null);
+  useGSAP(() => {
+    gsap.from(".title", { y: 40, opacity: 0 });
+  }, { scope: root });
+  return &lt;section ref={root}&gt;&lt;h1 className="title"&gt;Hello&lt;/h1&gt;&lt;/section&gt;;
+}</code></pre>
+          </li>
+          <li class="card">
+            <h3>정리 · 반응형 · 접근성</h3>
+            <p class="note">
+              <code>gsap.matchMedia()</code> 는 조건이 바뀌면 이전 조건에서 만든
+              애니메이션을 되돌리고 새로 만듭니다. 움직임 줄이기 설정도 여기서
+              처리합니다.
+            </p>
+            <pre class="code"><code>const mm = gsap.matchMedia();
+
+mm.add(
+  {
+    wide: "(min-width: 768px)",
+    reduce: "(prefers-reduced-motion: reduce)",
+  },
+  (ctx) => {
+    const { wide, reduce } = ctx.conditions;
+    gsap.to(".box", { x: wide ? 400 : 120, duration: reduce ? 0 : 1 });
+  },
+);
+
+// 컴포넌트 밖에서 직접 정리할 때
+const ctx = gsap.context(() => { /* ... */ }, root);
+ctx.revert();</code></pre>
+          </li>
+        </ul>
+        <p class="callout">
+          <strong>이 페이지에서는</strong>움직임 줄이기 설정 (<code
+            >prefers-reduced-motion: reduce</code
+          >)이 켜져 있으면 데모를 자동 재생하지 않고, 각 카드의
+          <b>재생</b> 버튼을 눌렀을 때만 움직입니다.
+        </p>
+      </section>
+
+      <section id="files">
+        <h2><small>06 · 구성</small>코어 하나와 플러그인 · 도구 24개</h2>
+        <p>
+          <code>gsap.min.js</code>(코어)에 tween · timeline · CSSPlugin ·
+          대부분의 ease · <code>gsap.utils</code> 가 들어 있고, 나머지는 필요한
+          것만 골라 불러오는 플러그인입니다. 크기는 <code>gsap@3.15.1</code> 의
+          <code>dist/*.min.js</code> 를 <code>gzip -9</code> 로 잰 값입니다.
+          "예전 유료" 는 3.13 이전에 Club GSAP 회원에게만 주던 플러그인입니다.
+        </p>
+        <div class="scroll">
+          <table class="pin">
+            <thead>
+              <tr>
+                <th scope="col">파일</th>
+                <th scope="col">분야</th>
+                <th scope="col">하는 일</th>
+                <th scope="col" class="num">min</th>
+                <th scope="col" class="num">min+gz</th>
+                <th scope="col">예전 유료</th>
+                <th scope="col">이 페이지</th>
+              </tr>
+            </thead>
+            <tbody id="files-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="vs">
+        <h2><small>07 · 비교</small>다른 애니메이션 도구와 무엇이 다른가</h2>
+        <p>
+          같은 저장소의 <a href="../animejs/">Anime.js 데모</a>(v4.5.0)와 API
+          모양이 많이 닮았습니다. 차이는 주로 라이선스, 스크롤 연출의 깊이, 렌더
+          방식에서 납니다.
+        </p>
+        <div class="scroll">
+          <table class="pin cmp">
+            <thead>
+              <tr>
+                <th scope="col"></th>
+                <th scope="col">GSAP 3.15</th>
+                <th scope="col">Anime.js v4</th>
+                <th scope="col">Motion (motion.dev)</th>
+                <th scope="col">CSS · WAAPI</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">라이선스</th>
+                <td>
+                  GSAP Standard "No Charge". 상업용 무료지만 OSI 오픈소스는
+                  아니고, Webflow 와 경쟁하는 노코드 시각 애니메이션 빌더에는 쓸
+                  수 없다
+                </td>
+                <td>MIT</td>
+                <td>MIT</td>
+                <td>웹 표준</td>
+              </tr>
+              <tr>
+                <th scope="row">시퀀싱</th>
+                <td>
+                  timeline · position 파라미터 · label · 중첩, 전체를 seek /
+                  reverse / timeScale
+                </td>
+                <td><code>createTimeline()</code> · 위치 오프셋 · label</td>
+                <td>
+                  <code>animate()</code> 에 배열 sequence 와
+                  <code>at</code> 옵션
+                </td>
+                <td>delay 를 직접 계산, WAAPI 는 Animation 객체를 각각 관리</td>
+              </tr>
+              <tr>
+                <th scope="row">스크롤</th>
+                <td>ScrollTrigger: scrub · pin · snap · containerAnimation</td>
+                <td><code>onScroll()</code>: sync · 콜백</td>
+                <td><code>scroll()</code> · <code>inView()</code></td>
+                <td>
+                  scroll-driven animations (<code
+                    >animation-timeline: scroll() / view()</code
+                  >)
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">SVG</th>
+                <td>MorphSVG · DrawSVG · MotionPath</td>
+                <td>
+                  <code>svg.morphTo</code> · <code>createDrawable</code> ·
+                  <code>createMotionPath</code>
+                </td>
+                <td><code>pathLength</code> 등 SVG 속성</td>
+                <td>
+                  <code>stroke-dashoffset</code> · <code>offset-path</code>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">렌더 방식</th>
+                <td>
+                  자체 ticker(requestAnimationFrame 하나)로 인라인 style ·
+                  속성을 갱신
+                </td>
+                <td>자체 엔진, 필요하면 <code>waapi.animate()</code></td>
+                <td>WAAPI 와 JS 를 섞는 하이브리드</td>
+                <td>브라우저가 직접 (transform · opacity 는 합성기에서)</td>
+              </tr>
+              <tr>
+                <th scope="row">잘 맞는 곳</th>
+                <td>긴 시퀀스, 스크롤 스토리텔링, SVG 가 많은 연출 페이지</td>
+                <td>GSAP 과 비슷한 API 를 MIT 로 가볍게</td>
+                <td>React · Vue 앱의 UI 전환과 레이아웃 애니메이션</td>
+                <td>hover · 상태 전환처럼 단순한 움직임</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="refs">
+        <h2><small>참고</small>더 읽을 거리</h2>
+        <ul class="links">
+          <li>
+            <a href="https://github.com/greensock/GSAP"
+              >github.com/greensock/GSAP</a
+            >
+            — 저장소 · README
+          </li>
+          <li>
+            <a href="https://gsap.com/docs/v3/">공식 문서</a> ·
+            <a href="https://gsap.com/docs/v3/GSAP/Timeline">Timeline</a> ·
+            <a href="https://gsap.com/docs/v3/Eases">Ease Visualizer</a> ·
+            <a href="https://gsap.com/docs/v3/Plugins/ScrollTrigger/"
+              >ScrollTrigger</a
+            >
+          </li>
+          <li>
+            <a href="https://gsap.com/resources/position-parameter/"
+              >position 파라미터 설명</a
+            >
+            ·
+            <a href="https://gsap.com/resources/React/">React 가이드</a>
+          </li>
+          <li>
+            <a href="https://gsap.com/standard-license">Standard License</a>
+            — 금지 용도(Prohibited Uses) 조항 포함
+          </li>
+          <li>
+            <a href="https://webflow.com/blog/gsap-becomes-free"
+              >GSAP becomes free</a
+            >
+            — Webflow 발표
+          </li>
+        </ul>
+      </section>
+
+      <footer>
+        2026-12-07 기준 (gsap 3.15.1) 정리입니다. 데모는 이 페이지용으로 직접
+        작성했습니다. npm 에는 4.0 beta 태그도 올라와 있지만, GreenSock 이 공식
+        발표 전까지 데모 · 글 공개를 삼가 달라고 요청해서 다루지 않았습니다. ·
+        Source:
+        <a
+          href="https://github.com/ysoftman/test_code/tree/main/test_pages/gsap"
+          >github.com/ysoftman/test_code</a
+        >
+      </footer>
+    </main>
+
+    <script>
+      (() => {
+        const root = document.documentElement;
+        const icon = document.getElementById("theme-icon");
+        const text = document.getElementById("theme-text");
+        const apply = (theme) => {
+          root.dataset.theme = theme;
+          icon.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="${theme === "dark" ? "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" : "M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"}"/></svg>`;
+          text.textContent = theme === "dark" ? "Light" : "Dark";
+        };
+        apply(root.dataset.theme);
+        document.getElementById("theme-btn").addEventListener("click", () => {
+          const next = root.dataset.theme === "dark" ? "light" : "dark";
+          apply(next);
+          try {
+            localStorage.setItem("theme", next);
+          } catch {}
+          window.dispatchEvent(new Event("themechange"));
+        });
+
+        // 지금 읽는 절을 navbar 에 표시
+        const nav = document.querySelector(".section-nav");
+        const links = new Map(
+          [...nav.querySelectorAll("a")].map((a) => [
+            a.getAttribute("href").slice(1),
+            a,
+          ]),
+        );
+        const spy = new IntersectionObserver(
+          (entries) => {
+            for (const e of entries) {
+              if (!e.isIntersecting) continue;
+              const a = links.get(e.target.id);
+              if (!a) continue;
+              for (const l of links.values()) l.removeAttribute("aria-current");
+              a.setAttribute("aria-current", "true");
+              nav.scrollLeft = a.offsetLeft - nav.offsetLeft - 16;
+            }
+          },
+          { rootMargin: "-25% 0px -70% 0px" },
+        );
+        for (const id of links.keys()) spy.observe(document.getElementById(id));
+      })();
+    </script>
+
+    <!-- gsap 코어 다음에 플러그인. 모두 defer 라 문서 순서대로 실행되고, 마지막 app.js(module) 도 그 뒤에 실행된다 -->
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js"
+    ></script>
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/ScrollTrigger.min.js"
+    ></script>
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/Observer.min.js"
+    ></script>
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/SplitText.min.js"
+    ></script>
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/ScrambleTextPlugin.min.js"
+    ></script>
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/TextPlugin.min.js"
+    ></script>
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/DrawSVGPlugin.min.js"
+    ></script>
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/MorphSVGPlugin.min.js"
+    ></script>
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/MotionPathPlugin.min.js"
+    ></script>
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/Flip.min.js"
+    ></script>
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/Draggable.min.js"
+    ></script>
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/InertiaPlugin.min.js"
+    ></script>
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/Physics2DPlugin.min.js"
+    ></script>
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/CustomEase.min.js"
+    ></script>
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/CustomBounce.min.js"
+    ></script>
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/CustomWiggle.min.js"
+    ></script>
+    <script
+      defer
+      src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/EasePack.min.js"
+    ></script>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
