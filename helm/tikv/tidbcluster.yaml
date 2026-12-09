@@ -34,6 +34,8 @@ spec:
     # operator 가 toml 을 정규화(섹션 알파벳순, 2칸 들여쓰기, 주석 제거)해서 다시 쓰므로
     # 정규화된 형태 그대로 적어야 conflict 가 나지 않는다. 그래서 주석은 문자열 밖에 둔다.
     # storage.reserve-space: 기본 예약 공간(5GB)이 테스트용 PVC 보다 커서 끈다.
+    # storage.block-cache.capacity: 메모리 limit 이 없으면 노드 메모리의 45%(8GiB 노드면 3.5GiB)를 잡아
+    # 노드 메모리를 압박하므로 테스트용으로 줄인다.
     config: |
       [raftdb]
         max-open-files = 256
@@ -43,3 +45,5 @@ spec:
 
       [storage]
         reserve-space = "0MB"
+        [storage.block-cache]
+          capacity = "512MiB"
