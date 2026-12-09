@@ -14,6 +14,14 @@ configmapReload:
     image:
       tag: v0.94.0
 
+# node-exporter 는 호스트 / 를 mountPropagation: HostToContainer 로 마운트하는데,
+# kiri k8s 노드(kiri-k8s 컨테이너)의 / 는 private 마운트라 containerd 가
+# 'path "/" is mounted on "/" but it is not a shared or slave mount' 로 컨테이너 생성을 거부한다(CreateContainerError).
+# None 으로 바꾸면 기동은 되지만, node-exporter 시작 이후 호스트에 새로 생긴 마운트는 filesystem 지표에 보이지 않는다.
+prometheus-node-exporter:
+  hostRootFsMount:
+    mountPropagation: None
+
 server:
   # 테스트 클러스터라 보관 기간과 PV 크기를 줄인다.
   retention: 3d
