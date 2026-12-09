@@ -43,3 +43,26 @@ spec:
 
       [storage]
         reserve-space = "0MB"
+    # tikv 는 기동 시 backtrace-loader 스레드가 panic 대비로 backtrace 를 미리 만들면서
+    # 바이너리(515MB)의 압축 디버그 섹션(.zdebug_*)을 풀어 전역 캐시에 둔다.
+    # 그래서 데이터와 무관하게 ~1.9GB 를 상시 점유한다(heap profile 로 확인, 메모리 limit 과도 무관).
+    # 테스트용이라 initContainer 에서 objcopy --strip-debug 한 바이너리(137MB)로 /tikv-server 를 덮는다.
+    # 실측 기동 메모리 ~200MiB. panic backtrace 에서 파일:줄 정보는 빠지고 함수명(symtab)만 남는다.
+    # initContainer image 태그는 spec.version 과 같게 맞춘다.
+    initContainers:
+      - name: strip-debug
+        image: pingcap/tikv:v8.5.8
+        command:
+          - sh
+          - -c
+          - objcopy --strip-debug /tikv-server /stripped/tikv-server
+        volumeMounts:
+          - name: stripped-bin
+            mountPath: /stripped
+    additionalVolumes:
+      - name: stripped-bin
+        emptyDir: {}
+    additionalVolumeMounts:
+      - name: stripped-bin
+        mountPath: /tikv-server
+        subPath: tikv-server
