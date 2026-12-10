@@ -289,6 +289,9 @@ export const CHART_POINTS = M.hist.map((s, k) => ({
 // green 고친 결과 · 끝까지 줄어든 loss(T.done 부터), 주황(class 없음) 지금 보는 것
 
 const arrow = (a, b) => `${a} → ${b}`;
+// weight 자막을 두 문장으로 나누는 시각. 뒤 문장(cnn 편의 kernel)에 맞춰 따로 강조되는 그림이 없어
+// 원래 구간(T.chipsFocus … T.goal, 5.2초)을 앞 문장의 글자 비율(20 : 48)로 나눴다
+const CNN_AT = T.chipsFocus + 1.5;
 export const CAPTIONS = [
 	{
 		start: 0,
@@ -297,8 +300,13 @@ export const CAPTIONS = [
 	},
 	{
 		start: T.chipsFocus,
+		end: CNN_AT,
+		html: `<em>weight</em> ${W0.length}개가 학습으로 정해지는 값이다`,
+	},
+	{
+		start: CNN_AT,
 		end: T.goal,
-		html: `<em>weight</em> ${W0.length}개가 학습으로 정해지는 값이다<br />cnn 편의 kernel 값도 weight 다`,
+		html: "cnn(Convolutional Neural Network) 편의<br />kernel 값도 weight 다",
 	},
 	{
 		start: T.goal,
@@ -363,7 +371,7 @@ export const CAPTIONS = [
 	{
 		start: S.update,
 		end: T.updRest - 0.3,
-		html: "gradient 의 반대 방향으로 조금 옮긴다:<br /><em>w ← w − lr × gradient</em>",
+		html: "gradient 의 반대 방향으로 조금 옮긴다:<br /><em>w ← w − lr × gradient</em> (lr: learning rate)",
 	},
 	{
 		start: T.updRest - 0.3,

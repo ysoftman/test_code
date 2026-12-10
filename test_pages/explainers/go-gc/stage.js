@@ -24,8 +24,10 @@ import {
 	pulse,
 	put,
 	putBox,
+	readingStretch,
 	readTheme,
 	setupCanvas,
+	stretchTime,
 	tween,
 } from "../kit/kit.js";
 import {
@@ -199,8 +201,9 @@ const TEXT = {
 		"가정이다. 실제 Go 는 mark 동안 write barrier 를 늘 켜 둔다 (다음 단계).",
 	noteInvariant:
 		"검정이 흰색을 가리키는데 그 흰색에 닿는 회색이 하나도 없으면 GC 는 그 object 를 놓친다.",
+	// P 는 Go runtime 의 processor 다. 괄호 뒤 조사를 띄우면 이 줄이 main 폭을 넘는다
 	noteBuffer:
-		"실제 barrier 는 두 pointer 를 P 마다 있는 buffer 에 적어 두고, GC 가 모아서 칠한다.",
+		"실제 barrier 는 두 pointer 를 P(processor)마다 있는 buffer 에 적어 두고, GC 가 모아서 칠한다.",
 	noteAlways:
 		"설계는 stack 을 scan 한 뒤에는 새 값을 안 칠해도 된다고 하지만, 지금 구현은 늘 둘 다 칠한다.",
 	noteDijkstra:
@@ -1830,5 +1833,9 @@ export function createStage(mountEl) {
 	]);
 
 	seek(0);
-	return { duration: DURATION, steps: STEPS, seek, ready, cues: CUES };
+	// 읽기 시간이 모자란 자막 구간만 천천히 재생한다
+	return stretchTime(
+		{ duration: DURATION, steps: STEPS, seek, ready, cues: CUES },
+		readingStretch(CAPTIONS, DURATION),
+	);
 }

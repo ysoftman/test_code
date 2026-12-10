@@ -558,7 +558,7 @@ export const CAPTIONS = [
 	[
 		0.3,
 		4.3,
-		"container 는 작은 VM 이 아니다. host 에서 도는 <em>보통 process</em> 다.",
+		"container 는 작은 VM(Virtual Machine) 이 아니다. host&nbsp;에서 도는 <em>보통 process</em> 다.",
 	],
 	[
 		4.3,
@@ -575,7 +575,7 @@ export const CAPTIONS = [
 		// flag 는 코드 창에 있다. --fork 없이 --pid 만으로는 sh 자신이 새 namespace 에 들어가지 않아 자막에서는 뺐다
 		12.8,
 		17,
-		'<em class="blue">unshare</em> 는 새 PID namespace 를 만들어 그 안에서 sh 를 띄운다.',
+		'<em class="blue">unshare</em> 는 새 PID(Process ID) namespace 를 만들어 그&nbsp;안에서 sh 를 띄운다.',
 	],
 	[
 		17,
@@ -587,15 +587,18 @@ export const CAPTIONS = [
 		25,
 		'안에서는 같은 namespace 의 process 만 보인다. host&nbsp;의&nbsp;것은 <em class="red">안 보인다</em>.',
 	],
+	[25, 26, "namespace 는 8종류다."],
 	[
-		25,
+		// 26 은 ipc 칸의 flag 까지 blue 로 켜진 뒤다 (TL.chips + 4 × TL.chipGap = 25.88).
+		// &#8288;(word joiner) 와 &nbsp; 는 괄호 풀이가 하이픈이나 빈칸에서 두 줄로 갈리지 않게 한다
+		26,
 		30.1,
-		'namespace 는 8종류다. <em class="blue">CLONE_NEW*</em> flag 로 mount, network 도 따로 가른다.',
+		'<em class="blue">CLONE_NEW*</em> flag 로 mount, network, IPC(Inter-&#8288;Process&nbsp;Communication) 도 따로 가른다.',
 	],
 	[
 		30.1,
 		34.7,
-		'cgroup 은 <em class="cyan">/sys/fs/cgroup</em> 아래의 directory 다. PID 를 적어 넣는다.',
+		'cgroup(control group) 은 <em class="cyan">/sys/fs/cgroup</em> 아래의&nbsp;directory 다. PID 를 적어 넣는다.',
 	],
 	[
 		34.7,
@@ -605,12 +608,12 @@ export const CAPTIONS = [
 	[
 		38.2,
 		43,
-		'한도에 닿고 더 줄일 수 없으면 OOM killer 가 안의 process&nbsp;를 <em class="red">죽인다</em>.',
+		'한도에 닿고 더 줄일 수 없으면 OOM(Out Of Memory) killer&nbsp;가 안의 process&nbsp;를 <em class="red">죽인다</em>.',
 	],
 	[
 		43,
 		47.2,
-		`<em class="blue">cpu.max</em> 의 "${CPU_MAX_TEXT}" 은 ${CPU_MS.period}ms 마다 ${CPU_MS.quota}ms 만 쓰라는 뜻이다.`,
+		`<em class="blue">cpu.max</em> 의 "${CPU_MAX_TEXT}" 은 ${CPU_MS.period}ms 마다 CPU(Central&nbsp;Processing&nbsp;Unit) 를 ${CPU_MS.quota}ms 만 쓰라는 뜻이다.`,
 	],
 	[
 		47.2,
@@ -646,7 +649,7 @@ export const CAPTIONS = [
 		// runc 가 하는 일은 namespace · cgroup 을 만들고 process 를 시작하는 것이다. layer 를 겹치는 일은 하지 않는다
 		72.9,
 		TL.runcEnd,
-		"<em>runc</em> 는 config.json 대로 namespace 와 cgroup 을 만든다.",
+		"OCI(Open Container Initiative) runtime 인 <em>runc</em> 는 config.json 대로 namespace 와 cgroup 을 만든다.",
 	],
 	[
 		TL.runcEnd,
@@ -668,7 +671,7 @@ export const CAPTIONS = [
 		88.3,
 		92.6,
 		// cyan 은 흐름이다. 그림에서 cyan 인 것은 syscall 점과 hook 이름이고, eBPF 프로그램 상자는 violet 이다
-		'그래서 host 의 eBPF 프로그램 하나가 모든 container 의 <em class="cyan">syscall</em> 을 본다.',
+		'그래서 host 의 eBPF(extended Berkeley Packet Filter) 프로그램 하나가 모든 container 의 <em class="cyan">syscall</em> 을 본다.',
 	],
 	[
 		// Pod 는 상태가 아니라 지금 봐야 할 것이라 주황이다 (Pod 틀도 같은 색으로 켜진다)

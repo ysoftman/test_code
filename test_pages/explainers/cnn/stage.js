@@ -20,9 +20,11 @@ import {
 	mixColor,
 	node,
 	pulse,
+	readingStretch,
 	readTheme,
 	setupCanvas,
 	stepAt,
+	stretchTime,
 	tween,
 	withGlow,
 } from "../kit/kit.js";
@@ -181,7 +183,7 @@ const CAPTIONS = [
 	{
 		start: T.relu,
 		end: 37,
-		html: '<em class="red">ReLU</em> 는 음수를 0 으로 바꾼다: max(0, x)',
+		html: '<em class="red">ReLU</em>(Rectified Linear Unit) 는<br />음수를 0 으로 바꾼다: max(0, x)',
 	},
 	{
 		start: 37,
@@ -202,7 +204,7 @@ const CAPTIONS = [
 		start: T.fcLines,
 		end: T.softmax + 0.6,
 		// 144개 값이 숫자마다 모두 이어진다는 것은 그림의 144 → 10 선(1,440개)이 보여 준다
-		html: '<em class="cyan">fully connected</em> 층이 숫자마다<br />점수(logit)를 낸다',
+		html: '<em class="cyan">fully connected</em>(fc) 층이 숫자마다<br />점수(logit)를 낸다',
 	},
 	{
 		start: T.softmax + 0.6,
@@ -213,7 +215,7 @@ const CAPTIONS = [
 	{
 		start: 60,
 		end: DURATION + 1,
-		html: "무늬를 찾고 줄이고 모아서 판단한다. 이것이 <em>CNN</em>",
+		html: "무늬를 찾고 줄이고 모아서 판단한다.<br />이것이 <em>CNN</em>(Convolutional Neural Network)",
 	},
 ];
 
@@ -1858,20 +1860,24 @@ export function createStage(mountEl) {
 
 	seek(0);
 
-	return {
-		duration: DURATION,
-		steps: STEPS.map(({ id, label, title, start, end, poster }) => ({
-			id,
-			label,
-			title,
-			start,
-			end,
-			poster,
-		})),
-		cues: CUES,
-		seek,
-		ready,
-	};
+	// 읽기 시간이 모자란 자막 구간만 천천히 재생한다
+	return stretchTime(
+		{
+			duration: DURATION,
+			steps: STEPS.map(({ id, label, title, start, end, poster }) => ({
+				id,
+				label,
+				title,
+				start,
+				end,
+				poster,
+			})),
+			cues: CUES,
+			seek,
+			ready,
+		},
+		readingStretch(CAPTIONS, DURATION),
+	);
 }
 
 function second(p, top) {

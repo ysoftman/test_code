@@ -211,9 +211,9 @@
 
       /* 열을 맞출 폭이 모자라면 한 편을 세 줄(디렉터리 / 제목 / 설명)로 쌓는다.
          디렉터리 · 제목 열은 가장 긴 글자 폭을 그대로 차지해서, 화면이 좁아지면 설명 열만 줄어든다.
-         850px 는 열을 맞춘 상태에서 설명이 두 줄을 넘지 않는 가장 좁은 폭(실측 829px, go-gc 설명 기준)에 스크롤바 폭만큼 여유를 더한 값이다.
+         960px 는 열을 맞춘 상태에서 설명이 두 줄을 넘지 않는 가장 좁은 폭(실측 943px, lsm-tree 설명 기준)에 스크롤바 폭만큼 여유를 더한 값이다.
          더 긴 디렉터리 이름 · 제목 · 설명을 넣으면 이 폭을 다시 잰다 */
-      @media (max-width: 850px) {
+      @media (max-width: 960px) {
         .list {
           display: block;
         }
@@ -301,7 +301,8 @@
             <span class="name">bpe/</span>
             <span class="title">BPE Tokenizer</span>
             <span class="desc"
-              >자주 붙는 쌍을 합쳐 vocabulary 를 만들고 단어를 자르는 과정</span
+              >Byte Pair Encoding&nbsp;· 자주 붙는 쌍을 합쳐 vocabulary&nbsp;를
+              만들고 단어를 자르는 과정</span
             >
           </a>
         </li>
@@ -320,7 +321,10 @@
             <span class="mark" aria-hidden="true">❯</span>
             <span class="name">rag/</span>
             <span class="title">RAG</span>
-            <span class="desc">문서를 찾아 근거로 답하는 과정</span>
+            <span class="desc"
+              >Retrieval-Augmented Generation&nbsp;· 문서를 찾아 근거로 답하는
+              과정</span
+            >
           </a>
         </li>
         <li>
@@ -329,7 +333,8 @@
             <span class="name">inverted-index/</span>
             <span class="title">Inverted Index · BM25</span>
             <span class="desc"
-              >term → postings 색인으로 찾고 BM25 로 순위를 매기는 과정</span
+              >term → postings 색인으로 찾고
+              BM25(Best&nbsp;Matching&nbsp;25)&nbsp;로 순위를 매기는 과정</span
             >
           </a>
         </li>
@@ -338,7 +343,10 @@
             <span class="mark" aria-hidden="true">❯</span>
             <span class="name">hnsw/</span>
             <span class="title">HNSW</span>
-            <span class="desc">층을 내려오며 가까운 vector 를 찾는 graph</span>
+            <span class="desc"
+              >Hierarchical Navigable Small World&nbsp;· 층을 내려오며 가까운
+              vector&nbsp;를 찾는 graph</span
+            >
           </a>
         </li>
         <li>
@@ -365,7 +373,8 @@
             <span class="name">b-plus-tree/</span>
             <span class="title">B+tree</span>
             <span class="desc"
-              >DB index 의 찾기, split, leaf 를 따라가는 범위 검색</span
+              >DB(database) index&nbsp;의 찾기, split, leaf&nbsp;를 따라가는
+              범위 검색</span
             >
           </a>
         </li>
@@ -375,8 +384,8 @@
             <span class="name">lsm-tree/</span>
             <span class="title">LSM-tree</span>
             <span class="desc"
-              >쓰기를 모아 정렬된 파일로 내리고 compaction 으로 합치는
-              과정</span
+              >Log-Structured Merge-tree&nbsp;· 쓰기를 모아 정렬된 파일로 내리고
+              compaction&nbsp;으로 합치는 과정</span
             >
           </a>
         </li>
@@ -396,7 +405,8 @@
             <span class="name">kraft/</span>
             <span class="title">KRaft</span>
             <span class="desc"
-              >Kafka controller 의 Raft leader 선출과 metadata 복제</span
+              >Kafka Raft&nbsp;· Kafka controller&nbsp;의 Raft leader 선출과
+              metadata 복제</span
             >
           </a>
         </li>
@@ -406,7 +416,8 @@
             <span class="name">kafka-replication/</span>
             <span class="title">Kafka 복제</span>
             <span class="desc"
-              >ISR 복제로 leader 가 죽어도 commit 된 메시지를 지키는 과정</span
+              >ISR(In-Sync&nbsp;Replicas) 복제로 leader&nbsp;가 죽어도
+              commit&nbsp;된 메시지를 지키는 과정</span
             >
           </a>
         </li>
@@ -416,7 +427,8 @@
             <span class="name">tls/</span>
             <span class="title">TLS 1.3</span>
             <span class="desc"
-              >왕복 한 번에 key 를 나누고 server 를 확인하는 handshake</span
+              >Transport Layer Security&nbsp;· 왕복 한 번에 key&nbsp;를 나누고
+              server&nbsp;를 확인하는 handshake</span
             >
           </a>
         </li>
@@ -426,7 +438,8 @@
             <span class="name">go-gc/</span>
             <span class="title">Go GC</span>
             <span class="desc"
-              >tri-color mark, write barrier, pacer 로 도는 concurrent GC</span
+              >tri-color mark, write barrier, pacer&nbsp;로 도는 concurrent
+              GC(Garbage&nbsp;Collector)</span
             >
           </a>
         </li>
@@ -436,7 +449,8 @@
             <span class="name">ebpf/</span>
             <span class="title">eBPF</span>
             <span class="desc"
-              >커널을 고치지 않고 안전하게 프로그램을 끼워 넣는 과정</span
+              >extended Berkeley Packet Filter&nbsp;· 커널을 고치지 않고
+              안전하게 프로그램을 끼워 넣는 과정</span
             >
           </a>
         </li>
@@ -446,7 +460,8 @@
             <span class="name">container/</span>
             <span class="title">Container</span>
             <span class="desc"
-              >namespace, cgroup, overlayfs 로 process 를 가두는 과정</span
+              >namespace, cgroup(control&nbsp;group), overlayfs&nbsp;로
+              process&nbsp;를 가두는 과정</span
             >
           </a>
         </li>

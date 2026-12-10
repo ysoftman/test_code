@@ -272,7 +272,7 @@ export const CAPTIONS = [
 	},
 	{
 		start: CUT.quorum,
-		html: `KRaft 에서는 Kafka 의 ${n("controller quorum")}&nbsp;이 그&nbsp;metadata 를 Raft 로 직접 관리한다.`,
+		html: `KRaft(Kafka Raft) 에서는 ${n("controller quorum")}&nbsp;이 그&nbsp;metadata 를 Raft 로 직접 관리한다.`,
 	},
 	{
 		start: S.elect + 0.1,

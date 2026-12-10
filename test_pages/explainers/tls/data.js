@@ -105,7 +105,8 @@ export const STEPS = [
 ];
 export const S = Object.fromEntries(STEPS.map((s) => [s.id, s.start]));
 
-// 단계 안에서 자막이 바뀌는 시각(초). 자막마다 읽기 시간(공백 뺀 글자 수 / 12 + 0.75초)을 채운다 (아래에서 검사한다)
+// 단계 안에서 자막이 바뀌는 시각(초). 읽기 시간(공백 뺀 글자 수 / 12 + 0.75초)이 모자란 자막 구간은
+// stage.js 가 kit 의 readingStretch · stretchTime 으로 그 구간만 천천히 재생해 채운다
 export const CUT = {
 	answer: 5.5,
 	same: 16.4,
@@ -445,7 +446,13 @@ export const CAPTIONS = [
 	},
 	{
 		start: CUT.answer,
-		html: `TLS 1.3 handshake 는 처음 만난 두 쪽이 ${em("", "왕복 한 번")}에 같은 key 를 갖고 server 를 확인하게 한다.`,
+		html: `TLS(Transport Layer Security) 1.3 handshake 는 처음 만난 두 쪽이 ${em("", "왕복 한 번")}에 같은 key 를 갖게 한다.`,
+	},
+	// 풀이를 넣어 세 줄이 되어 둘로 나눴다. 뒤 문장의 "인증" 카드는 T.answers + 2 · T.answerGap(6.7)에 이미 나와 있고,
+	// 나누는 시각은 두 문장의 글자 비율로 정했다
+	{
+		start: CUT.answer + 4.3,
+		html: "그 왕복 안에서 server 도 확인한다.",
 	},
 	{
 		start: S.key + 0.1,
@@ -461,7 +468,12 @@ export const CAPTIONS = [
 	},
 	{
 		start: S.sched + 0.1,
-		html: `공유 비밀을 그대로 key 로 쓰지 않는다. ${em("cyan", "HKDF-Extract")} 로 handshake secret 을 만든다.`,
+		html: "공유 비밀을 그대로 key 로 쓰지 않는다.",
+	},
+	// 뒤 문장은 Handshake Secret 칸이 나타나 초점이 되는 때 뜬다
+	{
+		start: T.hs,
+		html: `${em("cyan", "HKDF")}(HMAC-based Key Derivation Function) 의 ${em("cyan", "Extract")} 로 handshake secret 을 만든다.`,
 	},
 	{
 		start: CUT.hsKey,
@@ -481,7 +493,13 @@ export const CAPTIONS = [
 	},
 	{
 		start: CUT.finished,
-		html: `Finished 는 그 서명까지 포함한 기록의 ${em("green", "HMAC")} 이다. 두&nbsp;쪽의 key 와 기록이 같음을 확인한다.`,
+		// 풀이와 "이다." 가 한 줄에 들어가지 않아 "based" 와 "Message" 사이 한 곳에서만 꺾이게 한다
+		html: `Finished 는 그 서명까지 포함한 기록의 ${em("green", "HMAC")}(Hash-&#8288;based Message&nbsp;Authentication&nbsp;Code) 이다.`,
+	},
+	// 뒤 문장은 server Finished 의 HMAC 확인(✓)이 끝나는 때 뜬다
+	{
+		start: M1.sfin.okAt,
+		html: "두&nbsp;쪽의 key 와 기록이 같음을 확인한다.",
 	},
 	{
 		start: S.rtt + 0.1,
@@ -493,7 +511,12 @@ export const CAPTIONS = [
 	},
 	{
 		start: S.resume + 0.1,
-		html: `handshake 뒤에 server 는 NewSessionTicket 을 준다. client 는 그와 짝지은 ${em("cyan", "PSK")} 를 만들어 둔다.`,
+		html: "handshake 뒤에 server 는 NewSessionTicket 을 준다.",
+	},
+	// 뒤 문장은 ticket 이 client 에 닿아 아래 상자에 PSK 칸이 나타나는 때 뜬다
+	{
+		start: M2.nst.arriveAt,
+		html: `client 는 그와 짝지은 ${em("cyan", "PSK")}(Pre-Shared Key) 를 만들어&nbsp;둔다.`,
 	},
 	{
 		start: CUT.psk,
@@ -501,7 +524,7 @@ export const CAPTIONS = [
 	},
 	{
 		start: CUT.zero,
-		html: `${em("yellow", "0-RTT")} 는 첫 flight 에 요청까지 싣는다. PSK&nbsp;에서&nbsp;뽑은&nbsp;key 로 암호화한다.`,
+		html: `${em("yellow", "0-RTT")}(0 Round-Trip Time) 는 첫 flight 에 요청까지 싣는다. PSK&nbsp;에서&nbsp;뽑은&nbsp;key 로 암호화한다.`,
 	},
 	{
 		start: CUT.replay,
@@ -513,7 +536,15 @@ export const CAPTIONS = [
 	},
 	{
 		start: CUT.pq,
-		html: `양자 컴퓨터에 대비해 X25519 에 ML-KEM 을 더한 ${em("", "hybrid")}&nbsp;가 표준이 되었고, 이 OpenSSL 의 기본값이다.`,
+		// 풀이가 한 줄보다 길어 "based" 와 "Key" 사이 한 곳에서만 꺾이게 한다.
+		// &#8288;(word joiner) 는 하이픈 뒤에서, &nbsp; 는 빈칸에서 줄이 갈리지 않게 한다
+		html: "X25519 에 ML-&#8288;KEM(Module-&#8288;Lattice-&#8288;based Key-&#8288;Encapsulation&nbsp;Mechanism)&nbsp;을 더한다.",
+	},
+	// 뒤 문장은 코드 창이 -groups 를 뺀 결과 줄(X25519MLKEM768)을 강조한 뒤(T.pq + 0.5)에 뜬다.
+	// 끝 화면까지 읽기 시간이 남는 범위에서 늦춰, 앞 문장의 구간을 덜 늘인다
+	{
+		start: T.pq + 0.9,
+		html: `양자 컴퓨터에 대비한 그 ${em("", "hybrid")}&nbsp;가 표준이 되었고, 이&nbsp;OpenSSL 의 기본값이다.`,
 	},
 ].map((c, i, all) => ({
 	...c,
@@ -525,20 +556,10 @@ for (const c of CAPTIONS) {
 	const step = STEPS.find((s) => Math.abs(s.start + 0.1 - c.end) < 1e-6);
 	if (step) c.end = step.start;
 }
-// 읽기 시간 검사: 노출 구간(다음 자막이 시작할 때까지)이 공백 뺀 글자 수 / 12 + 0.75초 이상이어야 한다
-export const captionText = (html) =>
-	html
-		.replace(/<[^>]+>/g, "")
-		.replace(/&nbsp;/g, " ")
-		.replace(/&[a-z]+;/g, "x");
+// 자막 시각은 순서대로여야 한다. 읽기 시간은 여기서 막지 않고 stage.js 의 stretchTime 이 채운다
 CAPTIONS.forEach((c, i) => {
-	const chars = [...captionText(c.html).replace(/\s/g, "")].length;
-	const next = i + 1 < CAPTIONS.length ? CAPTIONS[i + 1].start : DURATION;
-	const need = chars / 12 + 0.75;
-	if (next - c.start < need - 1e-9) {
-		throw new Error(
-			`자막 ${i + 1} 의 노출 ${(next - c.start).toFixed(2)}초가 읽기 시간 ${need.toFixed(2)}초보다 짧다`,
-		);
+	if (i > 0 && c.start <= CAPTIONS[i - 1].start) {
+		throw new Error(`자막 ${i + 1} 의 시작이 앞 자막보다 이르다`);
 	}
 });
 
@@ -644,7 +665,7 @@ export const LOG_ENTRIES = [
 	{
 		t: WHY[0].at + 0.2,
 		tone: "bad",
-		title: "평문 HTTP",
+		title: "평문 HTTP(Hypertext Transfer Protocol)",
 		detail: "도청 · 변조 · 사칭에 열려 있다",
 	},
 	sent(M1.ch, `평문 · key_share A = ${DH.A}`),
@@ -659,7 +680,8 @@ export const LOG_ENTRIES = [
 		t: T.hs,
 		tone: "cyan",
 		title: "HKDF-Extract",
-		detail: "ECDHE 공유 비밀 → Handshake Secret",
+		detail:
+			"ECDHE(Elliptic Curve Diffie-Hellman Ephemeral) 공유 비밀 → Handshake Secret",
 	},
 	{
 		t: T.hsKey,
@@ -674,7 +696,7 @@ export const LOG_ENTRIES = [
 		detail: "application traffic key · 방향별 2개",
 	},
 	sent(M1.ee, "handshake key 로 암호화"),
-	sent(M1.cert, "example.com ← 중간 CA ← root CA"),
+	sent(M1.cert, "example.com ← 중간 CA(Certificate\u00a0Authority) ← root CA"),
 	sent(M1.cv, "서명: ClientHello … Certificate"),
 	sent(M1.sfin, "HMAC: ClientHello … CertificateVerify"),
 	{

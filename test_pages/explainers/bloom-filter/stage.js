@@ -32,9 +32,11 @@ import {
 	pulse,
 	put,
 	putBox,
+	readingStretch,
 	readTheme,
 	setupCanvas,
 	stepAt,
+	stretchTime,
 	tween,
 	withGlow,
 } from "../kit/kit.js";
@@ -1011,7 +1013,7 @@ export function createStage(mountEl) {
 		{
 			start: S.recap,
 			end: 96.1,
-			html: "Bigtable, Cassandra, RocksDB 는 SSTable 마다 Bloom filter 를 둘 수 있다.",
+			html: "Bigtable, Cassandra, RocksDB 는 Bloom filter 를 SSTable(Sorted String Table) 마다 둘 수 있다.",
 		},
 		{
 			// end 를 duration 뒤로 두어 끝 화면(t = duration)에도 마지막 자막이 남게 한다
@@ -1967,5 +1969,9 @@ export function createStage(mountEl) {
 	]).then(layoutRecap);
 
 	seek(0);
-	return { duration: DURATION, steps, seek, ready, cues };
+	// 읽기 시간이 모자란 자막 구간만 천천히 재생한다
+	return stretchTime(
+		{ duration: DURATION, steps, seek, ready, cues },
+		readingStretch(CAPTIONS, DURATION),
+	);
 }

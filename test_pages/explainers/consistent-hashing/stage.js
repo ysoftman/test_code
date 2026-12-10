@@ -31,9 +31,11 @@ import {
 	pulse,
 	put,
 	putBox,
+	readingStretch,
 	readTheme,
 	setupCanvas,
 	stepAt,
+	stretchTime,
 	tween,
 } from "../kit/kit.js";
 import {
@@ -1062,8 +1064,13 @@ export function createStage(mountEl) {
 		},
 		{
 			start: 69.6,
+			end: 73.5,
+			html: "그래서 node 하나를 ring 위 여러 점, <em>virtual node</em>(vnode) 로 놓는다.",
+		},
+		{
+			start: 73.5,
 			end: 74.8,
-			html: `그래서 node 하나를 ring 위 여러 점, <em>virtual node</em> 로 놓는다. 여기서는 node 마다 ${VNODES}개다.`,
+			html: `여기서는 node 마다 ${VNODES}개다.`,
 		},
 		{
 			start: 74.8,
@@ -1822,5 +1829,9 @@ export function createStage(mountEl) {
 	]).then(layoutRecap);
 
 	seek(0);
-	return { duration: DURATION, steps, seek, ready, cues };
+	// 읽기 시간이 모자란 자막 구간만 천천히 재생한다
+	return stretchTime(
+		{ duration: DURATION, steps, seek, ready, cues },
+		readingStretch(CAPTIONS, DURATION),
+	);
 }

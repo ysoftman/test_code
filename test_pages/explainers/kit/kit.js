@@ -224,6 +224,93 @@ export function blockBar(p, cells = 20) {
 	return { filled: "█".repeat(filled), empty: "░".repeat(cells - filled) };
 }
 
+// ───────────────────────── 자막 읽기 시간 ─────────────────────────
+// 자막 노출 구간(시작부터 다음 자막 시작까지)은 `공백 뺀 글자 수 / 12 + 0.75` 초 이상이어야 한다.
+// 편의 타임라인 상수는 그대로 두고, 모자란 자막 구간만 천천히 재생해 맞춘다
+
+// html 자막에서 화면에 보이는 글자 수 (태그 · 공백 제외, 엔티티는 한 글자)
+export function captionChars(html) {
+	return html
+		.replace(/<[^>]*>/g, "")
+		.replace(/&nbsp;/g, " ")
+		.replace(/&(?:[a-z]+|#\d+|#x[0-9a-f]+);/gi, "x")
+		.replace(/\s/g, "").length;
+}
+
+// 읽기 시간이 모자란 자막 구간과 모자란 만큼의 초. captions: [{ start, end, html }] (원래 타임라인).
+// duration 을 주면 마지막 자막의 노출이 duration 에서 끝난다고 본다 (end 가 duration 보다 뒤인 편이 있다).
+// 1ms 이하 차이는 무시한다
+export function readingStretch(captions, duration = Number.POSITIVE_INFINITY) {
+	const out = [];
+	captions.forEach((c, i) => {
+		const until = Math.min(
+			i + 1 < captions.length ? captions[i + 1].start : c.end,
+			duration,
+		);
+		const add = captionChars(c.html) / 12 + 0.75 - (until - c.start);
+		if (add > 0.001) out.push({ from: c.start, to: until, add });
+	});
+	return out;
+}
+
+// stage 의 시간 일부를 늘인다. stretches: [{ from, to, add }] (원래 타임라인의 초). [from, to] 구간을
+// (to − from + add) 초 동안 고르게 천천히 재생한다. createStage 가 돌려줄 값을 감싸며, 편 안의 seek · 자막 ·
+// 타임라인 상수는 원래 시각 그대로 쓴다. duration · steps(start · end · poster) · cues 는 늘인 시각으로 옮긴다.
+// 화면 틀의 진행률(%)은 편 안의 원래 시각 기준이라, 늘인 구간에서는 플레이어 진행 막대와 조금 다를 수 있다
+export function stretchTime(stage, stretches = []) {
+	const segs = stretches
+		.filter((s) => s.add > 0 && s.to > s.from)
+		.sort((a, b) => a.from - b.from);
+	if (!segs.length) return stage;
+	for (let i = 1; i < segs.length; i++) {
+		if (segs[i].from < segs[i - 1].to) {
+			throw new Error(`stretchTime: 구간이 겹친다 (${segs[i].from})`);
+		}
+	}
+	// 원래 시각 u → 늘인 시각
+	const toPlay = (u) => {
+		let shift = 0;
+		for (const s of segs) {
+			if (u <= s.from) break;
+			if (u >= s.to) {
+				shift += s.add;
+				continue;
+			}
+			return u + shift + (s.add * (u - s.from)) / (s.to - s.from);
+		}
+		return u + shift;
+	};
+	// 늘인 시각 t → 원래 시각
+	const toStage = (t) => {
+		let shift = 0;
+		for (const s of segs) {
+			const a = s.from + shift;
+			const b = s.to + shift + s.add;
+			if (t <= a) break;
+			if (t >= b) {
+				shift += s.add;
+				continue;
+			}
+			return s.from + ((t - a) * (s.to - s.from)) / (b - a);
+		}
+		return t - shift;
+	};
+	return {
+		...stage,
+		duration: toPlay(stage.duration),
+		steps: stage.steps.map((s) => ({
+			...s,
+			start: toPlay(s.start),
+			end: toPlay(s.end),
+			...(Number.isFinite(s.poster) ? { poster: toPlay(s.poster) } : {}),
+		})),
+		...(stage.cues
+			? { cues: stage.cues.map((c) => ({ ...c, t: toPlay(c.t) })) }
+			: {}),
+		seek: (t) => stage.seek(toStage(t)),
+	};
+}
+
 // ───────────────────────── glow ─────────────────────────
 // 강조색 · 의미색을 쓰는 요소만 빛나게 한다 (명세 2-1절). 세기 k 는 평소 1 이고, pulse 로 그 아래를 오가며,
 // flash 순간에만 1 을 넘는다 (최대 2). theme.css 의 --xk-glow 가 0 이면 모든 glow 가 꺼진다.

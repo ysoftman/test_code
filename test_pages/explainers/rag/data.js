@@ -19,7 +19,7 @@ export const CHUNKS = [
 	},
 	{
 		id: 2,
-		text: "PR 은 리뷰어 승인 후 머지한다.",
+		text: "PR(Pull Request) 은 리뷰어 승인 후 머지한다.",
 		vec: [0.25, -0.1, 0.35, 0, 0.2, 0.05, 0.85, 0.1],
 		angle: 100,
 	},

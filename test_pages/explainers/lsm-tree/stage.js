@@ -27,8 +27,10 @@ import {
 	pulse,
 	put,
 	putBox,
+	readingStretch,
 	readTheme,
 	setupCanvas,
+	stretchTime,
 	tween,
 } from "../kit/kit.js";
 import {
@@ -1549,5 +1551,9 @@ export function createStage(mountEl) {
 	]);
 
 	seek(0);
-	return { duration: DURATION, steps: STEPS, seek, ready, cues: CUES };
+	// 읽기 시간이 모자란 자막 구간만 천천히 재생한다
+	return stretchTime(
+		{ duration: DURATION, steps: STEPS, seek, ready, cues: CUES },
+		readingStretch(CAPTIONS, DURATION),
+	);
 }

@@ -38,8 +38,10 @@ import {
 	pulse,
 	put,
 	putBox,
+	readingStretch,
 	readTheme,
 	setupCanvas,
+	stretchTime,
 	tween,
 } from "../kit/kit.js";
 import {
@@ -1035,7 +1037,7 @@ export function createStage(mountEl) {
 			tone: "use",
 			items: [
 				"vector 검색은 embedding 이 가까운 문서를 찾는다. 단어가 안 겹쳐도 된다",
-				"hybrid 검색은 두 순위를 합친다. 예: RRF (reciprocal rank fusion)",
+				"hybrid 검색은 두 순위를 합친다. 예: RRF(Reciprocal Rank Fusion)",
 			],
 		},
 	];
@@ -1266,8 +1268,14 @@ export function createStage(mountEl) {
 		},
 		{
 			start: TL.idxIn,
+			end: TL.docAt[2],
+			html: "term 마다 그 term 이 나온 문서와 횟수 tf(term&nbsp;frequency)&nbsp;를 적는다.",
+		},
+		// 셋째 문서부터 postings 가 빠르게 쌓일 때 그 이름을 말한다
+		{
+			start: TL.docAt[2],
 			end: 25,
-			html: 'term 마다 그 term 이 나온 문서와 횟수 tf 를 적는다. 이 목록이 <em class="cyan">postings</em> 다.',
+			html: '이 목록이 <em class="cyan">postings</em> 다.',
 		},
 		{
 			start: 25,
@@ -1291,8 +1299,14 @@ export function createStage(mountEl) {
 		},
 		{
 			start: S.score,
+			end: TL.idfLine[2] + 0.2,
+			html: "이제 점수다. 드문 term 일수록 <em>IDF</em>(Inverse&nbsp;Document&nbsp;Frequency)&nbsp;가 크다.",
+		},
+		// 두 term 의 idf 가 다 나오고 둘째 값이 반짝일 때 비교를 말한다
+		{
+			start: TL.idfLine[2] + 0.2,
 			end: TL.naive,
-			html: `이제 점수다. 드문 term 일수록 <em>IDF</em> 가 크다. 이&nbsp;예시에서 ${QT[LEN_Q].term} 은 ${QT[MULTI_Q].term} 의 두 배쯤이다.`,
+			html: `이&nbsp;예시에서 ${QT[LEN_Q].term} 은 ${QT[MULTI_Q].term} 의 두 배쯤이다.`,
 		},
 		{
 			start: TL.naive,
@@ -1301,8 +1315,13 @@ export function createStage(mountEl) {
 		},
 		{
 			start: TL.sat,
+			end: 62,
+			html: "BM25(Best Matching 25) 는 tf 를 <em>포화</em>시킨다. 여러&nbsp;번 나와도 한계에 다가갈 뿐이다.",
+		},
+		{
+			start: 62,
 			end: TL.len,
-			html: "BM25 는 tf 를 <em>포화</em>시킨다. 여러 번 나와도 한계에 다가갈 뿐이다. k1 이 클수록 천천히 포화한다.",
+			html: "k1 이 클수록 천천히 포화한다.",
 		},
 		{
 			start: TL.len,
@@ -2280,5 +2299,9 @@ export function createStage(mountEl) {
 	]).then(layoutRecap);
 
 	seek(0);
-	return { duration: DURATION, steps, seek, ready, cues };
+	// 읽기 시간이 모자란 자막 구간만 천천히 재생한다
+	return stretchTime(
+		{ duration: DURATION, steps, seek, ready, cues },
+		readingStretch(CAPTIONS, DURATION),
+	);
 }

@@ -26,8 +26,10 @@ import {
 	pulse,
 	put,
 	putBox,
+	readingStretch,
 	readTheme,
 	setupCanvas,
+	stretchTime,
 	tween,
 } from "../kit/kit.js";
 import {
@@ -237,8 +239,14 @@ const CAPTIONS = [
 	},
 	{
 		start: 4.8,
+		end: TL.type1,
+		html: 'web.yaml 에 "nginx 가 <em class="blue">3개</em> 떠 있어야 한다" 고 적는다.',
+	},
+	{
+		// 프롬프트에 kubectl apply 를 치기 시작할 때 넘어간다. 범례의 YAML(7.6)보다 먼저 풀이한다
+		start: TL.type1,
 		end: 9.5,
-		html: 'web.yaml 에 "nginx 가 <em class="blue">3개</em> 떠 있어야 한다" 고 적고 kubectl apply 로 보낸다.',
+		html: "YAML(YAML Ain't Markup Language) 파일을 kubectl&nbsp;apply 로 보낸다.",
 	},
 	{
 		start: 9.6,
@@ -247,8 +255,13 @@ const CAPTIONS = [
 	},
 	{
 		start: 12.9,
+		end: 14.8,
+		html: '내용은 <em class="cyan">etcd</em> 에 저장한다.',
+	},
+	{
+		start: 14.8,
 		end: 16.8,
-		html: '내용은 <em class="cyan">etcd</em> 에 저장한다. etcd 와 직접 말하는 건 API&nbsp;server 뿐이다.',
+		html: "API(Application Programming Interface)&nbsp;server&nbsp;만 etcd 와 직접 말한다.",
 	},
 	{
 		start: 16.8,
@@ -273,7 +286,7 @@ const CAPTIONS = [
 	{
 		start: 34.8,
 		end: 39.25,
-		html: "<em>kubelet</em> 이 watch 로 자기 Pod 를 받아 CRI 로 containerd 에 실행을 맡긴다.",
+		html: "<em>kubelet</em> 이 watch 로 자기 Pod 를 받아 containerd&nbsp;에 CRI(Container Runtime Interface) 로 실행을 맡긴다.",
 	},
 	{
 		start: 39.25,
@@ -308,17 +321,17 @@ const CAPTIONS = [
 	{
 		start: 64.9,
 		end: 68.45,
-		html: 'Pod 는 다시 만들어지면 IP 가 바뀐다. 그래서 <em class="cyan">Service</em>&nbsp;를 만든다.',
+		html: 'Pod 는 다시 만들어지면 IP(Internet Protocol) 주소가 바뀐다. 그래서 <em class="cyan">Service</em>&nbsp;를 만든다.',
 	},
 	{
 		start: 68.45,
 		end: TL.proxyHot,
-		html: 'Service 는 <em class="cyan">바뀌지 않는 이름</em>(DNS)과 가상 IP 를 준다.',
+		html: 'Service 는 가상 IP 와 <span class="k8s-nowrap"><em class="cyan">바뀌지 않는 이름</em>(DNS, Domain Name System)을</span> 준다.',
 	},
 	{
 		start: TL.proxyHot,
 		end: TL.proxyCold,
-		html: "<em>kube-proxy</em> 나 eBPF(Cilium&nbsp;등)가 요청을 Ready&nbsp;Pod&nbsp;로 나눈다.",
+		html: "Cilium&nbsp;등 eBPF(extended Berkeley Packet Filter) 도구나 <em>kube-proxy</em> 가 요청을 Ready&nbsp;Pod&nbsp;로 나눈다.",
 	},
 	{
 		start: TL.proxyCold,
@@ -1839,5 +1852,9 @@ export function createStage(mountEl) {
 	]);
 
 	seek(0);
-	return { duration: DURATION, steps: STEPS, seek, ready, cues: CUES };
+	// 읽기 시간이 모자란 자막 구간만 천천히 재생한다
+	return stretchTime(
+		{ duration: DURATION, steps: STEPS, seek, ready, cues: CUES },
+		readingStretch(CAPTIONS, DURATION),
+	);
 }

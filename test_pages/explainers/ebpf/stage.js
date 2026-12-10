@@ -22,8 +22,10 @@ import {
 	pulse,
 	put,
 	putBox,
+	readingStretch,
 	readTheme,
 	stepAt,
+	stretchTime,
 	tween,
 } from "../kit/kit.js";
 import {
@@ -165,11 +167,14 @@ const TL = {
 // cyan = hook · 경로 · map, blue = 사용자 공간의 입력 · 요청(.o · bpf() · bpftrace), yellow = 검사 중,
 // green = 통과 · 결과, red = 거절 · 한계
 const CAPTIONS = [
+	// 첫 자막은 eBPF 풀이를 넣으면 세 줄이 되어 두 문장으로 나눈다. 오른쪽에 코드를 다 칠 때(TL.typeEnd)까지가
+	// "작은 프로그램" 이고, 그 뒤가 "고치지 않는 커널 코드"
 	[
 		0.3,
-		4.6,
-		"eBPF 는 커널을 고치지 않고 커널 안에서 <em>작은 프로그램</em>을 실행하는 방법이다.",
+		TL.typeEnd,
+		"eBPF(extended Berkeley Packet Filter) 는 커널 안에서 <em>작은 프로그램</em>을 실행하는 방법이다.",
 	],
+	[TL.typeEnd, 4.6, "커널은 고치지 않는다."],
 	[
 		4.6,
 		9,
@@ -210,11 +215,13 @@ const CAPTIONS = [
 		38.9,
 		'모든 경로가 안전하게 exit 에 닿아야 <em class="green">통과</em>한다. 통과해야 커널에 올라간다.',
 	],
+	// JIT · CPU 풀이를 넣으면 세 줄이 되어 문장마다 나눈다. 나누는 시각은 앞 문장의 글자 비율 (여섯째 쌍이 나올 때)
 	[
 		38.9,
-		43.3,
-		"통과한 bytecode 는 <em>JIT</em> 이 CPU 기계어로 바꾼다. 레지스터도 하나씩 대응한다.",
+		TL.pairIn + 5 * TL.pairGap,
+		"통과한 bytecode 는 <em>JIT</em>(Just-In-Time) 이 CPU(Central Processing Unit) 기계어로 바꾼다.",
 	],
+	[TL.pairIn + 5 * TL.pairGap, 43.3, "레지스터도 하나씩 대응한다."],
 	[
 		43.3,
 		46.9,
@@ -228,7 +235,7 @@ const CAPTIONS = [
 	[
 		51.3,
 		56.3,
-		'처음 보는 PID 는 map 에 넣고, 이미 있으면 1 을 더한다. 숫자는 커널 안의 <em class="cyan">map</em> 에 쌓인다.',
+		'처음 보는 PID(Process ID) 는 map 에 넣고, 이미 있으면 1 을 더한다. 숫자는 커널 안의 <em class="cyan">map</em> 에 쌓인다.',
 	],
 	[
 		56.3,
@@ -286,6 +293,8 @@ const textW = (s, size) => {
 const TP_TEXT = "syscalls/sys_enter_openat";
 // 01 의 2×2 는 두 줄의 폭이 같도록 짝짓는다 (VFS + network stack, scheduler + drivers)
 const SUBSYS = ["VFS", "network stack", "scheduler", "drivers"];
+// 01 의 2×2 아래 한 줄. 칩 옆에 풀이를 붙이면 2×2 가 오른쪽 칸을 넘친다 (05 의 한 줄 칩에서는 숨긴다)
+const SUBSYS_NOTE = "VFS(Virtual File System)";
 const MAP_HEAD = `${"pid".padEnd(6)}${"count".padStart(6)}`;
 const OPEN_HEAD = `${"PID".padEnd(7)}${"COMM".padEnd(10)}${"OPENS".padStart(7)}`;
 // 01 질문의 첫 줄. 질문 폭을 이 줄에 맞춘다
@@ -390,9 +399,11 @@ export function createStage(mountEl) {
 			Math.max(
 				bodyChipW(SUBSYS[0]) + GAP + bodyChipW(SUBSYS[1]),
 				bodyChipW(SUBSYS[2]) + GAP + bodyChipW(SUBSYS[3]),
+				textW(SUBSYS_NOTE, SMALL),
 			),
 		);
-		const subsysH = titledH(2 * bodyChipH + GAP);
+		// 칩 두 줄 + VFS 풀이 한 줄 (stage.css 의 .eb-subsys-note 줄 높이)
+		const subsysH = titledH(2 * bodyChipH + 2 * GAP + SMALL * theme.leading);
 		// 상자 제목이 윗선 위로 나오는 높이
 		const titleOver = (SMALL * theme.leading) / 2;
 		// hook 자리는 tracepoint 바로 오른쪽에 붙는다
@@ -837,6 +848,7 @@ export function createStage(mountEl) {
 	for (const name of SUBSYS) {
 		node(subsys, "span", `${kindCls(KIND.kernel)} eb-chip`, name);
 	}
+	node(subsys, "div", "eb-subsys-note", SUBSYS_NOTE);
 
 	const connY = L5.tp.y + BOX_H / 2;
 	const connTp = box(sys, "eb-conn", TP_W, connY, L5.prog.x - TP_W);
@@ -1156,15 +1168,19 @@ export function createStage(mountEl) {
 	node(hookHead, "span", "eb-hook-where", "붙는 곳");
 	node(hookHead, "span", "eb-hook-use", "쓰임");
 	const hookRows = HOOKS.map((h, i) => {
+		const glossed = Boolean(h.full || h.whereFull);
 		const row = box(
 			hooks,
-			`eb-hook-row${h.current ? " is-current" : ""}`,
+			`eb-hook-row${h.current ? " is-current" : ""}${glossed ? " has-gloss" : ""}`,
 			0,
 			HOOK_HEAD + i * HOOK_ROW,
 			W,
 		);
-		node(row, "span", "eb-hook-name", h.hook);
-		node(row, "span", "eb-hook-where", h.where);
+		// 약자 풀이는 그 칸의 본문 아래 한 줄에 작게 붙인다. hook 이름 칸은 "(풀이)" 만 쓴다
+		const name = node(row, "span", "eb-hook-name", h.hook);
+		if (h.full) node(name, "span", "eb-hook-gloss", `(${h.full})`);
+		const where = node(row, "span", "eb-hook-where", h.where);
+		if (h.whereFull) node(where, "span", "eb-hook-gloss", h.whereFull);
 		const use = node(row, "span", "eb-hook-use", h.use);
 		const mark = h.current
 			? node(use, "span", "eb-hook-mark xk-glow", " ← 이번 예")
@@ -1209,10 +1225,17 @@ export function createStage(mountEl) {
 		for (const text of group.items) {
 			const item = node(col, "div", `eb-recap-item eb-${group.tone}`);
 			const mark = node(item, "span", "eb-recap-mark", group.mark);
-			// [본문, 보충] 이면 보충을 본문 아래 한 줄에 dim 으로 붙인다
+			// [본문, 보충] 이면 보충을 본문 아래 한 줄에 dim 으로 붙인다.
+			// 보충이 배열이면 조각을 띄어 쓰고, 조각 안에서는 줄을 바꾸지 않는다 (약자 풀이 한가운데에서 꺾이지 않게)
 			const [body, sub] = Array.isArray(text) ? text : [text];
 			const textEl = node(item, "span", "eb-recap-text", body);
-			if (sub) node(textEl, "span", "eb-recap-sub", sub);
+			if (Array.isArray(sub)) {
+				const subEl = node(textEl, "span", "eb-recap-sub");
+				sub.forEach((part, k) => {
+					if (k) subEl.append(" ");
+					node(subEl, "span", "eb-nowrap", part);
+				});
+			} else if (sub) node(textEl, "span", "eb-recap-sub", sub);
 			recapMarks.push({ el: mark, tone: group.tone, index: recapItems.length });
 			recapItems.push(item);
 		}
@@ -1782,7 +1805,8 @@ export function createStage(mountEl) {
 						changedAt: [failAt, passAt],
 					},
 					{ label: "시도", value: t < TL.load2 ? "1" : "2" },
-					{ label: "insn", value: cur ? rows[cur.row].i : "-" },
+					// insn 은 커널 verifier 가 쓰는 줄임말이다. 처음이자 유일하게 보이는 자리라 풀이를 붙인다
+					{ label: "insn(instruction)", value: cur ? rows[cur.row].i : "-" },
 				];
 			}
 			case "jit":
@@ -1846,5 +1870,9 @@ export function createStage(mountEl) {
 	]);
 
 	seek(0);
-	return { duration: DURATION, steps: STEPS, seek, ready, cues };
+	// 읽기 시간이 모자란 자막 구간만 천천히 재생한다. 마지막 자막은 DURATION 에서 끝난다고 본다
+	return stretchTime(
+		{ duration: DURATION, steps: STEPS, seek, ready, cues },
+		readingStretch(CAPTIONS, DURATION),
+	);
 }

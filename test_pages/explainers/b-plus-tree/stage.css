@@ -169,6 +169,10 @@
   width: 2ch;
   color: var(--xk-dim);
 }
+/* 두 글줄인 항목은 글자의 \n 에서만 바꾼다. 둘째 글줄은 기호 칸 오른쪽(첫 글줄 글자 아래)에서 시작한다 */
+.bpt .bpt-recap-text {
+  white-space: pre;
+}
 .bpt .bpt-recap-good .bpt-recap-mark {
   color: var(--xk-green);
 }

@@ -31,9 +31,11 @@ import {
 	progress,
 	pulse,
 	put,
+	readingStretch,
 	readTheme,
 	setupCanvas,
 	stepAt,
+	stretchTime,
 	tween,
 } from "../kit/kit.js";
 import {
@@ -1073,17 +1075,23 @@ export function createStage(mountEl) {
 		{
 			start: 0.3,
 			end: 5,
-			html: 'vector DB 는 <em class="blue">query</em> 와 가장 가까운 vector 를 찾는다. 점&nbsp;하나가 vector&nbsp;하나다.',
+			html: 'vector DB(database) 는 <em class="blue">query</em> 와 가장 가까운 vector 를 찾는다. 점&nbsp;하나가 vector&nbsp;하나다.',
 		},
 		{
 			start: 5,
 			end: 8.8,
 			html: '전부 재면 정확하다. 대신 vector 가 N 개면 거리&nbsp;계산도 <em class="red">N&nbsp;번</em>이다.',
 		},
+		// 이 두 자막이 짚는 그림은 따로 없어서(HNSW 의 link 는 02 에서 나온다) 앞 문장의 글자 비율(21 : 44)로 나눈다
 		{
 			start: 8.8,
+			end: 10.2,
+			html: `이 예시는 ${N}번이지만 1억 개면 1억 번이다.`,
+		},
+		{
+			start: 10.2,
 			end: S.greedy,
-			html: `이 예시는 ${N}번이지만 1억 개면 1억 번이다. <em>HNSW</em> 는 일부만&nbsp;잰다.`,
+			html: "<em>HNSW</em>(Hierarchical Navigable Small World) 는 일부만&nbsp;잰다.",
 		},
 		{
 			start: S.greedy,
@@ -2308,5 +2316,9 @@ export function createStage(mountEl) {
 	]).then(layoutRecap);
 
 	seek(0);
-	return { duration: DURATION, steps, seek, ready, cues };
+	// 읽기 시간이 모자란 자막 구간만 천천히 재생한다
+	return stretchTime(
+		{ duration: DURATION, steps, seek, ready, cues },
+		readingStretch(CAPTIONS, DURATION),
+	);
 }

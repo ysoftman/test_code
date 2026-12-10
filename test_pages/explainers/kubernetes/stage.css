@@ -16,6 +16,11 @@
 .k8s .k8s-bad {
   color: var(--xk-red);
 }
+/* 자막에서 줄 끝에 걸려 갈리면 안 되는 묶음을 감싼다: 핵심어와 그 뒤에 붙은 약자 풀이("이름(DNS, …)을").
+   em 안쪽은 kit 이 이미 막지만 em 과 뒤 괄호 사이, 풀이 안의 공백은 막지 않는다 */
+.k8s .k8s-nowrap {
+  white-space: nowrap;
+}
 /* 지금 일하는 구성 요소의 글자. 색이 있으므로 kit 의 xk-glow 처럼 제 색으로 빛난다 */
 .k8s :is(.k8s-hot, .k8s-loop-on) {
   --xk-glow-e: calc(var(--xk-glow) * var(--xk-glow-k, 1));

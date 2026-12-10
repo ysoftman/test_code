@@ -31,8 +31,10 @@ import {
 	pulse,
 	put,
 	putBox,
+	readingStretch,
 	readTheme,
 	setupCanvas,
+	stretchTime,
 	tween,
 } from "../kit/kit.js";
 import {
@@ -156,14 +158,21 @@ const HEAD_NOTES = {
 
 // 아래 상자의 내용: [key, 시작, 끝, 제목]
 const PANELS = [
-	["why", CUT.answer, S.key, "TLS 가 주는 것 · RFC 9846 §1"],
+	[
+		"why",
+		CUT.answer,
+		S.key,
+		"TLS 가 주는 것 · RFC(Request for Comments) 9846 §1",
+	],
 	["dh", S.key, S.sched, "key_share 안의 계산 · 작은 수로 바꾼 예시"],
-	// 이 단계에서 코드 창이 Ciphersuite 줄을 강조하는 까닭을 제목이 적는다 (HKDF 의 hash 는 cipher suite 의 hash 다)
+	// 이 단계에서 코드 창이 Ciphersuite 줄을 강조하는 까닭을 제목이 적는다 (HKDF 의 hash 는 cipher suite 의 hash 다).
+	// SHA 가 코드 창 밖에서 처음 보이는 자리라 풀이를 붙였다. 상자 폭에 맞추려고 머리의 단계 제목과 같은
+	// 앞머리 "key schedule · " 는 뺐다
 	[
 		"ks",
 		S.sched,
 		S.auth,
-		"key schedule · HKDF 의 hash 는 suite 의 SHA384 · RFC 9846 §7.1 을 단순화",
+		"HKDF 의 hash 는 suite 의 SHA384(Secure Hash Algorithm 384) · RFC 9846 §7.1 을 단순화",
 	],
 	[
 		"tr",
@@ -1957,5 +1966,9 @@ export function createStage(mountEl) {
 	]);
 
 	seek(0);
-	return { duration: DURATION, steps: STEPS, seek, ready, cues: CUES };
+	// 읽기 시간이 모자란 자막 구간만 천천히 재생한다
+	return stretchTime(
+		{ duration: DURATION, steps: STEPS, seek, ready, cues: CUES },
+		readingStretch(CAPTIONS, DURATION),
+	);
 }

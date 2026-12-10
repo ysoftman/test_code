@@ -408,7 +408,7 @@ export const CAPTIONS = [
 	},
 	{
 		start: CUT.word,
-		html: `단어 단위로 자르면 vocabulary 에 없는 단어는 ${em("red", "&lt;unk&gt;")}&nbsp;가&nbsp;된다. OOV 문제다.`,
+		html: `단어 단위로 자르면 vocabulary 에 없는 단어는 ${em("red", "&lt;unk&gt;")}&nbsp;가&nbsp;된다. OOV(Out-Of-Vocabulary) 문제다.`,
 	},
 	{
 		start: CUT.char,
@@ -416,7 +416,7 @@ export const CAPTIONS = [
 	},
 	{
 		start: CUT.bpe,
-		html: `BPE 는 그 사이다. 자주 붙어 나오는 글자 묶음을 ${em("green", "token 하나")}로&nbsp;만든다.`,
+		html: `BPE(Byte Pair Encoding) 는 그 사이다. 자주 붙어 나오는 글자 묶음을 ${em("green", "token 하나")}로&nbsp;만든다.`,
 	},
 	{
 		start: S.learn + 0.1,
@@ -469,11 +469,24 @@ export const CAPTIONS = [
 	},
 	{
 		start: S.bytes + 0.1,
-		html: `글자에서 시작하면 처음 보는 글자는 여전히 ${em("red", "OOV")}&nbsp;다. ${GPT2_NAME}&nbsp;는 ${em("cyan", "byte")}&nbsp;${GPT2.bytes}개에서 시작한다.`,
+		html: `글자에서 시작하면 처음 보는 글자는 여전히 ${em("red", "OOV")}&nbsp;다.`,
+	},
+	{
+		// 약자 풀이로 세 줄이 되어 둘로 나눴다. 뒤 문장은 byte 카드가 나올 때 띄운다
+		start: TL.byteCard,
+		html: `${GPT2_NAME}(Generative Pre-trained Transformer 2)&nbsp;는 ${em("cyan", "byte")}&nbsp;${GPT2.bytes}개에서 시작한다.`,
 	},
 	{
 		start: CUT.utf8,
-		html: `어떤 글자든 UTF-8 ${em("cyan", "byte 열")}이라 OOV 가 없다. 한글&nbsp;한&nbsp;글자는 ${utf8(NEW_CHAR).length}&nbsp;byte&nbsp;다.`,
+		// 8-bit 의 붙임표 뒤에 word joiner(U+2060)를 넣어 Format 8-bit 를 한 줄에 둔다
+		html: `어떤 글자든 UTF-8(Unicode Transformation Format&nbsp;8-\u2060bit) ${em("cyan", "byte 열")}이라 OOV 가 없다.`,
+	},
+	{
+		// 약자 풀이로 세 줄이 되어 둘로 나눴다. 뒤 문장은 byte 카드의 두 메모(ASCII · 한글)를 짚으므로 한글 행의
+		// 메모가 나온 뒤(stage.js 의 byte 행: 칩 0.1초 간격 + 0.1초 = TL.hangulBytes + 0.4)에 띄운다. 0.6 은 앞뒤
+		// 자막의 읽기 시간 비율로 나눈 자리라, readingStretch 가 두 구간을 같은 배율(약 3.2배)로 늘인다
+		start: TL.hangulBytes + 0.6,
+		html: `ASCII(American Standard Code for Information Interchange) 는 글자당 ${utf8(ASCII_WORD).length / ASCII_WORD.length}&nbsp;byte, 한글은 ${utf8(NEW_CHAR).length}&nbsp;byte&nbsp;다.`,
 	},
 	{
 		start: CUT.vocab,

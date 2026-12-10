@@ -22,9 +22,11 @@ import {
 	node,
 	pulse,
 	put,
+	readingStretch,
 	readTheme,
 	setupCanvas,
 	stepAt,
+	stretchTime,
 	tween,
 	withGlow,
 } from "../kit/kit.js";
@@ -237,7 +239,7 @@ const CAPTIONS = [
 		start: T.peAdd,
 		end: S.qkv,
 		// "attention 자체" 가 줄 끝에서 갈리지 않게 묶는다. 묶으면 문장 경계에서 줄이 바뀐다
-		html: '<em class="cyan">positional encoding</em> 으로 위치 정보를 더한다. <span class="tf-nowrap">attention 자체에는</span> 순서 개념이 없다',
+		html: '<em class="cyan">positional encoding</em>(PE) 으로 위치 정보를 더한다. <span class="tf-nowrap">attention 자체에는</span> 순서 개념이 없다',
 	},
 	{
 		start: S.qkv,
@@ -314,7 +316,7 @@ const CAPTIONS = [
 	{
 		start: T.rows[3],
 		end: T.rows[4],
-		html: "<em>FFN</em> 은 위치마다 따로 거치는 작은 MLP 다",
+		html: "<em>FFN</em>(Feed-Forward Network) 은 위치마다 따로 거치는 작은 MLP(Multi-Layer Perceptron) 다",
 	},
 	{
 		start: T.rows[4],
@@ -409,7 +411,7 @@ const SUMMARY = [
 		"+",
 		"병렬 계산",
 		"학습과 prompt 처리 때\n모든 위치를 한 번에 계산한다",
-		"RNN 은 차례로 계산한다. 단, 답을 생성할 때는 Transformer 도 한 token 씩",
+		"RNN(Recurrent Neural Network) 은 차례로 계산한다. 단, 답을 생성할 때는 Transformer 도 한 token 씩",
 	],
 	[
 		"+",
@@ -424,8 +426,8 @@ const SUMMARY = [
 const NOTE1 = "실제 tokenizer 는 subword 단위로 자른다. 숫자는 모두 예시 값";
 // GPT-1 은 decoder-only 이면서 post-norm 인 실제 예다. 마지막 줄은 그림을 원 논문 decoder 로 오해하지 않게 한다
 const NOTE5 = [
-	"원 논문 · GPT-1 (post-norm): x = Norm(x + Sublayer(x))",
-	"GPT-2 이후 많은 LLM (pre-norm): x = x + Sublayer(Norm(x))",
+	"원 논문 · GPT-1(Generative Pre-trained Transformer 1) (post-norm): x = Norm(x + Sublayer(x))",
+	"GPT-2 이후 많은 LLM(Large Language Model) (pre-norm): x = x + Sublayer(Norm(x))",
 	"층 수: 원 논문 base encoder 6 · decoder 6 · GPT-2 small 12 · 이 예시 1",
 	"(원 논문 decoder 는 encoder 를 보는 attention 이 하나 더 있다)",
 ];
@@ -706,7 +708,7 @@ export function createStage(mountEl) {
 		{
 			t: T.rows[3],
 			title: `FFN(${D_MODEL} → ${D_FF} → ${D_MODEL})`,
-			detail: "ReLU · 위치마다 같은 MLP",
+			detail: "ReLU(Rectified Linear Unit) · 위치마다 같은 MLP",
 		},
 		{ t: T.rows[4], title: "Add & Norm", detail: "block 1개 끝" },
 		{
@@ -1933,9 +1935,10 @@ export function createStage(mountEl) {
 	});
 	const PIPE_GAP = (MW - pipeW.reduce((a, b) => a + b, 0)) / (PIPE.length - 1);
 	const PIPE_H = Math.round(PIPE_SIZE * 1.25) + 2 * EDGE_Y;
-	// 자기회귀 고리의 아래 끝. 요약 두 칸은 그 아래 한 줄 높이 안쪽(26px)에서 시작한다
+	// 자기회귀 고리의 아래 끝. 요약 두 칸은 그 아래 한 줄 높이 안쪽(20px)에서 시작한다. 장점 칸의 보충 줄이
+	// 세 줄(RNN 풀이 포함)이라 이보다 아래에서 시작하면 장점 칸이 main 아래 끝을 넘는다
 	const LOOP_Y = PIPE_H + 48;
-	summaryEl.style.top = `${LOOP_Y + 26}px`;
+	summaryEl.style.top = `${LOOP_Y + 20}px`;
 	function drawRecap(t) {
 		const show = fade(t, T.recapIn, DURATION + 1);
 		if (show <= 0.003) return;
@@ -2182,19 +2185,23 @@ export function createStage(mountEl) {
 
 	seek(0);
 
-	return {
-		duration: DURATION,
-		steps: STEPS.map(({ id, label, title, start, end, poster }) => ({
-			id,
-			label,
-			title,
-			start,
-			end,
-			poster,
-		})),
-		// player 가 고쳐도 다음 createStage 의 목록이 바뀌지 않게 복사해 넘긴다
-		cues: CUES.map((cue) => ({ ...cue })),
-		seek,
-		ready,
-	};
+	// 읽기 시간이 모자란 자막 구간만 천천히 재생한다
+	return stretchTime(
+		{
+			duration: DURATION,
+			steps: STEPS.map(({ id, label, title, start, end, poster }) => ({
+				id,
+				label,
+				title,
+				start,
+				end,
+				poster,
+			})),
+			// player 가 고쳐도 다음 createStage 의 목록이 바뀌지 않게 복사해 넘긴다
+			cues: CUES.map((cue) => ({ ...cue })),
+			seek,
+			ready,
+		},
+		readingStretch(CAPTIONS, DURATION),
+	);
 }

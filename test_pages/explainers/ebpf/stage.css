@@ -138,6 +138,18 @@
 .ebpf .eb-subsys.is-grid .eb-chip {
   font-size: var(--xk-size-body);
 }
+/* 01 의 2×2 아래 VFS 풀이 한 줄 (stage.js 의 SUBSYS_NOTE). 05 의 한 줄 칩에서는 숨긴다 */
+.ebpf .eb-subsys-note {
+  display: none;
+}
+.ebpf .eb-subsys.is-grid .eb-subsys-note {
+  display: block;
+  flex-basis: 100%;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: var(--xk-leading);
+  white-space: nowrap;
+}
 /* 01 의 openat() 라벨. syscall 라벨보다 좌우 여백이 좁다 (stage.js 의 EVT_LABEL_PAD) */
 .ebpf .eb-evt-label {
   padding: 0 6px;
@@ -479,6 +491,27 @@
   font-size: var(--xk-size-small);
   line-height: 40px;
 }
+/* 약자 풀이가 붙은 줄 (data.js 의 HOOKS full · whereFull). 칸마다 본문을 첫 줄에 맞추고 풀이는 그 아래 한 줄에
+   작게 붙인다. 본문 한 줄 + 풀이 한 줄 묶음이 줄 높이 가운데에 오도록 위를 띄운다 */
+.ebpf .eb-hook-row.has-gloss {
+  --eb-gloss-body: 1.15;
+  --eb-gloss-small: 1.1;
+  align-items: start;
+  padding-top: calc(
+    (
+        var(--eb-hook-row) - var(--xk-border) - var(--xk-size-body) *
+          var(--eb-gloss-body) - var(--xk-size-small) * var(--eb-gloss-small)
+      ) /
+      2
+  );
+  line-height: var(--eb-gloss-body);
+}
+.ebpf .eb-hook-gloss {
+  display: block;
+  color: var(--xk-dim);
+  font-size: var(--xk-size-small);
+  line-height: var(--eb-gloss-small);
+}
 .ebpf .eb-hook-row:not(.eb-hook-head) .eb-hook-use {
   color: var(--xk-dim);
 }
@@ -540,6 +573,10 @@
   color: var(--xk-dim);
   font-size: var(--xk-size-small);
   line-height: 1.4;
+}
+/* 보충 조각 (data.js 의 RECAP). 약자 풀이 한가운데에서 줄이 꺾이지 않게 한다 */
+.ebpf .eb-recap-sub > .eb-nowrap {
+  white-space: nowrap;
 }
 .ebpf .eb-good .eb-recap-mark {
   color: var(--xk-green);

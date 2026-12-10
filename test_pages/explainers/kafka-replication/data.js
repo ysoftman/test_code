@@ -347,6 +347,11 @@ const firstLeo = E.append[CAST.first].offset + 1;
 const lostOffset = E.lost.offset;
 // 새 leader 의 log 에서 옛 epoch 가 차지한 마지막 offset
 const keptUpTo = E.truncate.endOffset - 1;
+// 약자 풀이를 넣어 세 줄이 된 자막은 문장 경계에서 둘로 나눴다. 뒤 자막이 시작하는 시각 (CUT 은 그대로 둔다)
+const SPLIT = {
+	// 01: ISR 칸이 강조되는 시각 (stage.js 의 TL.isrIn)
+	isr: CUT.leader + 2.7,
+};
 
 // 자막. 다음 자막이 시작할 때까지 보인다. 숫자는 SIM 에서 읽는다.
 // &nbsp; 는 브라우저에서 줄바꿈을 재어, 조사나 한 묶음인 말이 줄 경계에서 갈라지는 자리에만 넣었다
@@ -357,7 +362,11 @@ export const CAPTIONS = [
 	},
 	{
 		start: CUT.leader,
-		html: `replica 하나가 ${n("leader")} 로 쓰기를 받는다. leader 를 따라잡고 있는 replica 의 집합이 ${em("green", "ISR")} 이다.`,
+		html: `replica 하나가 ${n("leader")} 로 쓰기를 받는다.`,
+	},
+	{
+		start: SPLIT.isr,
+		html: `leader 를 따라잡고 있는 replica 의 집합이 <span class="krep-nowrap">${em("green", "ISR")}(In-Sync Replicas)</span> 이다.`,
 	},
 	{
 		start: S.write + 0.1,
@@ -504,7 +513,7 @@ export const NOTES = [
 		0,
 		[
 			"화면의 시간은 실제와 다르다. timeout 은 줄였고 Fetch 는 일부만 그렸다.",
-			"controller (KRaft 편의 active controller) 가 leader · ISR 을 기록한다.",
+			"controller (KRaft(Kafka Raft) 편의 active controller) 가 leader · ISR 을 기록한다.",
 		],
 	],
 	[
@@ -525,7 +534,8 @@ export const NOTES = [
 	[
 		S.back,
 		[
-			"잘라 낼 곳은 leader epoch 로 정한다 (KIP-101). 예전에는 high watermark 로 잘랐다.",
+			"잘라 낼 곳은 leader epoch 로 정한다 (KIP-101, Kafka Improvement Proposal).",
+			"예전에는 high watermark 로 잘랐다.",
 			"4.1 부터 새 cluster 가 쓰는 Eligible Leader Replicas (KIP-966) 는 그리지 않았다.",
 		],
 	],

@@ -32,9 +32,11 @@ import {
 	progress,
 	pulse,
 	put,
+	readingStretch,
 	readTheme,
 	setupCanvas,
 	stepAt,
+	stretchTime,
 	tween,
 	withGlow,
 } from "../kit/kit.js";
@@ -1252,7 +1254,8 @@ export function createStage(mountEl) {
 			tone: "bad",
 			items: [
 				"쓰기: 삽입마다 leaf page 를 찾아 고친다. split 이면 여러 page 다",
-				"삽입이 조회보다 훨씬 많으면 변경을 모아 쓰는 LSM-tree 가 유리하다",
+				// 약자 풀이를 붙이면 main 폭을 넘어서 \n 에서 두 줄로 나눈다
+				"삽입이 조회보다 훨씬 많으면 변경을 모아 쓰는\nLSM-tree(Log-Structured Merge-tree) 가 유리하다",
 			],
 		},
 		{
@@ -1276,6 +1279,7 @@ export function createStage(mountEl) {
 	const recapItems = [];
 	const recapMarks = [];
 	const recapKeys = []; // 자막이 가리킬 때 켜지는 글자와 그 줄의 기호
+	let nRecapLines = 0; // 정리 줄(제목 제외)의 글줄 수. 한 줄이 \n 으로 두 글줄이 되기도 한다
 	// i 번째 정리 줄(제목 포함)이 나타나는 시각과 그 줄의 기호가 빛나는 시각
 	const recapAt = (i) => TL.recap + 0.15 + i * MO.stagger * 3;
 	const recapMarkAt = (i) => recapAt(i) + 0.1;
@@ -1283,6 +1287,7 @@ export function createStage(mountEl) {
 		recapItems.push(node(recapEl, "div", "bpt-recap-title", group.title));
 		for (const entry of group.items) {
 			const { text, key } = typeof entry === "string" ? { text: entry } : entry;
+			nRecapLines += text.split("\n").length;
 			const item = node(
 				recapEl,
 				"div",
@@ -1305,7 +1310,7 @@ export function createStage(mountEl) {
 	}
 	const nRecapItems = recapMarks.length;
 	const recapFixed =
-		RECAP.length * BODY * LEAD + nRecapItems * BODY * RECAP_LEAD;
+		RECAP.length * BODY * LEAD + nRecapLines * BODY * RECAP_LEAD;
 	const recapGaps = nRecapItems + 2.5 * (RECAP.length - 1);
 	function layoutRecap() {
 		let natural = 0;
@@ -1559,7 +1564,7 @@ export function createStage(mountEl) {
 		{
 			start: 0.3,
 			end: 4.4,
-			html: `DB 는 디스크를 <em class="cyan">page</em> 단위로 읽는다. InnoDB&nbsp;의 page 는 기본 ${calc.pageBytes / 1024}KB&nbsp;다.`,
+			html: `DB(database) 는 디스크를 <em class="cyan">page</em> 단위로 읽는다. InnoDB&nbsp;의 page 는 기본 ${calc.pageBytes / 1024}KB&nbsp;다.`,
 		},
 		{
 			start: 4.4,
@@ -2526,5 +2531,9 @@ export function createStage(mountEl) {
 	]).then(layoutRecap);
 
 	seek(0);
-	return { duration: DURATION, steps, seek, ready, cues };
+	// 읽기 시간이 모자란 자막 구간만 천천히 재생한다
+	return stretchTime(
+		{ duration: DURATION, steps, seek, ready, cues },
+		readingStretch(CAPTIONS, DURATION),
+	);
 }

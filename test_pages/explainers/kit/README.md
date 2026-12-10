@@ -53,6 +53,8 @@ explainers 에 새 편을 만드는 사람을 위한 규칙이다. 배포에서�
 - `drawHalo(ctx, color, size, k, shape, { layers, grow })`: canvas 도형(rect · circle · line) 바깥으로만 번지는 빛. 작은 점 · 얇은 선은 layers 대신 grow(px)로 빛 원천을 키운다. 편마다 glow 도구를 따로 만들지 않는다.
 - `parseColor` · `alphaColor(color, alpha)` · `mixColor(a, b, u)`: CSS 색(#hex, rgb(), color-mix 등)을 읽고, 불투명도를 곱하고, 섞는다. 편마다 색 도구를 따로 두지 않는다.
 - `boxStyle(kind, emph, { hot, base, fill })` · `putBox(el, kind, emph, opts)` · `drawBox(ctx, rect, kind, emph, opts)`: 요소 상자의 테두리 색 · 배경색 (아래 "박스"). `putBox` 는 DOM 요소에 쓰고, `drawBox` 는 canvas 에 같은 모양을 그린다. 편마다 상자 색 계산을 따로 만들지 않는다.
+- `readingStretch(captions, duration)` → `[{ from, to, add }]`: 자막 읽기 시간 규칙(아래 "자막")에 모자란 자막 구간과 모자란 초. captions 는 `setCaption` 에 넘기는 `[{ start, end, html }]` 그대로다. duration 을 주면 마지막 자막의 노출이 duration 에서 끝난다고 본다 (end 가 duration 뒤인 편이 있다). 글자 수는 `captionChars(html)` (태그 · 공백 제외, 엔티티는 한 글자)로 센다.
+- `stretchTime(stage, stretches)`: createStage 가 돌려줄 값을 감싸 `[from, to]` 구간을 `to − from + add` 초 동안 고르게 천천히 재생한다. 편 안의 seek · 자막 · 시각 상수는 원래 시각 그대로 쓰고, 플레이어가 보는 `duration` · `steps`(start · end · poster) · `cues` 만 늘인 시각으로 옮긴다. 구간이 겹치면 오류를 낸다. 화면 틀 상태 줄의 진행률(%)은 편 안의 원래 시각 기준이라 늘인 구간에서 플레이어 진행 막대와 조금 다를 수 있다.
 - 그 밖에: `tween` · `ease` · `appear` · `applyAppear` · `stepAt` · `setupCanvas` · `mulberry32` · `node`.
 
 ## 화면 틀과 여백
@@ -71,6 +73,10 @@ explainers 에 새 편을 만드는 사람을 위한 규칙이다. 배포에서�
 ## 자막
 
 - 노출 구간(그 자막이 시작한 때부터 다음 자막이 시작할 때까지)은 `공백 뺀 글자 수 / 12 + 0.75` 초 이상이다. 못 맞추면 문장을 줄이거나 타임라인을 늘린다.
+  - 타임라인을 늘릴 때는 편의 시각 상수를 고치지 않고 kit 의 `readingStretch` · `stretchTime` 으로 모자란 자막 구간만 천천히 재생한다. createStage 의 return 을 `return stretchTime({ duration, steps, seek, ready, cues }, readingStretch(CAPTIONS, DURATION))` 로 감싼다 (`kubernetes/stage.js`). 자막 문구를 고쳐 글자 수가 바뀌어도 늘일 구간이 저절로 다시 계산된다.
+  - 늘인 구간은 그 안의 움직임이 모두 같은 비율로 느려진다. 한 자막에서 2초 넘게 모자라면 문장을 줄이거나 자막을 나눌 수 있는지 먼저 본다.
+- 자막은 두 줄 이하다. 세 줄이 되면 문장 경계에서 자막 둘로 나눈다.
+- 약자는 편마다 자막에서 처음 나올 때 한 번 `약자(풀이)` 로 적는다 (`CRI(Container Runtime Interface)`). 풀이는 영어 정식 이름이고, 약자가 `<em>` 안이면 풀이는 `</em>` 뒤에 둔다. 자막에 없고 화면 글자에만 나오는 약자는 그 편에서 처음 보이는 자리에서 풀이한다. 제품 이름, 코드 · 파일 · 설정 이름, 단위, 수식 기호는 풀지 않는다.
 - 자막이 설명하는 대상은 그 시각에 화면에서 강조되어 있어야 한다. 자막이 그림보다 앞서거나 뒤처지지 않게 한다.
 - 예시 모델에서 나온 결과(손으로 만든 가중치, seed 로 뽑은 값)는 자막에서 "이 예시에서" 라고 밝힌다.
 - 핵심어는 `<em>` 으로 감싼다. 배경 막대 없이 글자색과 glow 로만 강조되고, 자막이 반쯤 떠오른 뒤 글자색이 본문색에서 강조색으로 바뀌며 glow 가 함께 켜진다.
@@ -316,7 +322,7 @@ id 는 `kit.js` 의 `SFX_IDS` 와 같다. 파일은 `kit/sfx/<id>.webm` 과 `kit
 
 - 결정성 쌍: 같은 t 를 다른 경로(처음부터 차례로, 거꾸로, 건너뛰기)로 seek 한 뒤 DOM(innerHTML) 과 canvas 픽셀이 같다.
 - seek 한 번이 평균 4ms 이하다.
-- 자막 읽기 속도: 모든 자막의 노출 구간이 `공백 뺀 글자 수 / 12 + 0.75` 초 이상이다.
+- 자막 읽기 속도: 모든 자막의 노출 구간이 `공백 뺀 글자 수 / 12 + 0.75` 초 이상이다 (`stretchTime` 으로 늘인 뒤의 재생 시각 기준). 자막은 두 줄 이하다.
 - 단계 내용을 고친 뒤 그 단계의 poster 가 여전히 대표 화면이다 (등장과 핵심어 강조색 전환이 끝난 시각).
 - 콘솔 오류 · 경고가 0 이다.
 - 박스 모양: 요소 상자의 테두리가 `--xk-box-border` 굵기이고 종류 → 색 표대로다. 적용 전보다 얇아진 테두리가 없다. 평소에는 배경색 · glow 가 없고, 강조된 상자에만 있다. `lg` 는 화면에 하나다. 단계마다 poster 와 강조 순간을 눈으로 본다.

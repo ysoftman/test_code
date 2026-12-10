@@ -612,7 +612,12 @@ export const CAPTIONS = [
 	},
 	{
 		start: CUT.root,
-		html: `GC 는 goroutine stack 과 global 변수 같은 ${n("root")}&nbsp;에서 pointer 를 따라가, 닿는 object 만 ${em("green", "살린다")}.`,
+		html: `GC(Garbage Collector) 는 goroutine stack 과 global 변수 같은 ${n("root")}&nbsp;에서 pointer 를 따라간다.`,
+	},
+	{
+		// 안 닿는 object 가 red 로 드러나는 때 (stage.js 의 TL.unreach). 앞 자막이 풀이를 넣고 세 줄이 되어 나눴다
+		start: CUT.root + 4.1,
+		html: `닿는 object 만 ${em("green", "살린다")}.`,
 	},
 	{
 		start: S.mark + 0.1,
@@ -668,7 +673,7 @@ export const CAPTIONS = [
 	},
 	{
 		start: S.sweep + 0.1,
-		html: `program 을 멈추는 ${em("red", "STW")}&nbsp;는 mark 의 시작과 끝 두&nbsp;번이다. Go 1.8 부터 보통 100µs 아래다.`,
+		html: `program 을 멈추는 ${em("red", "STW")}(Stop-The-World)&nbsp;는 mark 의 시작과 끝 두&nbsp;번이다. Go 1.8 부터 보통 100µs 아래다.`,
 	},
 	{
 		start: CUT.sweep,
@@ -688,7 +693,7 @@ export const CAPTIONS = [
 	},
 	{
 		start: S.recap + 0.1,
-		html: `program 은 아주 잠깐만 멈춘다. 대신 mark 동안 GC 가 CPU 의 ${em("red", "25%")}&nbsp;를 쓴다.`,
+		html: `program 은 아주 잠깐만 멈춘다. 대신 mark 동안 GC 가 CPU(Central Processing Unit) 의 ${em("red", "25%")}&nbsp;를 쓴다.`,
 	},
 	{
 		start: CUT.greenTea,

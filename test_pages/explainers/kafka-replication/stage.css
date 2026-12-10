@@ -5,6 +5,12 @@
   color: var(--xk-faint);
 }
 
+/* 자막에서 줄 끝에 걸려 갈리면 안 되는 묶음을 감싼다: 약자와 그 풀이("ISR(In-Sync Replicas)"). 풀이 안의 하이픈에서
+   줄이 바뀌지 않게 한다. em 안쪽은 kit 이 이미 막지만 em 뒤의 풀이까지는 막지 않는다 */
+.krep .krep-nowrap {
+  white-space: nowrap;
+}
+
 /* 요소 상자(producer 이름표 · controller · 기록 칸 · broker · log 칸 · consumer)의 테두리 굵기 · 종류 색 · 강조 배경은
    kit 의 .xk-box 와 putBox 가 정한다 (kit/README.md "박스"). 종류 색은 stage.js 의 KIND 표에 있다.
    여기서는 자리와 안쪽 여백만 정한다. 테두리가 굵어진 만큼(--xk-box-grow) 안쪽 여백과 안쪽 absolute 좌표를

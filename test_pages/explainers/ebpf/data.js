@@ -222,6 +222,7 @@ export function buildEvents(start) {
 	});
 }
 
+// full · whereFull 은 약자 풀이다. 칸 폭이 고정이라 본문 아래 한 줄에 작게 붙인다 (stage.css 의 .eb-hook-gloss)
 export const HOOKS = [
 	{
 		hook: "kprobe · uprobe",
@@ -234,13 +235,29 @@ export const HOOKS = [
 		use: "관측",
 		current: true,
 	},
-	{ hook: "XDP", where: "NIC 드라이버가 패킷을 받은 직후", use: "네트워크" },
-	{ hook: "tc", where: "네트워크 스택의 송수신 경로", use: "네트워크" },
-	{ hook: "LSM", where: "커널의 보안 검사 지점", use: "보안" },
+	{
+		hook: "XDP",
+		full: "eXpress Data Path",
+		where: "NIC 드라이버가 패킷을 받은 직후",
+		whereFull: "NIC(Network Interface Card)",
+		use: "네트워크",
+	},
+	{
+		hook: "tc",
+		full: "traffic control",
+		where: "네트워크 스택의 송수신 경로",
+		use: "네트워크",
+	},
+	{
+		hook: "LSM",
+		full: "Linux Security Modules",
+		where: "커널의 보안 검사 지점",
+		use: "보안",
+	},
 ];
 
 export const TOOLS = [
-	["관측", "bpftrace · BCC"],
+	["관측", "bpftrace · BCC(BPF Compiler Collection)"],
 	["네트워크", "Cilium"],
 	["보안", "Falco · Tetragon"],
 ];
@@ -254,7 +271,8 @@ export const RECAP = [
 		title: "장점",
 		mark: "+",
 		tone: "good",
-		// 항목은 [본문, 보충] 이다. 보충은 본문 아래 dim 한 줄로, 앞 단계에서 본 근거를 다시 짚는다
+		// 항목은 [본문, 보충] 이다. 보충은 본문 아래 dim 한 줄로, 앞 단계에서 본 근거를 다시 짚는다.
+		// 보충이 배열이면 조각을 띄어 쓰고 조각 안에서는 줄을 바꾸지 않는다 (stage.css 의 .eb-nowrap)
 		items: [
 			[
 				"커널 소스 수정, 모듈, 재부팅 없이 기능을 더한다",
@@ -292,7 +310,13 @@ export const RECAP = [
 			],
 			[
 				"커널 버전마다 hook · helper · 구조체 배치가 다르다",
-				"구조체 차이는 BTF · CO-RE 로 완화",
+				// 풀이 한가운데에서 꺾이지 않게 조각으로 나눈다. "CO-RE(…)" 가 한 줄을 거의 다 써서 "… 로 완화" 로 끝내면
+				// 조사만 다음 줄로 밀리므로, 앞 항목의 "verifier 제약: …" 처럼 쓴다
+				[
+					"구조체 차이 완화:",
+					"BTF(BPF Type Format) ·",
+					"CO-RE(Compile Once – Run Everywhere)",
+				],
 			],
 			[
 				"로드하려면 root 나 CAP_BPF · CAP_PERFMON 권한이 필요하다",

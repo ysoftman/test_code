@@ -27,9 +27,11 @@ import {
 	pulse,
 	put,
 	putBox,
+	readingStretch,
 	readTheme,
 	setupCanvas,
 	stepAt,
+	stretchTime,
 	tween,
 	withGlow,
 } from "../kit/kit.js";
@@ -136,7 +138,7 @@ const CAPTIONS = [
 	{
 		start: 0.3,
 		end: 5.2,
-		html: "RAG 는 먼저 긴 문서를 검색하기 좋은 크기의 <em>chunk</em> 로 나눈다.",
+		html: "RAG(Retrieval-Augmented Generation) 는 먼저 긴 문서를 검색하기 좋은 크기의 <em>chunk</em> 로 나눈다.",
 	},
 	{
 		start: 5.2,
@@ -151,7 +153,7 @@ const CAPTIONS = [
 	{
 		start: 15.6,
 		end: 21,
-		html: '벡터는 vector DB 에 저장한다. 여기까지는 질문이 오기 전에 한 번 해 두는 <em class="cyan">인덱싱</em>이다.',
+		html: '벡터는 vector DB(database) 에 저장한다. 여기까지는 질문이 오기 전에 한 번 해 두는 <em class="cyan">인덱싱</em>이다.',
 	},
 	{
 		start: 21,
@@ -181,7 +183,7 @@ const CAPTIONS = [
 	{
 		start: 45,
 		end: 51.2,
-		html: "LLM 은 이 prompt 를 읽고 답을 <em>token</em> 단위로 이어서 만든다.",
+		html: "LLM(Large Language Model) 은 이 prompt 를 읽고 답을 <em>token</em> 단위로 이어서 만든다.",
 	},
 	{
 		start: 51.2,
@@ -1723,5 +1725,9 @@ export function createStage(mountEl) {
 	]).then(measure);
 
 	seek(0);
-	return { duration: DURATION, steps, seek, ready, cues };
+	// 읽기 시간이 모자란 자막 구간만 천천히 재생한다
+	return stretchTime(
+		{ duration: DURATION, steps, seek, ready, cues },
+		readingStretch(CAPTIONS, DURATION),
+	);
 }

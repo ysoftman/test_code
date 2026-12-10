@@ -349,11 +349,16 @@ export const CAPTIONS = [
 	},
 	{
 		start: CUT.append,
-		html: `LSM-tree 는 제자리에서 고치지 않는다. 새 값을 ${em("cyan", "끝에 이어서")} 쓴다. 순차 쓰기가 된다.`,
+		html: "LSM-tree(Log-Structured Merge-tree) 는 제자리에서 고치지 않는다.",
+	},
+	// 약자 풀이로 세 줄이 되어 문장 경계에서 나눴다. 뒤 자막은 첫 이어 쓰기가 강조될 때 뜬다
+	{
+		start: INTRO.appendAt[0],
+		html: `새 값을 ${em("cyan", "끝에 이어서")} 쓴다. 순차 쓰기가 된다.`,
 	},
 	{
 		start: S.write + 0.1,
-		html: `쓰기가 오면 먼저 디스크의 ${em("cyan", "WAL")}&nbsp;끝에 append 한다. 장애가 나면 이 기록으로 되살린다.`,
+		html: `쓰기가 오면 먼저 디스크의 ${em("cyan", "WAL")}(Write-Ahead Log)&nbsp;끝에 append 한다. 장애가 나면 이 기록으로 되살린다.`,
 	},
 	{
 		start: CUT.memtable,
@@ -365,7 +370,12 @@ export const CAPTIONS = [
 	},
 	{
 		start: CUT.flush,
-		html: `immutable memtable 을 정렬된 그대로 파일에 쓴다. flush 다. 이 ${em("cyan", "SSTable")}&nbsp;이 L0 에 놓인다.`,
+		html: "immutable memtable 을 정렬된 그대로 파일에 쓴다. flush 다.",
+	},
+	// 약자 풀이로 세 줄이 되어 나눴다. 뒤 자막은 첫 SSTable 이 L0 에 놓여 이름표가 뜰 때 뜬다
+	{
+		start: TF[0].land,
+		html: `이 ${em("cyan", "SSTable")}(Sorted String Table)&nbsp;이 L0(Level&nbsp;0)&nbsp;에 놓인다.`,
 	},
 	{
 		start: CUT.pile,
