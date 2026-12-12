@@ -1,4 +1,4 @@
-import { type Ctx, type Env, fractal, type Gfx, type Medium, oval, type P, rng, sample, turn } from "./core";
+import { type Ctx, type Env, fractal, type Gfx, heart, type Medium, oval, type P, rng, sample, turn } from "./core";
 import type { Film } from "./film";
 import { clamp, lerp, mix } from "./gallery";
 import { fit, type Proc, runProcess, timeline } from "./sumiEKit";
@@ -10,11 +10,13 @@ import { fit, type Proc, runProcess, timeline } from "./sumiEKit";
 //   and crisp dark ink outlines with pencil-hatch drop shadows on warm cold-press sketchbook paper.
 // ORDER:
 //   1. construction: faint notebook baseline, x-height, cap-height, and loose guide ovals;
-//   2. pencil: light graphite underdrawing of "ysoftman" and the surrounding maker doodles;
+//   2. pencil: light graphite underdrawing of "ysoftman", the "sentimental programmer" subtitle,
+//      and the surrounding maker doodles;
 //   3. washes: soft pastel backdrop clouds, vibrant watercolour fills for each letter (y-s-o-f-t-m-a-n)
 //      spreading from brush touch, then washes for the terminal buddy, bulb, mug, plane, pencil, and tags;
 //   4. ink & shading: pencil-hatch drop shadows, seamless outer ink contours around each letter,
-//      glossy white highlights, cute doodle faces, dashed flight loop, wavy underline, and sparkles.
+//      glossy white highlights, the subtitle written letter by letter in ink (its i dotted with a
+//      heart), cute doodle faces, dashed flight loop, wavy underline, and sparkles.
 
 const DOODLE_M: Medium = { nib: 1.15, taper: 0.7, pressure: 0.65, retrace: true, wobble: 0.85, rough: 0.7 };
 const PAPER = "#fbf6ea";
@@ -22,7 +24,7 @@ const INK = "#292327";
 const PENCIL_COL = "#6d6467";
 const GUIDE_COL = "#8b92ab";
 const W = 1080, H = 1080;
-const N = 480; // 16 s at 30 fps; last 30 frames hold the completed doodle
+const N = 540; // 18 s at 30 fps; last 30 frames hold the completed doodle
 
 // ---------------------------------------------------------------- paper ground & finish
 const ground = (g: Gfx) => {
@@ -357,6 +359,102 @@ const drawLetterOutline = (g: Gfx, L: LetterDef, p: number) => {
   }
 };
 
+// ---------------------------------------------------------------- "sentimental programmer" subtitle
+// Monoline lowercase print, authored in em units: baseline y = 0, x-height y = -1 (y down),
+// ascenders to -1.6, descenders to +0.66. Each glyph is the pen's centreline in writing order.
+type Glyph = { w: number; s: P[][]; closed?: boolean[] };
+const BOWL: P[] = [[0.56, -0.8], [0.4, -1.0], [0.16, -0.92], [0.04, -0.5], [0.12, -0.1], [0.32, 0.0], [0.5, -0.18], [0.56, -0.5]];
+const ARCH = (x: number): P[] => [[x, -0.6], [x + 0.14, -0.92], [x + 0.32, -1.0], [x + 0.48, -0.88], [x + 0.52, -0.52], [x + 0.52, 0]];
+const STEM: P[] = [[0.06, -1.0], [0.06, 0]];
+const GLYPHS: Record<string, Glyph> = {
+  s: { w: 0.56, s: [[[0.52, -0.86], [0.36, -1.0], [0.12, -0.94], [0.08, -0.72], [0.3, -0.54], [0.5, -0.36], [0.5, -0.1], [0.3, 0.02], [0.04, -0.08]]] },
+  e: { w: 0.6, s: [[[0.06, -0.5], [0.56, -0.52], [0.52, -0.84], [0.3, -1.0], [0.08, -0.84], [0.02, -0.5], [0.1, -0.14], [0.32, 0.0], [0.56, -0.12]]] },
+  n: { w: 0.62, s: [STEM, ARCH(0.06)] },
+  m: { w: 1.12, s: [STEM, ARCH(0.06), ARCH(0.58)] },
+  t: { w: 0.5, s: [[[0.2, -1.5], [0.2, -0.3], [0.26, -0.04], [0.42, 0.0], [0.52, -0.08]], [[0.0, -0.98], [0.44, -1.0]]] },
+  i: { w: 0.2, s: [[[0.1, -1.0], [0.1, 0]]] },
+  a: { w: 0.7, s: [BOWL, [[0.58, -1.0], [0.58, -0.2], [0.62, -0.02], [0.7, 0.0]]] },
+  l: { w: 0.3, s: [[[0.12, -1.6], [0.12, -0.2], [0.18, -0.02], [0.3, 0.0]]] },
+  p: { w: 0.66, s: [[[0.06, -1.0], [0.06, 0.62]], [[0.06, -0.66], [0.22, -0.94], [0.42, -1.0], [0.6, -0.82], [0.64, -0.42], [0.52, -0.08], [0.3, 0.0], [0.06, -0.2]]] },
+  r: { w: 0.5, s: [STEM, [[0.06, -0.6], [0.2, -0.92], [0.38, -1.0], [0.52, -0.9]]] },
+  o: { w: 0.62, s: [[[0.31, -1.0], [0.54, -0.86], [0.62, -0.5], [0.54, -0.14], [0.31, 0.0], [0.08, -0.14], [0.0, -0.5], [0.08, -0.86]]], closed: [true] },
+  g: { w: 0.64, s: [BOWL, [[0.58, -1.0], [0.58, 0.38], [0.48, 0.6], [0.26, 0.66], [0.06, 0.52]]] },
+  " ": { w: 0.34, s: [] },
+};
+
+const SUB_TEXT = "sentimental programmer";
+const SUB_EM = 34; // x-height in px
+const SUB_GAP = 0.17; // letter spacing in em
+const SUB_SLANT = 0.1; // a light forward lean, as a hand writes
+const SUB_BASE = 722; // baseline y
+const SUB_W = [...SUB_TEXT].reduce((a, ch) => a + GLYPHS[ch].w, 0) + SUB_GAP * (SUB_TEXT.length - 1);
+const SUB_X0 = 540 - (SUB_W * SUB_EM) / 2;
+
+type SubGlyph = { strokes: P[][]; dot?: P; box: [number, number, number, number] };
+const SUB: SubGlyph[] = (() => {
+  const r = rng(5101), out: SubGlyph[] = [];
+  let x = 0;
+  for (const ch of SUB_TEXT) {
+    const gl = GLYPHS[ch];
+    if (ch !== " ") {
+      // every letter a hair off the line and a degree or two off upright
+      const dy = (r() - 0.5) * 0.08, deg = (r() - 0.5) * 5, k = 1 + (r() - 0.5) * 0.06;
+      const cx = x + gl.w / 2;
+      const T = ([px, py]: P): P => {
+        const [tx, ty] = turn([[(px - gl.w / 2) * k, py * k + dy]], 0, -0.5, deg)[0];
+        return [SUB_X0 + (cx + tx - ty * SUB_SLANT) * SUB_EM, SUB_BASE + ty * SUB_EM];
+      };
+      const strokes = gl.s.map((s, i) => sample(s.map(T), gl.closed?.[i] ?? false, 8));
+      const dot = ch === "i" ? T([0.1, -1.56]) : undefined;
+      out.push({ strokes, dot, box: boundsOf(dot ? [...strokes, [dot]] : strokes, 16) });
+    }
+    x += gl.w + SUB_GAP;
+  }
+  return out;
+})();
+// the subtitle's own ink, a touch lighter than the wordmark contours
+const SUB_INK = "#3a3236";
+const HEART_COL = "#e65c53";
+
+// pencil underdrawing of one subtitle letter
+const drawSubPencil = (g: Gfx, s: SubGlyph, i: number, p: number) =>
+  g.group("ink", () => {
+    g.touch(...s.box);
+    const part = seqStrokes(s.strokes, p);
+    for (let j = 0; j < part.length; j++) {
+      g.pen(part[j], { w: 1.6, color: PENCIL_COL, opacity: 0.4, seed: 5200 + i * 11 + j, wobble: 0.9, retrace: false });
+    }
+  });
+
+// ink writing of one subtitle letter; the i is dotted with a small watercolour heart
+const drawSubInk = (g: Gfx, s: SubGlyph, i: number, p: number) => {
+  const pen = s.dot ? Math.min(1, p / 0.6) : p;
+  g.group("ink", () => {
+    g.touch(...s.box);
+    const part = seqStrokes(s.strokes, pen);
+    for (let j = 0; j < part.length; j++) {
+      g.pen(part[j], { w: 4.2, color: SUB_INK, seed: 5300 + i * 11 + j, wobble: 0.5, taper: 0.45, retrace: false });
+    }
+  });
+  const dot = s.dot;
+  if (dot && p > 0.6) {
+    const q = clamp((p - 0.6) / 0.4);
+    const hp = heart(dot[0], dot[1] + 2, 11);
+    g.group("paint", () => {
+      g.touch(dot[0] - 18, dot[1] - 18, dot[0] + 18, dot[1] + 20);
+      spreadClip(g, [dot[0] - 3, dot[1] - 3], 24, q, 5401, () => {
+        g.wash(hp, HEART_COL, { alpha: 0.92, seed: 5402, shrink: 0.97 });
+      });
+    });
+    if (q > 0.5) {
+      g.group("ink", () => {
+        g.touch(dot[0] - 18, dot[1] - 18, dot[0] + 18, dot[1] + 20);
+        g.pen(sample(hp, true, 4), { closed: true, w: 2.4, color: SUB_INK, seed: 5403, wobble: 0.4, retrace: false, progress: clamp((q - 0.5) * 2) });
+      });
+    }
+  }
+};
+
 // ---------------------------------------------------------------- doodle props around ysoftman
 // 1. Cute Retro Terminal Buddy (top-left: cx=295, cy=255, tilted -7 deg)
 const TERM_C: P = [295, 255];
@@ -418,11 +516,11 @@ const PENCIL_ERASER = sample(pPts([[-96, -13], [-74, -13], [-74, 13], [-96, 13]]
 const PENCIL_TIP = sample(pPts([[56, -14], [90, 0], [56, 14]]), true, 4);
 const PENCIL_SQUIGGLE = sample([[780, 910], [820, 926], [858, 902], [896, 924], [936, 902]], false, 8);
 
-// 6. Code Brackets { } and </> pill & underline
-const UNDERLINE_1 = sample([[102, 706], [260, 688], [430, 706], [620, 686], [800, 704], [976, 686]], false, 10);
-const UNDERLINE_2 = sample([[186, 728], [380, 714], [580, 728], [760, 714], [910, 726]], false, 10);
-const BRACE_L = sample([[410, 788], [392, 794], [392, 818], [378, 830], [392, 842], [392, 866], [410, 872]], false, 6);
-const BRACE_R = sample([[670, 788], [688, 794], [688, 818], [702, 830], [688, 842], [688, 866], [670, 872]], false, 6);
+// 6. Wavy underline beneath the subtitle, then code brackets { } and </> below it
+const UNDERLINE = sample([[330, 766], [430, 756], [540, 768], [650, 756], [750, 766]], false, 10);
+const BRACE_DY = 22; // braces sit a little lower to leave the subtitle room
+const BRACE_L = sample([[410, 788], [392, 794], [392, 818], [378, 830], [392, 842], [392, 866], [410, 872]].map(([x, y]) => [x, y + BRACE_DY] as P), false, 6);
+const BRACE_R = sample([[670, 788], [688, 794], [688, 818], [702, 830], [688, 842], [688, 866], [670, 872]].map(([x, y]) => [x, y + BRACE_DY] as P), false, 6);
 
 // 7. Decorative Doodle Stars / Sparkles
 const STAR_SPOTS: [number, number, number, string, number][] = [
@@ -466,6 +564,10 @@ const build = (k: number): Proc => {
         }
       });
     });
+  });
+  // a quick light pencil pass of the subtitle so the ink has something to follow
+  SUB.forEach((s, i) => {
+    tl.add(0.6, (g, p) => drawSubPencil(g, s, i, p));
   });
   tl.add(6, penOp(TERM_BODY, { closed: true, w: 1.8, color: PENCIL_COL, opacity: 0.38, seed: 21, retrace: false }));
   tl.add(5, penOp(BULB_GLASS, { closed: true, w: 1.8, color: PENCIL_COL, opacity: 0.38, seed: 22, retrace: false }));
@@ -543,6 +645,12 @@ const build = (k: number): Proc => {
   LETTERS.forEach((L) => {
     tl.add(4, (g, p) => drawLetterShadow(g, L, p));
     tl.add(10, (g, p) => drawLetterOutline(g, L, p));
+  });
+  tl.wait(3);
+
+  // 6b. "sentimental programmer" written under the wordmark, one letter at a time
+  SUB.forEach((s, i) => {
+    tl.add(s.dot ? 4.5 : 3, (g, p) => drawSubInk(g, s, i, p));
   });
   tl.wait(4);
 
@@ -640,19 +748,18 @@ const build = (k: number): Proc => {
   );
 
   // Wavy underline + code braces { } + </> pill
-  tl.add(7, penOp(UNDERLINE_1, { w: 4.2, color: "#e65c53", seed: 251, retrace: false }));
-  tl.add(6, penOp(UNDERLINE_2, { w: 3.4, color: "#f2ae35", seed: 252, retrace: false }));
+  tl.add(7, penOp(UNDERLINE, { w: 3.8, color: "#e65c53", seed: 251, retrace: false }));
   tl.add(6, penOp(BRACE_L, { w: 4.5, color: "#47a472", seed: 253 }));
   tl.add(6, penOp(BRACE_R, { w: 4.5, color: "#47a472", seed: 254 }));
   tl.add(8, (g, p) =>
     g.group("ink", () => {
-      g.touch(430, 770, 650, 890);
+      g.touch(430, 770 + BRACE_DY, 650, 890 + BRACE_DY);
       // "</>" centered between braces
       const parts: P[][] = [
         [[492, 812], [468, 830], [492, 848]], // <
         [[552, 804], [528, 856]],             // /
         [[588, 812], [612, 830], [588, 848]], // >
-      ];
+      ].map((s) => s.map(([x, y]) => [x, y + BRACE_DY] as P));
       const drawn = seqStrokes(parts, p);
       for (let i = 0; i < drawn.length; i++) {
         g.pen(drawn[i], { w: 4.4, color: INK, seed: 255 + i });
@@ -672,27 +779,6 @@ const build = (k: number): Proc => {
   // Stars & sparkles ink outlines
   STAR_SPOTS.forEach(([sx, sy, sr, , sseed]) => {
     tl.add(2, penOp(sparklePts(sx, sy, sr), { closed: true, w: 2.5, color: INK, seed: sseed + 50, retrace: false }));
-  });
-
-  // Subtle hand-drawn vector corner stamp ("YS" monogram seal)
-  tl.add(5, (g, p) => {
-    if (p <= 0) return;
-    g.group("plain", () => {
-      const sx = 934, sy = 944, sw = 66, sh = 42;
-      g.touch(sx - 6, sy - 6, sx + sw + 6, sy + sh + 6);
-      const sealBox: P[] = [[sx, sy], [sx + sw, sy], [sx + sw, sy + sh], [sx, sy + sh]];
-      const y1: P[] = [[sx + 18, sy + 11], [sx + 25, sy + 21], [sx + 32, sy + 11]];
-      const y2: P[] = [[sx + 25, sy + 21], [sx + 25, sy + 32]];
-      const s1: P[] = [[sx + 48, sy + 13], [sx + 42, sy + 11], [sx + 38, sy + 15], [sx + 44, sy + 21], [sx + 48, sy + 27], [sx + 43, sy + 31], [sx + 37, sy + 29]];
-      g.pen(sealBox, { closed: true, w: 2.4, color: "#b8352b", opacity: 0.88 * p, seed: 280, wobble: 0.5, retrace: false, progress: clamp(p * 1.6) });
-      if (p > 0.3) {
-        const q = clamp((p - 0.3) / 0.7);
-        const drawn = seqStrokes([y1, y2, s1], q);
-        for (let i = 0; i < drawn.length; i++) {
-          g.pen(drawn[i], { w: 2.4, color: "#b8352b", opacity: 0.9, seed: 281 + i, wobble: 0.3, retrace: false });
-        }
-      }
-    }, { textures: ["risoSpeck"] });
   });
 
   return { id: "ysoftman", medium: DOODLE_M, ground, ops: tl.ops, finish };

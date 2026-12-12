@@ -445,15 +445,16 @@ const YSOFTMAN = {
   family: "watercolour",
   familyKo: "연필 · 수채 · 잉크",
   medium:
-    "anidoodle 의 Gfx · sumiEKit 로 이 저장소에서 직접 쓴 필름. 청회색 보조선 → 연필 밑그림 → 파스텔 배경 · 글자별 수채 번짐 → 그림자 · 잉크 윤곽 · 두들 소품 순서로 그린다",
-  heroKo: "ysoftman 손글씨 두들과 터미널 · 전구 · 머그컵 · 종이비행기",
-  hero: "hand-lettered ysoftman doodle with maker props",
+    "anidoodle 의 Gfx · sumiEKit 로 이 저장소에서 직접 쓴 필름. 청회색 보조선 → 연필 밑그림 → 파스텔 배경 · 글자별 수채 번짐 → 그림자 · 잉크 윤곽 → 부제 손글씨 → 두들 소품 순서로 그린다",
+  heroKo:
+    "ysoftman 손글씨 두들과 부제 sentimental programmer, 터미널 · 전구 · 머그컵 · 종이비행기",
+  hero: "hand-lettered ysoftman doodle, subtitled sentimental programmer, with maker props",
   film: "ysoftman",
   title: "ysoftman doodle · 두들",
   W: 1080,
   H: 1080,
   fps: 30,
-  frames: 480,
+  frames: 540,
   local: true,
   source: "src/ysoftman.ts",
 };
