@@ -51,8 +51,10 @@
         <p class="lede">
           2008 년 3.0 분기가 2020 년 2.7 EOL 까지 12 년 이어진 긴 전환. 그 사이
           서드파티 툴이 어느 언어보다 많이 난립했고, 2024 년 이후 Rust 로
-          재작성된 <strong>uv · ruff 둘로 수렴</strong>했습니다. 네 언어 중 가장
-          극적인 사례예요.
+          재작성된 <strong>uv · ruff</strong> 로 수렴했습니다. 마지막까지 갈라져
+          있던 타입 체커 · 에디터 자리도 2026-12 1.0 안정판을 낸
+          <strong>ty</strong> (현재 1.4) 가 pyright 의 뒤를 잇는 차세대로
+          나섰어요. 네 언어 중 가장 극적인 사례예요.
         </p>
         <p class="note">
           버전별 굵직한 변화(문법 · 표준 라이브러리 · 툴체인 · 런타임)와,
@@ -75,10 +77,10 @@
             >
           </div>
           <div class="stat">
-            <b>3</b>
+            <b>4</b>
             <span
-              >2025 · uv · ruff · pytest (타입 체커는 mypy / pyright / ty 중 택
-              1 — 수렴 미완)</span
+              >2026 · uv · ruff · ty · pytest (넷 중 셋이 Astral 의 Rust 툴 —
+              타입 체커도 ty 1.4 로)</span
             >
           </div>
           <div class="stat">
@@ -1020,7 +1022,9 @@
         </div>
 
         <div class="chart">
-          <h3>타입 체커 — mypy 독주 → pyright → Rust 세대 (수렴 미완)</h3>
+          <h3>
+            타입 체커 — mypy 독주 → pyright → ty (Rust · 1.4) 로 세대 교체
+          </h3>
           <div class="lanes-wrap">
             <div class="lanes" style="grid-template-rows: 0 repeat(5, 32px)">
               <span class="yr" style="grid-column: 1">2012</span
@@ -1086,7 +1090,7 @@
                 style="--lane: 6; grid-column: 14 / 15"
                 popovertarget="py-typecheckers"
               >
-                <span class="name">ty (Astral · Rust)</span>
+                <span class="name">ty 1.4 (Astral · Rust)</span>
               </button>
               <button
                 class="bar common"
@@ -1347,11 +1351,16 @@
               ></button>
               <button
                 class="bar niche"
-                style="--lane: 6; grid-column: 14 / 17"
-                popovertarget="py-typecheckers"
+                style="--lane: 6; grid-column: 14 / 15"
+                popovertarget="py-editor"
               >
-                <span class="name">ty (LSP 내장)</span>
+                <span class="name">ty (타입 체커 + LSP)</span>
               </button>
+              <button
+                class="bar common"
+                style="--lane: 6; grid-column: 15 / 17"
+                popovertarget="py-editor"
+              ></button>
             </div>
           </div>
         </div>
@@ -1826,8 +1835,11 @@
         <div class="sheet-inner">
           <header>
             <h3>
-              pyright · ty · pyrefly
-              <small>2019 → 2026 · mypy 이후, 아직 수렴 중</small>
+              ty · pyright · pyrefly
+              <small
+                >2019 → 2026-12 · ty 1.0 → 1.4 로 Rust 세대가 pyright 를 잇는
+                중</small
+              >
             </h3>
             <button class="sheet-close" popovertarget="py-typecheckers">
               닫기 Esc
@@ -1836,8 +1848,11 @@
           <dl>
             <dt>What</dt>
             <dd>
-              정적 타입 체커. 유일하게 "하나" 로 수렴하지 못한 카테고리 — CI 는
-              mypy, 에디터는 pyright (Pylance), 신규는 Rust 기반 ty · pyrefly.
+              정적 타입 체커 겸 언어 서버. 마지막까지 "하나" 로 수렴하지 못한
+              카테고리 — CI 는 mypy, 에디터는 pyright (Pylance) 로 갈라져
+              있었는데, uv · ruff 를 만든 Astral 의 세 번째 Rust 툴 ty 가
+              2026-12-01 1.0 안정판을 내고 열흘 만에 1.4 (12-10) 까지 올라오며
+              둘을 한 번에 대체하는 차세대로 나섬.
             </dd>
             <dt>Why now</dt>
             <dd>
@@ -1856,8 +1871,43 @@
                 <li>
                   pyright (2019, Microsoft) 는 TypeScript 로 쓰여 mypy 보다
                   빠르고 Pylance 를 통해 VS Code 기본값이 됨. 2025 년 Astral ty
-                  (베타 2025-12, mypy · pyright 대비 10–60×) 와 Meta pyrefly
-                  (1.0 2026-05) 가 Rust 로 등장 — 속도 경쟁이 다시 시작
+                  (공개 2025-05 · 베타 2025-12) 와 Meta pyrefly (1.0 2026-05) 가
+                  Rust 로 등장 — 속도 경쟁이 다시 시작
+                </li>
+                <li>
+                  ty 1.0 (2026-12-01) 이 "모든 사용자에게 프로덕션 사용 권장" 을
+                  선언. typing 적합성 테스트 파일 통과율 95% (베타 29%, mypy
+                  57%), Pydantic · Django · attrs · pytest 내장 지원, 주석 없는
+                  함수의 반환 타입 추론, <code>--fix</code> ·
+                  <code>--add-ignore</code> · baseline 으로 기존 코드베이스의
+                  전환 비용을 낮춤. 패치는 버그 수정만, 마이너는 새 타입 에러를
+                  낼 수 있다는 버전 정책도 함께 발표
+                </li>
+                <li>
+                  1.1 – 1.4 (12-03 · 12-05 · 12-07 · 12-10): 2–3 일 간격 마이너
+                  네 번이 대부분 속도 · 메모리 개선. 1.1 은 pyright 에서 옮겨
+                  오는 사용자를 위한 서드파티 stub 안내 (mypy 용으로 깔린 stub
+                  은 그대로 사용), 1.2 는 한 파일 안의 독립 스코프를 병렬로
+                  추론해 큰 파일의 첫 검사 · 에디터 진단을 앞당김. 1.4 는
+                  SQLModel 의 잘못된 키워드 인자 검출, 주석 없는
+                  <code>async def</code> 의 <code>await</code> 결과 추론을 추가
+                </li>
+                <li>
+                  버전 정책대로 호환 변경은 마이너에만: 1.3 은 Django 추론을
+                  django-stubs 6.1.3+ 기반으로 바꾸고 (django-types 교체 필요),
+                  1.4 는 uv 연동에 uv 0.13.2+ 를 요구하며
+                  <code>unused-awaitable</code> 규칙을
+                  <code>unused-coroutine</code> 으로 개명 (옛 이름은 경고와 함께
+                  동작, <code>--fix</code> 가 억제 주석을 갱신)
+                </li>
+                <li>
+                  벤치마크 (18 개 프로젝트, 캐시 없는 CLI): pyright 대비 19–148×
+                  (중앙값 약 45×), mypy 대비 9–569×. 같은 Rust 세대인 Pyrefly
+                  보다도 16 개 프로젝트에서 빠름 (기하평균 1.46×). 1.4
+                  태그에서도 BENCHMARKS.md 는 갱신되지 않아 1.0 직전 (0.0.114)
+                  측정값이고, 이후 마이너의 속도 개선은 반영 전. OpenAI 는 사내
+                  기본 타입 체커를 ty 로 바꿔 중앙값 24× 속도 · 최대 메모리 73%
+                  감소
                 </li>
               </ul>
             </dd>
@@ -1866,18 +1916,52 @@
               <button class="chip link" popovertarget="py-pytype-pyre">
                 pytype (archived)</button
               ><button class="chip link" popovertarget="py-pytype-pyre">
-                pyre (archived)
+                pyre (archived)</button
+              ><button class="chip link" popovertarget="py-editor">
+                Pylance · pyright (교체 중)
               </button>
-              — mypy · pyright 는 아직 공존
+              — CI 의 mypy 는 아직 가장 많이 설치됨
             </dd>
             <dt>Numbers</dt>
             <dd>
-              PyPI 월간 (2026-09): mypy 160M · ty 41M · pyright 40M (npm ·
-              Pylance 제외) · pyrefly 7.8M · pytype 0.9M · ty GitHub 19.9k stars
-              (출시 17 개월)
+              PyPI 최근 30 일 (2026-11-12 – 12-11): mypy 205M · pyright 61M (+
+              npm 5.9M · basedpyright 29M, Pylance 제외) · ty 59M · pyrefly 13M.
+              ty 는 1 년 새 29× (2025-10 1.7M → 2026-10 49.6M). 다운로드 상위
+              25,000 패키지 레포 중 타입 체커를 쓰는 곳의 11.6% 가 ty (mypy ·
+              pyright 다음 3 위), 최근 1 년 내 생긴 레포만 보면 mypy 62.9% ·
+              pyright 26.0% · ty 22.6%. GitHub stars ty 20.7k · mypy 20.8k ·
+              pyright 15.8k (2026-12-12)
             </dd>
             <dt>Links</dt>
             <dd>
+              <a
+                href="https://astral.sh/blog/ty-1.0"
+                target="_blank"
+                rel="noopener"
+                >ty 1.0 발표</a
+              >
+              ·
+              <a
+                href="https://github.com/astral-sh/ty/releases/tag/1.0.0"
+                target="_blank"
+                rel="noopener"
+                >1.0.0 릴리스 노트</a
+              >
+              ·
+              <a
+                href="https://github.com/astral-sh/ty/releases/tag/1.4.0"
+                target="_blank"
+                rel="noopener"
+                >1.4.0 릴리스 노트</a
+              >
+              ·
+              <a
+                href="https://github.com/astral-sh/ty/blob/85ada5cae6c5f0233d7e33452bae8dcd7ddad25b/BENCHMARKS.md"
+                target="_blank"
+                rel="noopener"
+                >ty 벤치마크</a
+              >
+              ·
               <a href="https://astral.sh/blog/ty" target="_blank" rel="noopener"
                 >ty 베타 발표</a
               >
@@ -2066,8 +2150,8 @@
         <div class="sheet-inner">
           <header>
             <h3>
-              jedi → pyls · pylsp → Pylance / pyright
-              <small>2012 → 2020 · LSP 로 수렴, ty 가 다음 후보</small>
+              jedi → pyls · pylsp → Pylance / pyright → ty
+              <small>2012 → 2026-12 · LSP 로 수렴, ty 1.4 가 차세대</small>
             </h3>
             <button class="sheet-close" popovertarget="py-editor">
               닫기 Esc
@@ -2094,9 +2178,18 @@
                   완성이 jedi 의 추론보다 정확해 2021 년 이후 dominant
                 </li>
                 <li>
-                  ty (2025) 는 처음부터 "타입 체커 + 언어 서버" 로 설계, 편집 후
-                  진단 재계산 4.7ms (pyright 386ms). 타입 체커 수렴과 에디터
-                  수렴이 같은 싸움이 됨
+                  ty (2025) 는 처음부터 "타입 체커 + 언어 서버" 로 설계. 1.0
+                  (2026-12) 벤치에서 편집 후 진단 재계산이 ty 3–23ms, pyright
+                  355–1,191ms (17 개 프로젝트, 30–162×). Go to Implementation ·
+                  call / type hierarchy · 파일 · 패키지 리네임과 VS Code
+                  확장까지 갖춰 Pylance 자리를 직접 겨냥 — 타입 체커 수렴과
+                  에디터 수렴이 같은 싸움이 됨
+                </li>
+                <li>
+                  1.1 – 1.4 에서 에디터 쪽도 계속 보강: Django 모델의 생성 속성
+                  · 메서드 자동 완성 (1.1), pytest-asyncio fixture 의 정의 이동
+                  · 참조 찾기 (1.3), 자동 import 완성 · 워크스페이스 심볼 검색 ·
+                  overload 가 많은 함수의 참조 찾기 가속 (1.4)
                 </li>
               </ul>
             </dd>
@@ -2108,6 +2201,13 @@
             </dd>
             <dt>Links</dt>
             <dd>
+              <a
+                href="https://docs.astral.sh/ty/features/language-server/"
+                target="_blank"
+                rel="noopener"
+                >ty language server</a
+              >
+              ·
               <a
                 href="https://github.com/microsoft/pylance-release"
                 target="_blank"
@@ -3136,21 +3236,22 @@
                 </li>
                 <li>
                   typing spec (2024) · typeshed 가 표준화돼 구현체 교체가 쉬워진
-                  상태에서 ty · pyrefly 가 10–60× 로 등장 — 아직은 common,
-                  결과는 미정
+                  상태에서 ty 가 mypy 대비 9–569× 빠르고 적합성 테스트 통과율
+                  95% (mypy 57%) 로 2026-12-01 1.0 안정판, 12-10 1.4 까지 진행 —
+                  다운로드는 아직 mypy 가 1 위라 CI 쪽 교체는 진행 중
                 </li>
               </ul>
             </dd>
             <dt>Replaced by</dt>
             <dd>
               <button class="chip win link" popovertarget="py-typecheckers">
-                pyright · ty · pyrefly
+                ty · pyright · pyrefly
               </button>
             </dd>
             <dt>Numbers</dt>
             <dd>
-              PyPI 2026-09 월간 160M (타입 체커 중 1 위) · GitHub 20.7k stars ·
-              2.4.0 (2026-10)
+              PyPI 최근 30 일 205M (2026-11-12 – 12-11, 타입 체커 중 1 위) ·
+              GitHub 20.8k stars · 2.4.0 (2026-10)
             </dd>
             <dt>Links</dt>
             <dd>
@@ -3442,12 +3543,25 @@
           rel="noopener"
           >Python Developers Survey 2024</a
         >
-        (PSF · JetBrains, 응답 25k+) · PyPI 월간 다운로드 (pypistats, 2026-09) ·
-        GitHub API (archived 여부 · 스타, 2026-10-19 확인). 막대 굵기(사용량) 는
-        설문 비율 · 다운로드 · 스타를 바탕으로 한 근사치이며 정확한 점유율이
-        아닙니다. stat-row 의 "필수 서드파티" 는 그 해 신규 웹 · 라이브러리
-        프로젝트의 전형적 설정 (가상환경 · 버전 관리 · 린트 · 포맷 · 타입 ·
-        테스트 · 의존성 고정) 을 기준으로 센 것입니다.
+        (PSF · JetBrains, 응답 25k+) · PyPI 월간 다운로드 (pypistats, 2026-09 ·
+        타입 체커는 2026-12-12 재조회) · GitHub API (archived 여부 · 스타,
+        2026-10-19 확인 · 타입 체커는 2026-12-12) ·
+        <a
+          href="https://github.com/astral-sh/ty/blob/85ada5cae6c5f0233d7e33452bae8dcd7ddad25b/BENCHMARKS.md"
+          target="_blank"
+          rel="noopener"
+          >ty 벤치마크</a
+        >
+        ·
+        <a
+          href="https://github.com/astral-sh/ty/releases"
+          target="_blank"
+          rel="noopener"
+          >ty 릴리스 노트 1.0 – 1.4</a
+        >. 막대 굵기(사용량) 는 설문 비율 · 다운로드 · 스타를 바탕으로 한
+        근사치이며 정확한 점유율이 아닙니다. stat-row 의 "필수 서드파티" 는 그
+        해 신규 웹 · 라이브러리 프로젝트의 전형적 설정 (가상환경 · 버전 관리 ·
+        린트 · 포맷 · 타입 · 테스트 · 의존성 고정) 을 기준으로 센 것입니다.
       </footer>
     </main>
   </body>
