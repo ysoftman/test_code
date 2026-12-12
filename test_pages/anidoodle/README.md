@@ -21,6 +21,7 @@
 | `LICENSE` · `NOTICE`         | anidoodle Apache License 2.0 원문과 NOTICE. 필름 HTML 안에 엔진 코드가 번들되어 있다                                       |
 | `_build/build.mjs`           | 위 산출물을 원본 엔진으로 다시 만드는 스크립트 (배포 제외)                                                                 |
 | `_build/sfx.mjs`             | 프레임 변화량 → 효과음 큐 변환과 화풍별 소리 표, 믹스 음량 측정 (배포 제외)                                               |
+| `_build/export.mjs`          | 필름을 한 프레임씩 그려 MP4 · GIF 로 내보내는 스크립트 (배포 제외)                                                        |
 
 원본 버전은 0.10.1, 커밋 `4ae27d2` 다.
 
@@ -69,6 +70,23 @@ bunx serve .    # http://localhost:3000/anidoodle/
 - `node tools/gate.mjs mukmae`: 14/14 통과 (결정성: 프레임 12개를 페이지 1개 · 3개, 정방향 · 역방향으로 그려 해시 동일 / 계약: 시계 · `Math.random` · 네트워크 없음, 모든 난수가 `rng(seed)` / 정지 구간: `render.mjs` 로 만든 MP4 에서 30프레임 창마다 0.02% 이상 변화 / 산출물: 외부 참조 0). 정지 구간 검사를 통과하려고 `meta.kind: "drawing"` 과 끝 30프레임 `holds` 를 선언하고, 타임라인을 프레임 0 에서 시작하게 했다.
 - `node tools/emit.mjs mukmae`: 15개 중 14개 통과. 실패한 1개 「the file on disk is the file that was built」 는 원본 플레이트 `sumiE` 에서도 똑같이 실패한다. `build-page.mjs` 가 돌려주는 `bytes` 가 `html.length`(UTF-16 문자 수)라서, 제목의 `·` 같은 비 ASCII 문자가 있으면 디스크의 바이트 수와 달라지는 엔진 쪽 검사 문제다.
 - `node tools/still.mjs mukmae --frames 539`: 두 번 그려 md5 가 같다는 `reproducible` 출력.
+
+## 영상으로 내보내기 (MP4 · GIF)
+
+`_build/export.mjs` 는 headless Chrome 으로 필름을 열고 `FILM.seek(frame)` → `FILM.png()` 를 0번부터 마지막 프레임까지 불러 PNG 를 ffmpeg 에 넘긴다. 화면 녹화가 아니라 프레임마다 그리므로 빠지는 프레임이 없다. GIF 는 만든 MP4 에서 팔레트를 뽑아 만든다.
+
+```bash
+# 필름 id 를 여러 개 줄 수 있다 (id 는 films/<id>.html)
+node test_pages/anidoodle/_build/export.mjs ysoftman pixelArt --out /tmp/anidoodle-export
+# 전체, 절반 크기, MP4 만
+node test_pages/anidoodle/_build/export.mjs --all --scale 0.5 --no-gif
+```
+
+- 옵션: `--out <dir>`(기본 `./anidoodle-export`) · `--scale <0–1>`(기본 1 = 원본 크기) · `--gif-width <px>`(기본 480) · `--gif-fps <n>`(기본 15) · `--no-gif`
+- MP4 는 H.264 · yuv420p · CRF 18, 필름의 fps(30) 그대로다. 원본 크기에서 540 프레임 필름 하나가 약 45 초 걸린다.
+- 픽셀 아트는 스튜디오와 같이 배율을 1080 의 n/9 로 내려 맞추고, GIF 로 줄일 때 보간 없이(`neighbor`) 줄인다.
+- ffmpeg 와 playwright-core 가 필요하다. playwright-core 는 `ANIDOODLE_ENGINE`(엔진 디렉토리) · 일반 모듈 해석 · bun 전역 설치 순으로 찾고, 브라우저는 설치된 Chrome 을 먼저 쓰고 없으면 playwright Chromium 을 쓴다.
+- 효과음은 페이지에서 실시간으로 합성하므로 영상에는 소리가 없다.
 
 ## 다시 만들기 (엔진 갱신)
 
