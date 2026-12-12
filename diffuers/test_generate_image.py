@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Self-check for prompt expansion. Run: .venv/bin/python test_generate_image.py"""
 
 from generate_image import PROMPT_MARKERS, SYSTEM_PROMPTS, expand_prompt

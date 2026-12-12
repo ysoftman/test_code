@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Generate an image with Alpha-VLLM/Lumina-Image-2.0 using Hugging Face Diffusers."""
 
 import argparse
@@ -13,7 +12,7 @@ from datetime import datetime
 from pathlib import Path
 
 import torch
-from diffusers import Lumina2Pipeline
+from diffusers.pipelines.lumina2.pipeline_lumina2 import Lumina2Pipeline
 from PIL import Image
 from PIL.PngImagePlugin import PngInfo
 
@@ -75,16 +74,26 @@ PROMPT_MARKERS = {
 }
 
 PROMPT_TIPS = (
-    "Write in English. UniCap captioned the training data in English and Chinese "
-    "only, so Korean conditions the model far more weakly.",
-    "Describe the whole scene in sentences, not comma-separated tags. Lumina-2 was "
-    "trained on long captions and effectively gains capacity from longer ones.",
-    "Say where the light comes from and what it does. Directional light is most of "
-    "what separates a photograph from an AI-looking render.",
-    "Name specific imperfections - uneven skin, freckles, stray hair, stubble. "
-    "Flawless faces are what read as artificial.",
-    "Skip {product} for people: its clean advertising look fights the skin texture "
-    "{realism} and {portrait} ask for.",
+    (
+        "Write in English. UniCap captioned the training data in English and Chinese "
+        "only, so Korean conditions the model far more weakly."
+    ),
+    (
+        "Describe the whole scene in sentences, not comma-separated tags. Lumina-2 was "
+        "trained on long captions and effectively gains capacity from longer ones."
+    ),
+    (
+        "Say where the light comes from and what it does. Directional light is most of "
+        "what separates a photograph from an AI-looking render."
+    ),
+    (
+        "Name specific imperfections - uneven skin, freckles, stray hair, stubble. "
+        "Flawless faces are what read as artificial."
+    ),
+    (
+        "Skip {product} for people: its clean advertising look fights the skin texture "
+        "{realism} and {portrait} ask for."
+    ),
 )
 
 BAD_EXAMPLE = (

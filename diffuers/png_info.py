@@ -1,8 +1,8 @@
-#!/usr/bin/env python3
 """Print PNG size/mode and embedded text metadata. Usage: png_info.py [--json] [-k KEY]... <file.png>..."""
 
 import argparse
 import json
+from typing import Any
 
 from PIL import Image
 
@@ -18,7 +18,7 @@ parser.add_argument(
 )
 args = parser.parse_args()
 
-results = []
+results: list[dict[str, Any]] = []
 for path in args.files:
     with Image.open(path) as im:
         text = getattr(im, "text", {})
