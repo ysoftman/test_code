@@ -1,7 +1,12 @@
 // 필름 HTML 을 한 프레임씩 그려 MP4 · GIF 로 내보낸다. 배포하지 않는 작업용 스크립트다.
 //
-//   node test_pages/anidoodle/_build/export.mjs ysoftman pixelArt   # 필름 id 여러 개
-//   node test_pages/anidoodle/_build/export.mjs --all --out /tmp/anidoodle-export
+//   # films/ysoftman.html 하나
+//   bun test_pages/anidoodle/_build/export.mjs ysoftman --out /tmp/anidoodle-export
+//   # films/ 전체
+//   bun test_pages/anidoodle/_build/export.mjs --all --out /tmp/anidoodle-export
+//
+// 인자는 films/<id>.html 의 필름 id 다. id 를 여러 개 주면 필름마다 따로 만든다.
+// pixelArt 도 화풍 옵션이 아니라 필름 하나라서 `ysoftman pixelArt` 는 두 필름을 각각 내보낸다.
 //
 // 옵션
 //   --out <dir>        출력 디렉터리 (기본: ./anidoodle-export)
@@ -10,7 +15,7 @@
 //   --gif-fps <n>      GIF fps (기본 15)
 //   --no-gif           MP4 만 만든다
 //
-// 필요한 것: ffmpeg, playwright-core (엔진 node_modules · 일반 해석 · bun 전역 순서로 찾는다), Chrome 또는 playwright Chromium.
+// 필요한 것: bun, ffmpeg, playwright-core (엔진 node_modules · 일반 해석 · bun 전역 순서로 찾는다), Chrome 또는 playwright Chromium.
 // 효과음은 페이지에서 실시간으로 합성하므로 영상에는 들어가지 않는다.
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, readdirSync } from "node:fs";
@@ -46,7 +51,7 @@ const unknown = ids.filter((id) => !all_ids.includes(id));
 if (!ids.length || unknown.length || !(scale > 0 && scale <= 1)) {
 	if (unknown.length) console.error(`없는 필름: ${unknown.join(", ")}`);
 	console.error(
-		"usage: node _build/export.mjs <film id...> | --all [--out dir] [--scale 1] [--gif-width 480] [--gif-fps 15] [--no-gif]",
+		"usage: bun _build/export.mjs <film id...> | --all [--out dir] [--scale 1] [--gif-width 480] [--gif-fps 15] [--no-gif]",
 	);
 	console.error(`films: ${all_ids.join(" ")}`);
 	process.exit(1);

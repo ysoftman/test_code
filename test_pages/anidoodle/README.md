@@ -76,16 +76,17 @@ bunx serve .    # http://localhost:3000/anidoodle/
 `_build/export.mjs` 는 headless Chrome 으로 필름을 열고 `FILM.seek(frame)` → `FILM.png()` 를 0번부터 마지막 프레임까지 불러 PNG 를 ffmpeg 에 넘긴다. 화면 녹화가 아니라 프레임마다 그리므로 빠지는 프레임이 없다. GIF 는 만든 MP4 에서 팔레트를 뽑아 만든다.
 
 ```bash
-# 필름 id 를 여러 개 줄 수 있다 (id 는 films/<id>.html)
-node test_pages/anidoodle/_build/export.mjs ysoftman pixelArt --out /tmp/anidoodle-export
+# films/ysoftman.html 을 MP4 · GIF 로
+bun test_pages/anidoodle/_build/export.mjs ysoftman --out /tmp/anidoodle-export
 # 전체, 절반 크기, MP4 만
-node test_pages/anidoodle/_build/export.mjs --all --scale 0.5 --no-gif
+bun test_pages/anidoodle/_build/export.mjs --all --scale 0.5 --no-gif
 ```
 
+- 인자는 `films/<id>.html` 의 필름 id 다. id 를 여러 개 주면 필름마다 따로 만든다. `pixelArt` 도 화풍 옵션이 아니라 필름 하나라서 `ysoftman pixelArt` 는 두 필름을 각각 내보낸다.
 - 옵션: `--out <dir>`(기본 `./anidoodle-export`) · `--scale <0–1>`(기본 1 = 원본 크기) · `--gif-width <px>`(기본 480) · `--gif-fps <n>`(기본 15) · `--no-gif`
 - MP4 는 H.264 · yuv420p · CRF 18, 필름의 fps(30) 그대로다. 원본 크기에서 540 프레임 필름 하나가 약 45 초 걸린다.
 - 픽셀 아트는 스튜디오와 같이 배율을 1080 의 n/9 로 내려 맞추고, GIF 로 줄일 때 보간 없이(`neighbor`) 줄인다.
-- ffmpeg 와 playwright-core 가 필요하다. playwright-core 는 `ANIDOODLE_ENGINE`(엔진 디렉토리) · 일반 모듈 해석 · bun 전역 설치 순으로 찾고, 브라우저는 설치된 Chrome 을 먼저 쓰고 없으면 playwright Chromium 을 쓴다.
+- bun · ffmpeg · playwright-core 가 필요하다. playwright-core 는 `ANIDOODLE_ENGINE`(엔진 디렉토리) · 일반 모듈 해석 · bun 전역 설치 순으로 찾고, 브라우저는 설치된 Chrome 을 먼저 쓰고 없으면 playwright Chromium 을 쓴다.
 - 효과음은 페이지에서 실시간으로 합성하므로 영상에는 소리가 없다.
 
 ## 다시 만들기 (엔진 갱신)
