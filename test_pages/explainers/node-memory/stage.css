@@ -1,0 +1,195 @@
+/* Node Memory 편 스테이지. 모든 selector 는 .nmem 아래로 스코프하고 값은 theme.css 의 변수를 쓴다.
+   스테이지 규칙상 transition · animation 은 쓰지 않는다. 움직임은 stage.js 와 장면 모듈(s1 ~ s6)이 t 로 계산해 넣는다.
+   요소 상자의 테두리 굵기 · 색 · 강조 배경색은 kit 의 .xk-box 와 putBox 가 정한다 (kit/README.md "박스").
+   종류 색은 stage.js 의 KIND 표에 있다. 줄 높이(--nmem-line1 · --nmem-line2)와 제목 자리(--nmem-title-gap)는
+   stage.js 가 세로 배치에 쓰는 값과 같게 넣는다 */
+
+/* ---------- 공통 ---------- */
+.nmem .nmem-scene {
+	position: absolute;
+	inset: 0;
+}
+.nmem .nmem-canvas {
+	pointer-events: none;
+}
+/* 요소 상자. 자리와 크기는 장면 모듈이 넣는다 */
+.nmem .nmem-box {
+	position: absolute;
+}
+/* 한 줄 · 두 줄 · 세 줄 상자 (노드, process, disk, 파일 페이지, 차이 칸). 테두리가 굵어진 만큼 안쪽 여백을 줄인다 */
+.nmem .nmem-chip {
+	padding: var(--xk-box-pad-thick);
+	border-radius: var(--xk-radius-sm);
+	color: var(--xk-fg);
+	font-size: var(--xk-size-body);
+	line-height: var(--nmem-line1);
+	white-space: nowrap;
+}
+.nmem .nmem-l2 {
+	color: var(--xk-dim);
+	font-size: var(--xk-size-small);
+	line-height: var(--nmem-line2);
+}
+/* 상자 밖의 보조 문구. 읽어야 하는 글자라 dim 이상이다 */
+.nmem .nmem-note {
+	position: absolute;
+	color: var(--xk-dim);
+	font-size: var(--xk-size-body);
+	line-height: var(--nmem-line1);
+	white-space: nowrap;
+}
+.nmem .nmem-small {
+	font-size: var(--xk-size-small);
+	line-height: var(--nmem-line2);
+}
+.nmem .nmem-center {
+	text-align: center;
+}
+.nmem .nmem-right {
+	text-align: right;
+}
+/* 한 줄의 왼쪽 글자와 오른쪽 꼬리표 */
+.nmem .nmem-split {
+	display: flex;
+	justify-content: space-between;
+	gap: var(--xk-gap);
+}
+
+/* ---------- 범례 ---------- */
+/* 표본은 canvas 조각(lib.js 의 paintSeg)과 같은 색 · 무늬다 */
+.nmem .nmem-legend {
+	display: flex;
+	gap: calc(4 * var(--xk-gap));
+}
+.nmem .nmem-legend-item {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--xk-gap);
+}
+.nmem .nmem-swatch {
+	display: inline-block;
+	flex: none;
+	width: 22px;
+	height: 14px;
+	margin-right: var(--xk-gap);
+	border-right: 3px solid currentColor;
+	background: color-mix(in srgb, currentColor 45%, transparent);
+	vertical-align: -1px;
+}
+.nmem .nmem-legend-item .nmem-swatch {
+	margin-right: 0;
+}
+.nmem .nmem-swatch-dash {
+	color: var(--xk-violet);
+}
+.nmem .nmem-swatch-alarm {
+	color: var(--xk-orange);
+}
+.nmem .nmem-swatch-anon {
+	color: var(--xk-blue);
+}
+.nmem .nmem-swatch-active {
+	color: var(--xk-cyan);
+}
+.nmem .nmem-swatch-outside {
+	color: var(--xk-dim);
+}
+.nmem .nmem-swatch-inactive {
+	border-right: 0;
+	background:
+		repeating-linear-gradient(
+			135deg,
+			color-mix(in srgb, var(--xk-cyan) 55%, transparent) 0 2px,
+			transparent 2px 8px
+		),
+		color-mix(in srgb, var(--xk-cyan) 12%, transparent);
+}
+.nmem .nmem-swatch-free {
+	border: var(--xk-border) dashed var(--xk-faint);
+	background: none;
+}
+
+/* ---------- 02 ---------- */
+/* 카드: 윗선에 제목, 안에 세 줄. 줄 높이(--nmem-card-line)는 s2 가 카드 높이를 셋으로 나눠 넣는다 */
+.nmem .nmem-card {
+	padding: calc(var(--nmem-title-gap) - var(--xk-box-grow))
+		var(--xk-box-pad-thick-x) var(--xk-box-pad-thick-y);
+	font-size: var(--xk-size-body);
+	line-height: var(--nmem-card-line);
+	white-space: nowrap;
+}
+
+/* ---------- 04 ---------- */
+/* 막대 조각 안의 이름 · 설명 */
+.nmem .nmem-seg {
+	position: absolute;
+	font-size: var(--xk-size-small);
+	line-height: var(--nmem-line2);
+	white-space: nowrap;
+}
+/* 빗금 조각 위의 글자: 글자 폭만큼 바탕색을 깐다 */
+.nmem .nmem-plate {
+	width: fit-content;
+	padding: 0 4px;
+	margin-left: -4px;
+	background: color-mix(in srgb, var(--xk-bg) 75%, transparent);
+}
+/* 표 한 줄: 조각 이름 · 대시보드 · 노드 알람. 열 폭은 s4 가 넣는다 */
+.nmem .nmem-trow {
+	position: absolute;
+	display: grid;
+	align-items: center;
+	white-space: nowrap;
+}
+.nmem .nmem-tbox {
+	padding: 0 var(--xk-box-pad-thick-x);
+	border-radius: var(--xk-radius-sm);
+	font-size: var(--xk-size-body);
+	line-height: var(--nmem-line1);
+}
+
+/* ---------- 06 ---------- */
+/* 정리 카드: 윗선에 제목, 안에 "이름 / 값" 네 쌍을 위아래로 고르게 편다 */
+.nmem .nmem-recap {
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	padding: calc(var(--nmem-title-gap) - var(--xk-box-grow))
+		var(--xk-box-pad-thick-x) var(--xk-box-pad-thick-y);
+	font-size: var(--xk-size-body);
+	line-height: var(--nmem-line1);
+	white-space: nowrap;
+}
+
+/* ---------- 글자색 ---------- */
+/* 위의 부품 규칙과 같은 요소에 함께 붙으므로 맨 뒤에 둔다 (같은 명시도에서는 뒤의 규칙이 이긴다) */
+.nmem .nmem-fg {
+	color: var(--xk-fg);
+}
+.nmem .nmem-dim {
+	color: var(--xk-dim);
+}
+/* 의미색. 편 안에서 뜻이 늘 같다: green 회수 · 올라감 · 셈, red OOM, yellow 비교 · 차이 · 메모리 부족,
+   blue anon(원본이 RAM 에만 있는 값), cyan 파일 캐시 · disk(저장소) */
+.nmem .nmem-good {
+	color: var(--xk-green);
+}
+.nmem .nmem-bad {
+	color: var(--xk-red);
+}
+.nmem .nmem-warn {
+	color: var(--xk-yellow);
+}
+.nmem .nmem-info {
+	color: var(--xk-blue);
+}
+.nmem .nmem-path {
+	color: var(--xk-cyan);
+}
+/* 두 식의 이름표. 막대 · 상자의 종류 색과 같다 (대시보드 violet, 노드 알람 orange) */
+.nmem .nmem-kind-violet {
+	color: var(--xk-violet);
+}
+.nmem .nmem-kind-orange {
+	color: var(--xk-orange);
+}
