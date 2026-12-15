@@ -85,7 +85,7 @@ export function buildRecap(X, root) {
 			changedAt: hotAlarm,
 		},
 		{
-			label: "pod · limit OOM",
+			label: "pod · limit 근접",
 			value: "working set",
 			tone: t >= hotDash ? KIND.dash : undefined,
 			changedAt: hotDash,

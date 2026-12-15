@@ -7,6 +7,9 @@
  * - 대시보드 식: container_memory_working_set_bytes{container!=""} 의 노드별 합 / kube_node_status_allocatable{resource="memory"}.
  *   working set 은 cAdvisor 가 cgroup 의 메모리 사용량에서 inactive_file 을 뺀 값이다 (cAdvisor container/libcontainer).
  *   kubectl top 도 같은 working set 을 쓴다.
+ * - OOM 이 나는 때: cgroup v2 의 memory.max 는 사용량(memory.current)이 한도에 닿고 회수로 줄지 않을 때 OOM 을 낸다
+ *   (Documentation/admin-guide/cgroup-v2.rst). active 파일 캐시도 inactive 로 내린 뒤 회수된다. working set ≤ 사용량 ≤ limit
+ *   이므로 working set 은 OOM 기준이 아니라, limit 에 가까우면 위험하다는 신호다.
  * - 노드 알람 식: 1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes (node-exporter, /proc/meminfo).
  *   MemAvailable 은 커널이 "새로 쓸 수 있다" 고 어림한 양이다: MemFree + 파일 캐시 + 회수할 수 있는 slab 에서
  *   커널이 남겨 둘 몫을 뺀 값 (Documentation/filesystems/proc.rst, mm/show_mem.c 의 si_mem_available).
@@ -257,7 +260,7 @@ export const RECAP_CARDS = [
 		kind: "dash",
 		title: "대시보드 · kubectl top",
 		items: [
-			["볼 때", "pod 사용량 · limit OOM 기준"],
+			["볼 때", "pod 사용량 · limit 근접"],
 			["식", "working set / allocatable"],
 			["세는 것", "anon + active 파일 캐시"],
 			["파일 캐시", "active 는 사용량으로 센다"],
@@ -495,7 +498,7 @@ export const CAPTIONS = [
 	[
 		97,
 		102,
-		'kubectl top 과, 컨테이너가 limit 을 넘어 <em class="red">OOM</em> 으로 죽는 기준은 working set 이다.',
+		'회수해도 줄지 않는 사용량이 limit 에 닿으면 <em class="red">OOM</em> 이 난다. working set 이 limit 에 가까우면 위험 신호다.',
 	],
 	[
 		// end 를 duration 뒤로 두어 끝 화면(t = duration)에도 마지막 자막이 남게 한다
