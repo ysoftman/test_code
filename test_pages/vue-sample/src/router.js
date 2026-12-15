@@ -1,5 +1,5 @@
 /* eslint-disable */
-import { createRouter, createWebHistory } from "vue-router";
+import { createRouter, createWebHashHistory } from "vue-router";
 import Alert from "@/components/Alert.vue";
 import BindMessage from "@/components/BindMessage.vue";
 import DataList from "@/components/DataList.vue";
@@ -70,8 +70,10 @@ const routes = [
 ];
 
 const router = createRouter({
-  // base 경로(GitHub Pages 서브패스)는 Vite 의 BASE_URL 을 따른다.
-  history: createWebHistory(import.meta.env.BASE_URL),
+  // GitHub Pages 는 서브패스의 404.html 을 쓰지 않아 history 모드 딥링크/새로고침이 404 가 된다.
+  // hash 모드는 경로를 # 뒤에 두어 서버는 항상 index.html 만 받는다 (예: /test_code/vue-sample/#/alert).
+  // base 는 넘기지 않는다: hash 모드는 # 앞 경로로 현재 페이지 경로를 그대로 쓴다.
+  history: createWebHashHistory(),
   routes,
 });
 
