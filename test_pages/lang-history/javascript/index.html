@@ -125,8 +125,7 @@
                       <code>Array.fromAsync</code> ·
                       <code>Error.isError</code> ·
                       <code>Math.sumPrecise</code> ·
-                      <code>Uint8Array</code> base64/hex ·
-                      <code>RegExp.escape</code>
+                      <code>Uint8Array</code> base64/hex
                     </button>
                   </li>
                   <li>
@@ -164,7 +163,8 @@
                     ><span
                       ><code>import … with { type: "json" }</code> import
                       attributes · JSON modules · RegExp 수정자
-                      <code>(?i:…)</code> · 중복 named group</span
+                      <code>(?i:…)</code> · 중복 named group · 전역
+                      <code>eval</code> 의 <code>var</code> 재선언 허용</span
                     >
                   </li>
                   <li>
@@ -172,7 +172,7 @@
                     ><span
                       ><code>Promise.try</code> · <code>Float16Array</code> ·
                       <code>Math.f16round</code> ·
-                      <code>ArrayBuffer.prototype.transfer</code></span
+                      <code>RegExp.escape</code></span
                     >
                   </li>
                 </ul>
@@ -189,7 +189,8 @@
                     ><span
                       ><code>Object.groupBy</code> · <code>Map.groupBy</code> ·
                       <code>Promise.withResolvers</code> ·
-                      <code>Atomics.waitAsync</code></span
+                      <code>Atomics.waitAsync</code> ·
+                      <code>ArrayBuffer.prototype.transfer</code></span
                     >
                   </li>
                   <li>
@@ -2142,12 +2143,13 @@
             <dd>
               ES2025 — Set 메서드 · 이터레이터 헬퍼 · JSON modules + import
               attributes · RegExp 수정자 · 중복 named group ·
-              <code>Promise.try</code> · Float16. ES2026 —
+              <code>Promise.try</code> · Float16 · <code>RegExp.escape</code> ·
+              전역 <code>eval</code> 의 <code>var</code> 재선언. ES2026 —
               <code>Array.fromAsync</code> · <code>Error.isError</code> ·
               <code>Math.sumPrecise</code> · <code>Uint8Array</code> base64/hex
-              · <code>RegExp.escape</code> · <code>Iterator.concat</code> ·
-              <code>Map.getOrInsert</code> · JSON.parse source text. ES2027 로
-              확정된 것 — <code>Temporal</code> · <code>using</code> ·
+              · <code>Iterator.concat</code> · <code>Map.getOrInsert</code> ·
+              JSON.parse source text. ES2027 로 확정된 것 —
+              <code>Temporal</code> · <code>using</code> ·
               <code>Iterator.zip</code> · iterator chunking / includes / join ·
               <code>Atomics.pause</code>.
             </dd>
@@ -2181,7 +2183,7 @@
             </dd>
             <dt>Numbers</dt>
             <dd>
-              TC39 finished-proposals 기준 ES2025 10 개 · ES2026 8 개 · ES2027
+              TC39 finished-proposals 기준 ES2025 10 개 · ES2026 7 개 · ES2027
               (2026-10 현재) 7 개 제안이 stage 4
             </dd>
             <dt>Links</dt>
