@@ -37,6 +37,11 @@ function CrudApp() {
     setMode("list");
   };
 
+  const handleSelect = (id) => {
+    setSelectedId(id);
+    setMode("read");
+  };
+
   const handleHome = () => {
     setSelectedId(null);
     setMode("list");
@@ -60,7 +65,7 @@ function CrudApp() {
       <ItemDetail item={selectedItem} onEdit={() => setMode("update")} onDelete={handleDelete} onBack={handleHome} />
     );
   } else {
-    content = <CrudList items={items} onSelect={setSelectedId} onShowCreate={() => setMode("create")} />;
+    content = <CrudList items={items} onSelect={handleSelect} onShowCreate={() => setMode("create")} />;
   }
 
   return (

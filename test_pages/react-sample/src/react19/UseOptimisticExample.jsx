@@ -1,4 +1,4 @@
-import { useOptimistic, useRef, useState } from "react";
+import { startTransition, useOptimistic, useRef, useState } from "react";
 
 function UseOptimisticExample() {
   const [messages, setMessages] = useState([]);
@@ -10,7 +10,7 @@ function UseOptimisticExample() {
   const inputRef = useRef(null);
   const idRef = useRef(0);
 
-  const handleSubmit = async (event) => {
+  const handleSubmit = (event) => {
     event.preventDefault();
     const form = event.target;
     const message = String(new FormData(form).get("message") ?? "").trim();
@@ -19,11 +19,21 @@ function UseOptimisticExample() {
     inputRef.current?.focus();
 
     const id = idRef.current++;
-    addOptimistic({ id, text: message, pending: true });
+    // addOptimistic 은 transition(Action) 안에서 호출해야 한다.
+    // 밖에서 호출하면 React 가 낙관적 상태를 즉시 되돌려 "(전송 중...)" 이 보이지 않는다.
+    // async transition 이 끝날 때까지 낙관적 항목이 유지된다.
+    startTransition(async () => {
+      addOptimistic({ id, text: message, pending: true });
 
-    // 서버 저장 시뮬레이션
-    await new Promise((resolve) => setTimeout(resolve, 1500));
-    setMessages((prev) => [...prev, { id, text: message, pending: false }]);
+      // 서버 저장 시뮬레이션
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+
+      // await 이후의 setState 는 다시 startTransition 으로 감싸야
+      // 낙관적 항목이 최종 항목으로 한 번에 교체된다 (감싸지 않으면 두 항목이 잠깐 함께 보인다)
+      startTransition(() => {
+        setMessages((prev) => [...prev, { id, text: message, pending: false }]);
+      });
+    });
   };
 
   return (
