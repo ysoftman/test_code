@@ -1,7 +1,7 @@
 [project]
 name = "diffuers"
 version = "0.1.0"
-description = "Load and generate images with Alpha-VLLM/Lumina-Image-2.0 using Hugging Face Diffusers"
+description = "Load and generate images with Lumina-Image-2.0 or Z-Image-Turbo using Hugging Face Diffusers"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [

@@ -1,4 +1,4 @@
-"""Generate an image with Alpha-VLLM/Lumina-Image-2.0 using Hugging Face Diffusers."""
+"""Generate an image with Lumina-Image-2.0 or Z-Image-Turbo using Hugging Face Diffusers."""
 
 import argparse
 import contextlib
@@ -10,12 +10,36 @@ import textwrap
 import time
 from datetime import datetime
 from pathlib import Path
+from typing import Any, NamedTuple
 
 import torch
 from diffusers.pipelines.lumina2.pipeline_lumina2 import Lumina2Pipeline
+from diffusers.pipelines.z_image.pipeline_z_image import ZImagePipeline
 from PIL import Image
 from PIL.PngImagePlugin import PngInfo
 
+Pipeline = Lumina2Pipeline | ZImagePipeline
+
+
+class ModelPreset(NamedTuple):
+    repo: str
+    pipeline: type[Lumina2Pipeline] | type[ZImagePipeline]
+    steps: int
+    guidance: float
+    mps_dtype: torch.dtype
+
+
+# --model presets. steps/guidance are each model's recommended defaults:
+# Z-Image-Turbo is a distilled model (9 steps = 8 transformer passes, no CFG).
+MODELS = {
+    "lumina2": ModelPreset(
+        "Alpha-VLLM/Lumina-Image-2.0", Lumina2Pipeline, 50, 4.0, torch.float16
+    ),
+    # float16 overflows to NaN in the Z-Image transformer on MPS (black image)
+    "z-image-turbo": ModelPreset(
+        "Tongyi-MAI/Z-Image-Turbo", ZImagePipeline, 9, 0.0, torch.bfloat16
+    ),
+}
 DEFAULT_OUTPUT = Path("outputs/lumina2_demo.png")
 HISTORY_FILE = Path("outputs/.prompt_history")
 DEFAULT_NEGATIVE_PROMPT = (
@@ -153,23 +177,50 @@ def resolve_device(device: str) -> torch.device:
     return torch.device("cpu")
 
 
-def resolve_dtype(device: torch.device) -> torch.dtype:
+def resolve_dtype(device: torch.device, kind: str) -> torch.dtype:
     if device.type == "cuda":
         return torch.bfloat16
     if device.type == "mps":
-        return torch.float16
+        return MODELS[kind].mps_dtype
     return torch.float32
+
+
+def check_size(width: int, height: int) -> None:
+    if width % 16 != 0 or height % 16 != 0:
+        raise SystemExit(
+            "[error] width/height must be a multiple of 16 "
+            "(VAE downscale factor 8 x transformer patch size 2)"
+        )
+
+
+def resolve_model(model: str) -> tuple[str, str]:
+    """Return (preset name, repo id or path) for a preset name, repo id or path."""
+    if model in MODELS:
+        return model, MODELS[model].repo
+    kind = "z-image-turbo" if "z-image" in model.lower() else "lumina2"
+    return kind, model
+
+
+def apply_model_defaults(args: argparse.Namespace) -> argparse.Namespace:
+    args.kind, args.model = resolve_model(args.model)
+    # steps/guidance are absent unless given (argparse.SUPPRESS)
+    if "steps" not in args:
+        args.steps = MODELS[args.kind].steps
+    if "guidance" not in args:
+        args.guidance = MODELS[args.kind].guidance
+    return args
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Generate an image with Alpha-VLLM/Lumina-Image-2.0 (Hugging Face Diffusers)",
+        description="Generate an image with Lumina-Image-2.0 or Z-Image-Turbo (Hugging Face Diffusers)",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     parser.add_argument(
         "--model",
-        default="Alpha-VLLM/Lumina-Image-2.0",
-        help="Hugging Face repo id or a local model directory (e.g. a snapshot dir)",
+        default="lumina2",
+        help=f"Model preset ({', '.join(MODELS)}), or a Hugging Face repo id / local "
+        "model directory of one of them (a name containing 'z-image' selects Z-Image)",
     )
     parser.add_argument(
         "--prompt",
@@ -184,20 +235,30 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--negative-prompt",
         default=None,
-        help="Negative prompt (default: empty string, the official recommendation for Lumina-Image-2.0)",
+        help="lumina2 only. Negative prompt (default: empty string, the official recommendation)",
     )
     parser.add_argument(
         "--system-prompt",
         default="aesthetics",
-        help=f"Preset name ({', '.join(SYSTEM_PROMPTS)}) or a free-form system prompt",
+        help=f"lumina2 only. Preset name ({', '.join(SYSTEM_PROMPTS)}) or a free-form system prompt",
     )
     parser.add_argument("--width", type=int, default=1024)
     parser.add_argument("--height", type=int, default=1024)
     parser.add_argument(
-        "--steps", type=int, default=50, help="Number of inference steps"
+        "--steps",
+        type=int,
+        default=argparse.SUPPRESS,
+        help="Number of inference steps (default: lumina2 50, z-image-turbo 9)",
     )
-    parser.add_argument("--guidance", type=float, default=4.0, help="Guidance scale")
-    parser.add_argument("--cfg-trunc-ratio", type=float, default=0.25)
+    parser.add_argument(
+        "--guidance",
+        type=float,
+        default=argparse.SUPPRESS,
+        help="Guidance scale (default: lumina2 4.0, z-image-turbo 0.0)",
+    )
+    parser.add_argument(
+        "--cfg-trunc-ratio", type=float, default=0.25, help="lumina2 only"
+    )
     parser.add_argument(
         "--seed",
         type=int,
@@ -257,8 +318,8 @@ def expand_prompt(prompt: str) -> str:
     return re.sub(r"\s+", " ", prompt).strip()
 
 
-def warn_prompt(prompt: str) -> None:
-    if re.search(r"[가-힣]", prompt):
+def warn_prompt(prompt: str, kind: str) -> None:
+    if kind == "lumina2" and re.search(r"[가-힣]", prompt):
         print(
             c(
                 "[warn] Korean text in prompt. Lumina-2 was captioned in English and "
@@ -302,16 +363,21 @@ def build_metadata(
     device: torch.device,
     dtype: torch.dtype,
 ) -> dict[str, str]:
+    lumina_only = {}
+    if args.kind == "lumina2":
+        lumina_only = {
+            "negative_prompt": resolve_negative_prompt(args),
+            "system_prompt": resolve_system_prompt(args),
+            "cfg_trunc_ratio": str(args.cfg_trunc_ratio),
+        }
     return {
         "model": args.model,
         "prompt": expanded_prompt,
         "prompt_raw": raw_prompt,
-        "negative_prompt": resolve_negative_prompt(args),
-        "system_prompt": resolve_system_prompt(args),
+        **lumina_only,
         "seed": str(seed),
         "steps": str(args.steps),
         "guidance": str(args.guidance),
-        "cfg_trunc_ratio": str(args.cfg_trunc_ratio),
         "width": str(args.width),
         "height": str(args.height),
         "device": str(device),
@@ -321,8 +387,27 @@ def build_metadata(
     }
 
 
+def build_pipe_kwargs(args: argparse.Namespace, prompt: str) -> dict[str, Any]:
+    """Call arguments for the selected pipeline; each takes a different set."""
+    kwargs: dict[str, Any] = {
+        "prompt": prompt,
+        "height": args.height,
+        "width": args.width,
+        "num_inference_steps": args.steps,
+        "guidance_scale": args.guidance,
+    }
+    if args.kind == "lumina2":
+        kwargs.update(
+            negative_prompt=resolve_negative_prompt(args),
+            system_prompt=resolve_system_prompt(args),
+            cfg_trunc_ratio=args.cfg_trunc_ratio,
+            cfg_normalization=True,
+        )
+    return kwargs
+
+
 def generate_image(
-    pipe: Lumina2Pipeline,
+    pipe: Pipeline,
     prompt: str,
     args: argparse.Namespace,
     seed: int,
@@ -330,18 +415,7 @@ def generate_image(
     generator = torch.Generator("cpu").manual_seed(seed)
     with contextlib.redirect_stdout(io.StringIO()):
         t1 = time.perf_counter()
-        image = pipe(
-            prompt=prompt,
-            negative_prompt=resolve_negative_prompt(args),
-            system_prompt=resolve_system_prompt(args),
-            height=args.height,
-            width=args.width,
-            guidance_scale=args.guidance,
-            num_inference_steps=args.steps,
-            cfg_trunc_ratio=args.cfg_trunc_ratio,
-            cfg_normalization=True,
-            generator=generator,
-        ).images[0]
+        image = pipe(**build_pipe_kwargs(args, prompt), generator=generator).images[0]
     gen_time = time.perf_counter() - t1
     return image, gen_time
 
@@ -401,7 +475,7 @@ def marker_guide() -> str:
 
 
 def run_interactive(
-    pipe: Lumina2Pipeline,
+    pipe: Pipeline,
     args: argparse.Namespace,
     device: torch.device,
     dtype: torch.dtype,
@@ -423,7 +497,7 @@ def run_interactive(
                 continue
             if not prompt or prompt.lower() in ("exit", "quit", "q"):
                 break
-            warn_prompt(prompt)
+            warn_prompt(prompt, args.kind)
             try:
                 for i in range(args.count):
                     seed = resolve_seed(args.seed, counter * args.count + i)
@@ -451,16 +525,13 @@ def run_interactive(
 
 
 def main() -> None:
-    args = parse_args()
+    args = apply_model_defaults(parse_args())
 
     device = resolve_device(args.device)
-    dtype = resolve_dtype(device)
+    dtype = resolve_dtype(device, args.kind)
     print(f"[info] device={device} dtype={dtype} model={args.model}")
 
-    if args.width % 8 != 0 or args.height % 8 != 0:
-        raise SystemExit(
-            "[error] width/height must be a multiple of 8 (VAE downscale factor)"
-        )
+    check_size(args.width, args.height)
     if args.count < 1:
         raise SystemExit("[error] --count must be >= 1")
 
@@ -470,7 +541,7 @@ def main() -> None:
         os.environ["HF_HUB_OFFLINE"] = "1"
 
     t0 = time.perf_counter()
-    pipe = Lumina2Pipeline.from_pretrained(args.model, torch_dtype=dtype)
+    pipe = MODELS[args.kind].pipeline.from_pretrained(args.model, torch_dtype=dtype)
     load_time = time.perf_counter() - t0
     print(f"[info] loaded pipeline in {load_time:.1f}s")
     print(f"[info] components: {list(pipe.components.keys())}")
@@ -484,7 +555,7 @@ def main() -> None:
         run_interactive(pipe, args, device, dtype)
         return
 
-    warn_prompt(args.prompt)
+    warn_prompt(args.prompt, args.kind)
     total_gen = 0.0
     for i in range(args.count):
         seed = resolve_seed(args.seed, i)
