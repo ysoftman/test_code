@@ -1047,7 +1047,8 @@
                 <span class="tag lang">lang</span
                 ><button class="link" popovertarget="rs-async-await">
                   <code>async</code> / <code>.await</code> — futures 0.1 콜백
-                  체인 종료, tokio 0.2 · async-std 1.0 이 같은 주에 출시
+                  체인 종료, 이후 5 주에 걸쳐 async-std 1.0 → tokio 0.2 → hyper
+                  0.13 이 차례로 출시
                 </button>
               </li>
               <li>
@@ -2525,10 +2526,11 @@
                   0.1 위에 임시로 쌓음
                 </li>
                 <li>
-                  1.39 (2019-11) async/await 안정화 직후 같은 주에 tokio 0.2 와
-                  async-std 1.0 이 출시 — 2 년간 "std 같은 API" (async-std) 대
-                  "성능 · 생태계" (tokio) 경쟁. hyper · tonic · axum · reqwest ·
-                  sqlx 의 기본값이 tokio 로 정해지며 생태계 효과가 결정타
+                  1.39 (2019-11-07) async/await 안정화 뒤 5 주에 걸쳐 async-std
+                  1.0 (11-11) → tokio 0.2 (11-26) → hyper 0.13 (12-10) 이 차례로
+                  출시 — 2 년간 "std 같은 API" (async-std) 대 "성능 · 생태계"
+                  (tokio) 경쟁. hyper · tonic · axum · reqwest · sqlx 의
+                  기본값이 tokio 로 정해지며 생태계 효과가 결정타
                 </li>
                 <li>
                   2020-12 tokio 1.0 이 "최소 3 년 호환" 을 약속해 라이브러리
@@ -3614,9 +3616,10 @@
                   2018 에서 미리 예약한 키워드라 edition 변경 없이 도입
                 </li>
                 <li>
-                  안정화 당일 tokio 0.2 · async-std 1.0 · hyper 0.13 이 맞춰
-                  출시. 이후 AFIT (1.75) · async closures (1.85) · 2026 현재
-                  nightly 의 <code>gen</code> · async iterator 로 이어짐
+                  안정화 (2019-11-07) 뒤 5 주에 걸쳐 async-std 1.0 (11-11) →
+                  tokio 0.2 (11-26) → hyper 0.13 (12-10) 이 차례로 출시. 이후
+                  AFIT (1.75) · async closures (1.85) · 2026 현재 nightly 의
+                  <code>gen</code> · async iterator 로 이어짐
                 </li>
               </ul>
             </dd>
