@@ -1,7 +1,7 @@
 # Chakra UI
 
 - 분류: React 컴포넌트 라이브러리
-- 버전: v3 (Panda CSS 기반, zero-runtime 스타일 엔진)
+- 버전: v3 (스타일 엔진은 Emotion runtime, recipe·token 방식 API 는 Panda CSS 에서 차용)
 - 색상 모드: next-themes
 - 공식 문서: <https://chakra-ui.com/>
 
@@ -45,4 +45,4 @@ bun run build        # dist/ 생성 (base: /test_code/css-framework-comparison/c
 
 - 번들(첫 빌드): JS ~438KB / gzip ~124.9KB (별도 CSS 없음 — 엔진이 런타임 주입)
 - 컴포넌트 라이브러리 중 번들이 가장 큼(접근성 포함 풍부한 컴포넌트 + 시스템)
-- v2 는 Emotion(runtime) 기반 — 여기서는 v3 사용
+- v2 와 마찬가지로 v3 도 Emotion(runtime) 으로 스타일을 주입한다 (`@emotion/react` 가 peer 의존성). v3 는 API 가 Panda 식 recipe·token 과 Ark UI 기반 합성 컴포넌트로 바뀌었다

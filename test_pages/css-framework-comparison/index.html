@@ -543,7 +543,8 @@
         <h3>컴포넌트 라이브러리</h3>
         <p>
           버튼·카드 등 완성된 컴포넌트를 제공하는 묶음. (예: MUI, Chakra UI) —
-          내부 스타일 엔진은 별개(MUI=Emotion runtime, Chakra v3=Panda 기반).
+          내부 스타일 엔진은 둘 다 Emotion runtime. Chakra v3 는 recipe·token
+          방식 API 를 Panda 에서 차용했지만 스타일은 런타임에 주입합니다.
         </p>
 
         <h3>① 생성 시점 — build-time vs runtime</h3>
@@ -616,8 +617,8 @@
               </tr>
               <tr>
                 <td>Chakra UI v3</td>
-                <td>컴포넌트 라이브러리 (Panda 기반)</td>
-                <td>zero runtime</td>
+                <td>컴포넌트 라이브러리 (Emotion)</td>
+                <td>runtime</td>
               </tr>
               <tr>
                 <td>MUI</td>
@@ -655,9 +656,9 @@
           시간(update)을 잽니다. <code>flushSync</code> 로 React 렌더+커밋을
           동기 실행해 그 앞뒤 시간차를 측정 — CSS-in-JS 가 커밋 때 스타일을
           생성·주입하는 비용이 그대로 잡힙니다(브라우저 페인트는 제외해 프레임
-          경계로 값이 뭉치지 않음). runtime CSS-in-JS(MUI·styled-components)는
-          컴포넌트마다 스타일을 만들어 비용이 커지고, zero-runtime 계열은
-          가볍습니다. iframe 이 lazy 로드라
+          경계로 값이 뭉치지 않음). runtime
+          CSS-in-JS(MUI·Chakra·styled-components)는 컴포넌트마다 스타일을 만들어
+          비용이 커지고, zero-runtime 계열은 가볍습니다. iframe 이 lazy 로드라
           <b>스크롤해 모든 프레임을 띄운 뒤</b>
           실행하세요. 환경에 따라 달라져 절대값보다 상대 비교용입니다.
         </p>
@@ -872,8 +873,29 @@
         if (e.target === perf) closePerf();
       });
 
+      // 막대 한 줄. name 은 프레임이 보낸 문자열이라 innerHTML 이 아닌 textContent 로만 넣는다
+      function barRow(name, ms, max) {
+        const row = document.createElement("div");
+        row.className = "bar-row";
+        const label = document.createElement("span");
+        label.className = "name";
+        label.textContent = name;
+        const track = document.createElement("span");
+        track.className = "bar-track";
+        const fill = document.createElement("span");
+        fill.className = "bar-fill";
+        fill.style.width = `${max ? Math.round((ms / max) * 100) : 0}%`;
+        track.append(fill);
+        const val = document.createElement("span");
+        val.className = "val";
+        val.textContent = `${ms}ms`;
+        row.append(label, track, val);
+        return row;
+      }
+
       // --- 로딩 속도(FCP) 수집: 각 앱이 postMessage 로 보고 ---
-      const fcpData = {};
+      // 키가 프레임이 보낸 이름이라 "__proto__" 같은 값이 와도 프로토타입을 건드리지 않게 null 프로토타입 객체를 쓴다
+      const fcpData = Object.create(null);
       const fcpOut = document.getElementById("fcpOut");
       function renderFcp() {
         const rows = Object.entries(fcpData).sort((a, b) => a[1] - b[1]);
@@ -883,17 +905,14 @@
           return;
         }
         const max = Math.max(...rows.map((r) => r[1]));
-        fcpOut.innerHTML = rows
-          .map(([name, ms]) => {
-            const pct = max ? Math.round((ms / max) * 100) : 0;
-            return `<div class="bar-row"><span class="name">${name}</span><span class="bar-track"><span class="bar-fill" style="width:${pct}%"></span></span><span class="val">${ms}ms</span></div>`;
-          })
-          .join("");
+        fcpOut.replaceChildren(
+          ...rows.map(([name, ms]) => barRow(name, ms, max)),
+        );
       }
       renderFcp();
 
       // --- 렌더링 성능(마운트/리렌더) 수집 & 막대그래프 ---
-      const renderData = {}; // name -> { mount?: number, update?: number }
+      const renderData = Object.create(null); // name -> { mount?: number, update?: number }
       const mountOut = document.getElementById("mountOut");
       const updateOut = document.getElementById("updateOut");
       const renderStatus = document.getElementById("renderStatus");
@@ -908,13 +927,9 @@
           return;
         }
         const max = Math.max(...rows.map((r) => r[1][metric]));
-        el.innerHTML = rows
-          .map(([name, v]) => {
-            const ms = v[metric];
-            const pct = max ? Math.round((ms / max) * 100) : 0;
-            return `<div class="bar-row"><span class="name">${name}</span><span class="bar-track"><span class="bar-fill" style="width:${pct}%"></span></span><span class="val">${ms}ms</span></div>`;
-          })
-          .join("");
+        el.replaceChildren(
+          ...rows.map(([name, v]) => barRow(name, v[metric], max)),
+        );
       }
       function renderRenderBars() {
         renderBars("mount", mountOut);
@@ -983,13 +998,25 @@
         .getElementById("renderClose")
         .addEventListener("click", closeStress);
 
+      // 이 페이지가 임베드한 데모 프레임(같은 origin)이 보낸 메시지만 받는다.
+      // 다른 사이트가 이 페이지를 iframe · window.open 으로 열고 보내는 메시지는 무시한다
+      function fromOwnFrame(e) {
+        return (
+          e.origin === location.origin &&
+          frames().some((f) => f.contentWindow === e.source)
+        );
+      }
       window.addEventListener("message", (e) => {
+        if (!fromOwnFrame(e)) return;
         const d = e.data;
-        if (!d || d.type !== "perf") return;
-        if (typeof d.fcp === "number") {
+        if (!d || d.type !== "perf" || typeof d.name !== "string") return;
+        if (Number.isFinite(d.fcp)) {
           fcpData[d.name] = d.fcp;
           renderFcp();
-        } else if (d.metric && typeof d.ms === "number") {
+        } else if (
+          (d.metric === "mount" || d.metric === "update") &&
+          Number.isFinite(d.ms)
+        ) {
           (renderData[d.name] ||= {})[d.metric] = d.ms;
           renderRenderBars();
           checkRenderDone();

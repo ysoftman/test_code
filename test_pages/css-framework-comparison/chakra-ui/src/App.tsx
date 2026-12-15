@@ -129,7 +129,7 @@ export default function App() {
           Chakra UI
         </Heading>
         <Text fontSize="sm" color="fg.muted">
-          Chakra UI v{chakraPkg.version} · 컴포넌트 라이브러리 (Panda 기반, zero
+          Chakra UI v{chakraPkg.version} · 컴포넌트 라이브러리 (Emotion,
           runtime)
         </Text>
         <Button

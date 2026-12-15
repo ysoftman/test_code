@@ -83,7 +83,7 @@ bun run preview:all      # build:all → _site 조립 → 정적 서버
 | 폴더 | 이름 | 버전 | 분류 | 런타임 |
 | --- | --- | --- | --- | --- |
 | [`mui/`](./mui) | Material UI | 9.0 | 컴포넌트 라이브러리 (Emotion) | runtime |
-| [`chakra-ui/`](./chakra-ui) | Chakra UI | 3.35 | 컴포넌트 라이브러리 (Panda 기반) | zero runtime |
+| [`chakra-ui/`](./chakra-ui) | Chakra UI | 3.35 | 컴포넌트 라이브러리 (Emotion) | runtime |
 | [`tailwind/`](./tailwind) | Tailwind CSS | 4.3 | 유틸리티 CSS | zero runtime |
 | [`shadcn-ui/`](./shadcn-ui) | shadcn/ui | (Tailwind 4.3 + Radix) | 복붙형 컴포넌트 + 유틸리티 CSS | zero runtime |
 | [`panda-css/`](./panda-css) | Panda CSS | 1.11 | CSS-in-JS (build-time) | zero runtime |
@@ -112,7 +112,7 @@ bun run preview:all      # build:all → _site 조립 → 정적 서버
 | styled-components | 180.6KB (60.4KB) | — | 런타임 주입, 별도 CSS 없음 |
 | shadcn/ui | 195.6KB (62.6KB) | 11.8KB (3.2KB) | Tailwind + Radix + lucide 아이콘 |
 | MUI | 379.2KB (120.5KB) | — | 컴포넌트 라이브러리 + Emotion(runtime) |
-| Chakra UI | 440.4KB (125.6KB) | — | 컴포넌트 라이브러리 v3 + 시스템 |
+| Chakra UI | 440.4KB (125.6KB) | — | 컴포넌트 라이브러리 v3 + 시스템 + Emotion(runtime) |
 
 > 유틸리티/빌드타임 CSS-in-JS 가 가볍고, 완성형 컴포넌트 라이브러리(MUI·Chakra)가 무겁다.
 > CSS 는 정적 추출 방식(vanilla-extract/Tailwind)이 작고, 토큰을 전부 방출하는 Panda 가 상대적으로 크다.
@@ -122,7 +122,7 @@ bun run preview:all      # build:all → _site 조립 → 정적 서버
 | 프레임워크 | 스타일 작성 방식 | 런타임 비용 | 타입 안전·자동완성 | 동적 스타일 | 컴포넌트 제공 | 셋업/학습 |
 | --- | --- | --- | --- | --- | --- | --- |
 | MUI | `sx` prop / `styled` (Emotion) | 있음 | 보통 | 자유 | ◎ 풍부(접근성 포함) | 쉬움 |
-| Chakra UI | style props / 합성 컴포넌트 | 낮음(Panda) | 좋음 | 자유 | ◎ 풍부(접근성) | 보통(next-themes 등) |
+| Chakra UI | style props / 합성 컴포넌트 (Emotion) | 있음 | 좋음 | 자유 | ◎ 풍부(접근성) | 보통(next-themes 등) |
 | Tailwind | 유틸리티 클래스 | 없음 | 낮음(클래스 문자열) | 제한적(조건부 클래스) | ✕ 직접 작성 | 쉬움 |
 | shadcn/ui | 유틸리티 + Radix(복붙 소유) | 없음 | 보통 | 제한적 | △ 복사해 소유 | 손 많음(CLI/별칭/토큰) |
 | Panda CSS | `css()` 객체 (build-time) | 없음 | ◎ 토큰 검증/자동완성 | ✕ 정적 추출 제약 | ✕ 직접 작성 | 보통(codegen) |
@@ -131,7 +131,7 @@ bun run preview:all      # build:all → _site 조립 → 정적 서버
 
 핵심 트레이드오프:
 
-- **런타임 비용 vs 동적 유연성**: runtime(MUI·styled)은 props 기반 동적 스타일에 자유롭지만 JS 비용이 있고, zero runtime(Tailwind·Panda·vanilla-extract)은 빠르지만 동적 스타일에 제약.
+- **런타임 비용 vs 동적 유연성**: runtime(MUI·Chakra·styled)은 props 기반 동적 스타일에 자유롭지만 JS 비용이 있고, zero runtime(Tailwind·Panda·vanilla-extract)은 빠르지만 동적 스타일에 제약.
 - **완성도 vs 가벼움**: 컴포넌트 라이브러리(MUI·Chakra)는 빨리 만들지만 번들이 크고, 유틸리티/CSS-in-JS 는 가볍지만 컴포넌트를 직접 만들어야 함.
 - **타입 안전**: Panda·vanilla-extract 가 가장 강함(토큰/스타일이 TS), Tailwind 는 약함(클래스 문자열).
 
