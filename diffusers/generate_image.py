@@ -134,6 +134,21 @@ GOOD_EXAMPLE = (
     "pale wall behind her, slightly out of focus. {realism}"
 )
 
+# Keys shown in interactive mode. Ctrl+U / Ctrl+W are handled by the terminal
+# itself; cursor movement and history need readline.
+EDIT_KEYS = (
+    ("Ctrl+U", "erase everything typed so far and start over"),
+    ("Ctrl+W", "erase the previous word"),
+)
+READLINE_KEYS = (
+    ("Ctrl+A / Ctrl+E", "jump to the start / end of the line"),
+    ("Up / Down", "bring back an earlier prompt"),
+)
+CANCEL_KEYS = (
+    ("Ctrl+C", "while generating: stop that image and return to the prompt"),
+    ("", "at the prompt: clear the input (press twice in a row to quit)"),
+)
+
 # Prompt templates from the Lumina-Image-2.0 paper; the pipeline's own default is
 # "superior". Pass a preset name or any free-form string to --system-prompt.
 SYSTEM_PROMPTS = {
@@ -471,6 +486,16 @@ def marker_guide() -> str:
     lines.append(c(wrap(BAD_EXAMPLE), C_YELLOW))
     lines.append(c("[info] good - English, whole scene described:", C_BOLD, C_CYAN))
     lines.append(c(wrap(GOOD_EXAMPLE), C_GREEN))
+    lines.append("")
+    lines.append(key_guide())
+    return "\n".join(lines)
+
+
+def key_guide() -> str:
+    keys = [*EDIT_KEYS, *(READLINE_KEYS if readline is not None else ()), *CANCEL_KEYS]
+    lines = [c("[info] keys while typing a prompt:", C_BOLD, C_CYAN)]
+    for key, what in keys:
+        lines.append(f"  {c(f'{key:<16}', C_BOLD, C_YELLOW)}{what}")
     return "\n".join(lines)
 
 
@@ -486,12 +511,26 @@ def run_interactive(
     )
     print(marker_guide())
     counter = 0
+    quit_armed = False  # a second Ctrl+C in a row at the prompt quits
     try:
         while True:
             try:
                 prompt = input("prompt> ").strip()
             except EOFError:
                 break
+            except KeyboardInterrupt:
+                if quit_armed:
+                    raise
+                quit_armed = True
+                print(
+                    c(
+                        "\n[info] input cleared. Ctrl+C again, 'exit' or an empty "
+                        "line quits.",
+                        C_YELLOW,
+                    )
+                )
+                continue
+            quit_armed = False
             if prompt.lower() == "help":
                 print(marker_guide())
                 continue
@@ -501,7 +540,7 @@ def run_interactive(
             try:
                 for i in range(args.count):
                     seed = resolve_seed(args.seed, counter * args.count + i)
-                    print(f"[info] seed={seed}")
+                    print(f"[info] seed={seed} - generating, Ctrl+C to stop")
                     expanded_prompt = expand_prompt(prompt)
                     image, gen_time = generate_image(pipe, expanded_prompt, args, seed)
                     base = args.output or DEFAULT_OUTPUT
@@ -514,7 +553,7 @@ def run_interactive(
                     )
                     save_image(image, output, gen_time, args.count, i, metadata)
             except KeyboardInterrupt:
-                print(c("\n[info] generation cancelled", C_YELLOW))
+                print(c("\n[info] generation stopped - back to the prompt", C_YELLOW))
             counter += 1
     except KeyboardInterrupt:
         print("\n[info] interrupted")
@@ -522,6 +561,44 @@ def run_interactive(
         HISTORY_FILE.parent.mkdir(parents=True, exist_ok=True)
         readline.write_history_file(HISTORY_FILE)
     print("[info] bye")
+
+
+def run_batch(
+    pipe: Pipeline,
+    args: argparse.Namespace,
+    device: torch.device,
+    dtype: torch.dtype,
+) -> float:
+    """Generate --count images for --prompt; returns the total generation time."""
+    warn_prompt(args.prompt, args.kind)
+    total_gen = 0.0
+    saved = 0
+    try:
+        for i in range(args.count):
+            seed = resolve_seed(args.seed, i)
+            print(f"[info] seed={seed} - generating, Ctrl+C to stop")
+            expanded_prompt = expand_prompt(args.prompt)
+            image, gen_time = generate_image(pipe, expanded_prompt, args, seed)
+            output = args.output or Path("outputs") / (
+                f"{model_short_name(args.model)}_{timestamp()}.png"
+            )
+            metadata = build_metadata(
+                args, args.prompt, expanded_prompt, seed, gen_time, device, dtype
+            )
+            save_image(image, output, gen_time, args.count, i, metadata)
+            total_gen += gen_time
+            saved += 1
+    except KeyboardInterrupt:
+        print(
+            c(
+                f"\n[info] generation stopped - saved {saved} of {args.count} image(s)",
+                C_YELLOW,
+            )
+        )
+        # 130 = 128 + SIGINT, what a shell reports for a command stopped by Ctrl+C
+        raise SystemExit(130) from None
+    print(f"[info] total generation took {total_gen:.1f}s for {args.count} image(s)")
+    return total_gen
 
 
 def main() -> None:
@@ -555,22 +632,7 @@ def main() -> None:
         run_interactive(pipe, args, device, dtype)
         return
 
-    warn_prompt(args.prompt, args.kind)
-    total_gen = 0.0
-    for i in range(args.count):
-        seed = resolve_seed(args.seed, i)
-        print(f"[info] seed={seed}")
-        expanded_prompt = expand_prompt(args.prompt)
-        image, gen_time = generate_image(pipe, expanded_prompt, args, seed)
-        output = args.output or Path("outputs") / (
-            f"{model_short_name(args.model)}_{timestamp()}.png"
-        )
-        metadata = build_metadata(
-            args, args.prompt, expanded_prompt, seed, gen_time, device, dtype
-        )
-        save_image(image, output, gen_time, args.count, i, metadata)
-        total_gen += gen_time
-    print(f"[info] total generation took {total_gen:.1f}s for {args.count} image(s)")
+    total_gen = run_batch(pipe, args, device, dtype)
     if args.timing:
         print(
             f"[timing] load={load_time:.1f}s generate={total_gen:.1f}s "

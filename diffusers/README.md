@@ -39,27 +39,62 @@ hf download Tongyi-MAI/Z-Image-Turbo \
 
 ## 실행
 
+프롬프트는 장면을 영어 문장으로 자세히 적습니다. 특히 Lumina-2 는 `a cute corgi puppy`
+같은 짧은 프롬프트를 주면 단순한 클립아트풍 그림이 나옵니다.
+
 ```bash
+# 예시 프롬프트: 인물, 머리, 피부, 표정, 빛, 배경을 문장으로 묘사
+# 참고: zsh 에서 PROMPT 는 셸 프롬프트 모양을 정하는 변수(PS1 과 같은 변수)입니다.
+# 쓰시는 zsh 에서는 프롬프트 테마가 명령마다 이 값을 다시 덮어써서, 다음 줄의 "$PROMPT" 에는
+# 예시 문장이 아니라 테마의 프롬프트 문자열이 들어갑니다.
+IMAGE_PROMPT="A quiet photograph of a Korean woman in her mid-twenties, shoulder-length dark
+hair cut in a soft bob and tucked behind one ear, a few strands loose across her
+forehead. Her face is bare, no makeup at all, and her skin is slightly uneven across
+the cheeks. She looks straight into the lens with a calm, closed-mouth expression.
+Cool overcast light from a large window on her right wraps softly around her face and
+leaves the left side in gentle shadow. Plain pale wall behind her, slightly out of
+focus. {realism}"
+
 # Lumina-2 로 생성 (1024x1024, 50스텝)
-.venv/bin/python generate_image.py --offline --prompt "a cute corgi puppy on a grassy hill"
+.venv/bin/python generate_image.py --offline --prompt "$IMAGE_PROMPT"
 
 # Z-Image-Turbo 로 생성 (1024x1024, 9스텝)
-.venv/bin/python generate_image.py --model z-image-turbo --offline --prompt "a cute corgi puppy on a grassy hill"
+.venv/bin/python generate_image.py --model z-image-turbo --offline --prompt "$IMAGE_PROMPT"
+
+# 프롬프트당 3장 (시드 42, 43, 44)
+.venv/bin/python generate_image.py --offline -n 3 --seed 42 --prompt "$IMAGE_PROMPT"
 
 # 인터랙티브 모드: 모델을 한 번만 로딩하고 프롬프트를 계속 입력
 .venv/bin/python generate_image.py --model z-image-turbo --offline -i
-
-# 프롬프트당 3장 (시드 42, 43, 44)
-.venv/bin/python generate_image.py --offline -n 3 --seed 42 --prompt "a cute corgi puppy"
 
 # 로딩과 생성만 빠르게 확인 (256x256, 3스텝)
 .venv/bin/python generate_image.py --offline --steps 3 --width 256 --height 256 --output outputs/smoke.png
 ```
 
+- 프롬프트 안의 줄바꿈은 공백 하나로 합쳐지므로 여러 줄로 나눠 써도 됩니다.
+- `{realism}` 같은 마커는 스타일 설명 문장으로 바뀝니다(아래 "프롬프트 요령" 참고).
 - 결과는 `outputs/<모델명>_<YYYY-MM-DD_hh-mm-ss>.png` 로 저장됩니다.
-- 인터랙티브 모드에서는 `help` 로 안내를 다시 보고 `exit` 로 끝냅니다. 화살표 위/아래로
-  이전 프롬프트를 불러올 수 있고, 파이프(`printf 'cat\nsunset\n' | ... -i`)로 여러
-  프롬프트를 한 번에 넣을 수도 있습니다.
+- 생성 중에 `Ctrl+C` 를 누르면 중지합니다. 이미 저장된 이미지는 그대로 두고 남은 장수는
+  만들지 않으며, 몇 장을 저장했는지 출력한 뒤 종료 코드 130 으로 끝납니다.
+
+### 인터랙티브 모드에서 쓰는 키
+
+프롬프트를 잘못 입력했을 때는 `Ctrl+U` 나 `Ctrl+C` 로 지우고 다시 입력합니다. 이미
+Enter 를 눌러 생성이 시작됐다면 `Ctrl+C` 로 그 이미지만 중지할 수 있습니다. 어느 쪽이든
+모델은 로딩된 채로 남습니다. 같은 안내가 실행할 때와 `help` 를 입력할 때 화면에
+표시됩니다.
+
+| 키 | 동작 |
+| --- | --- |
+| `Ctrl+U` | 입력한 내용을 모두 지우고 처음부터 다시 입력 |
+| `Ctrl+W` | 바로 앞 단어 하나 지우기 |
+| `Ctrl+A` / `Ctrl+E` | 줄의 처음 / 끝으로 이동 |
+| `↑` / `↓` | 이전에 입력한 프롬프트 불러오기 |
+| `Ctrl+C` (생성 중) | 그 이미지를 중지하고 프롬프트 입력으로 복귀 |
+| `Ctrl+C` (입력 중) | 입력한 내용을 지움. 연달아 두 번 누르면 종료 |
+
+`exit`, `quit` 또는 빈 줄로 끝냅니다. 파이프(`printf 'cat\nsunset\n' | ... -i`)로 여러
+프롬프트를 한 번에 넣을 수도 있습니다.
 
 ## 옵션
 
@@ -113,11 +148,18 @@ hf download Tongyi-MAI/Z-Image-Turbo \
    `{anime}` `{macro}` 를 프롬프트에 넣으면 해당 스타일의 설명 문장으로 바뀝니다.
    인물에는 `{product}` 를 쓰지 않습니다(광고컷 느낌이 피부 질감과 충돌).
 
-```text
-A candid photograph of a woman in her mid-twenties with fair skin and loosely curled
-chestnut hair. She wears no makeup and glances just off camera with a small, unforced
-smile. Late afternoon window light rakes across her face from the left. {realism}
-```
+위 "실행" 의 예시 프롬프트는 문장마다 맡은 역할이 있습니다. 자기 장면에 맞게 문장별로
+바꿔 쓰면 됩니다.
+
+| 문장 | 역할 |
+| --- | --- |
+| `A quiet photograph of a Korean woman in her mid-twenties` | 무엇인지: 사진이라는 매체, 분위기, 인물 |
+| `shoulder-length dark hair cut in a soft bob and tucked behind one ear, a few strands loose across her forehead` | 머리 모양과 살짝 흐트러진 부분 |
+| `Her face is bare, no makeup at all, and her skin is slightly uneven across the cheeks` | 피부 상태. 일부러 넣은 작은 결점 |
+| `She looks straight into the lens with a calm, closed-mouth expression` | 시선과 표정 |
+| `Cool overcast light from a large window on her right wraps softly around her face and leaves the left side in gentle shadow` | 빛의 색과 방향, 그림자가 지는 쪽 |
+| `Plain pale wall behind her, slightly out of focus` | 배경과 초점 |
+| `{realism}` | 렌즈와 피부 질감을 설명하는 문장으로 바뀌는 마커 |
 
 float16 정밀도, 후처리 유무, 파라미터 차이는 원인이 아닌 것으로 확인했습니다. 다만
 Lumina-2 는 작은 모델이라 프롬프트를 고쳐도 FLUX.1-dev 급 인물 실사에는 못 미칩니다.

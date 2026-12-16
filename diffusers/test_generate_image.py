@@ -1,9 +1,16 @@
 """Self-check for prompt expansion. Run: .venv/bin/python test_generate_image.py"""
 
+import builtins
 import contextlib
 import io
 import sys
+import tempfile
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any, cast
+from unittest import mock
 
+import generate_image
 import torch
 from generate_image import (
     PROMPT_MARKERS,
@@ -15,8 +22,11 @@ from generate_image import (
     parse_args,
     resolve_dtype,
     resolve_model,
+    run_batch,
+    run_interactive,
     warn_prompt,
 )
+from PIL import Image
 
 # markers must not be glued to their neighbours (the bug that produced
 # "8k resolutionprofessional portrait photography" in earlier outputs)
@@ -107,5 +117,68 @@ for width, height in ((1000, 1024), (1024, 1000)):
         assert "multiple of 16" in str(e), e
     else:
         raise AssertionError((width, height))
+
+
+class FakePipe:
+    """Stands in for the slow diffusion pipeline; `script` says what each call does."""
+
+    def __init__(self, script: list[str]) -> None:
+        self.script = list(script)
+        self.calls = 0
+
+    def __call__(self, **kwargs: object) -> SimpleNamespace:
+        self.calls += 1
+        if self.script.pop(0) == "interrupt":
+            raise KeyboardInterrupt
+        return SimpleNamespace(images=[Image.new("RGB", (16, 16))])
+
+
+def session(mode: str, pipe_script: list[str], *argv: str, typed: tuple = ()):
+    """Run one session against a FakePipe; `typed` is what the user enters at the
+    prompt, with KeyboardInterrupt standing for Ctrl+C. Returns (pipe calls, images
+    saved, entries never read, exit code)."""
+    feed = list(typed)
+
+    def fake_input(prompt: object = "", /) -> str:
+        item = feed.pop(0)
+        if item is KeyboardInterrupt:
+            raise KeyboardInterrupt
+        return item
+
+    pipe, code = FakePipe(pipe_script), None
+    with tempfile.TemporaryDirectory() as tmp:
+        args = parse("--output", f"{tmp}/x.png", *argv)
+        history = Path(tmp) / ".prompt_history"
+        with (
+            mock.patch.object(builtins, "input", fake_input),
+            mock.patch.object(generate_image, "HISTORY_FILE", history),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            try:
+                run = run_interactive if mode == "interactive" else run_batch
+                run(cast(Any, pipe), args, torch.device("cpu"), torch.float32)
+            except SystemExit as e:
+                code = e.code
+        saved = len(list(Path(tmp).glob("*.png")))
+    return pipe.calls, saved, feed, code
+
+
+# Ctrl+C must never cost the loaded model: at the prompt it only clears the input,
+# and during a generation it only drops that image - the session keeps going
+typed = (KeyboardInterrupt, "first", "second", "exit")
+assert session("interactive", ["interrupt", "ok"], typed=typed) == (2, 1, [], None)
+
+# ...but two Ctrl+C in a row at the prompt still quit, without reading any further
+typed = (KeyboardInterrupt, KeyboardInterrupt, "never read")
+assert session("interactive", [], typed=typed) == (0, 0, ["never read"], None)
+
+# a prompt typed in between resets that count
+typed = (KeyboardInterrupt, "one", KeyboardInterrupt, "two", "exit")
+assert session("interactive", ["ok", "ok"], typed=typed) == (2, 2, [], None)
+
+# outside interactive mode Ctrl+C stops the run: images already saved stay, the
+# rest are not generated, and the exit code is the conventional 130
+assert session("batch", ["ok", "interrupt", "ok"], "-n", "3") == (2, 1, [], 130)
+assert session("batch", ["ok", "ok"], "-n", "2") == (2, 2, [], None)
 
 print("ok")
