@@ -208,6 +208,15 @@ def check_size(width: int, height: int) -> None:
         )
 
 
+def check_prompt(prompt: str) -> None:
+    if not prompt.strip():
+        raise SystemExit(
+            "[error] --prompt is empty. A shell variable that is not set in this "
+            'shell, such as "$IMAGE_PROMPT" in a new terminal, expands to nothing - '
+            "set it first, or use -i to type prompts"
+        )
+
+
 def resolve_model(model: str) -> tuple[str, str]:
     """Return (preset name, repo id or path) for a preset name, repo id or path."""
     if model in MODELS:
@@ -609,6 +618,8 @@ def main() -> None:
     print(f"[info] device={device} dtype={dtype} model={args.model}")
 
     check_size(args.width, args.height)
+    if not args.interactive:
+        check_prompt(args.prompt)
     if args.count < 1:
         raise SystemExit("[error] --count must be >= 1")
 

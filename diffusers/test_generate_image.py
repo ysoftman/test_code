@@ -118,6 +118,26 @@ for width, height in ((1000, 1024), (1024, 1000)):
     else:
         raise AssertionError((width, height))
 
+# a shell variable that is not set in a new terminal ("$IMAGE_PROMPT") reaches
+# --prompt as an empty string, and the pipeline then draws an unrelated image from
+# no text at all - the script must refuse it before it spends time loading a model
+for empty in ("", " \n "):
+    sys.argv = ["generate_image.py", "--model", "z-image-turbo", "--prompt", empty]
+    with (
+        mock.patch.object(
+            generate_image.ZImagePipeline,
+            "from_pretrained",
+            side_effect=AssertionError("model loaded for an empty prompt"),
+        ),
+        contextlib.redirect_stdout(io.StringIO()),
+    ):
+        try:
+            generate_image.main()
+        except SystemExit as e:
+            assert "--prompt is empty" in str(e), e
+        else:
+            raise AssertionError(repr(empty))
+
 
 class FakePipe:
     """Stands in for the slow diffusion pipeline; `script` says what each call does."""
