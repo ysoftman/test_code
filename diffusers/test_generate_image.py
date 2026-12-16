@@ -2,7 +2,9 @@
 
 import builtins
 import contextlib
+import inspect
 import io
+import json
 import sys
 import tempfile
 from pathlib import Path
@@ -12,20 +14,34 @@ from unittest import mock
 
 import generate_image
 import torch
+from diffusers.modular_pipelines.components_manager import ComponentsManager
+from diffusers.modular_pipelines.flux3.modular_pipeline import (
+    Flux3DistilledModularPipeline,
+)
+from diffusers.modular_pipelines.modular_pipeline import ModularPipeline
+from diffusers.modular_pipelines.modular_pipeline_utils import ComponentSpec
+from diffusers.utils import logging as diffusers_logging
 from generate_image import (
+    GOOD_EXAMPLE,
+    MODELS,
     PROMPT_MARKERS,
     SYSTEM_PROMPTS,
     apply_model_defaults,
+    build_metadata,
     build_pipe_kwargs,
     check_size,
+    denoiser,
     expand_prompt,
+    load_pipeline,
     parse_args,
+    place_pipeline,
     resolve_dtype,
     resolve_model,
     run_batch,
     run_interactive,
     warn_prompt,
 )
+from generate_image import generate_image as generate
 from PIL import Image
 
 # markers must not be glued to their neighbours (the bug that produced
@@ -55,10 +71,34 @@ snapshot = "/hub/models--Tongyi-MAI--Z-Image-Turbo/snapshots/abc"
 assert resolve_model(snapshot) == ("z-image-turbo", snapshot)
 assert resolve_model("/some/dir") == ("lumina2", "/some/dir")
 
+# Z-Image and Z-Image-Turbo share a name prefix but not their defaults, and the two
+# klein generations need different pipelines: each repo id, and the Hub cache
+# snapshot path it downloads to, must map back to its own preset
+for kind, preset in MODELS.items():
+    assert resolve_model(preset.repo) == (kind, preset.repo), kind
+    owner, name = preset.repo.split("/")
+    snapshot = f"/hub/models--{owner}--{name}/snapshots/abc"
+    assert resolve_model(snapshot) == (kind, snapshot), kind
+assert resolve_model("/models/z_image_turbo")[0] == "z-image-turbo"
+assert resolve_model("/models/Z-Image")[0] == "z-image"
+assert resolve_model("black-forest-labs/FLUX.2-klein-9B")[0] == "flux2-klein-4b"
+
+# the undistilled klein checkpoints take 50 steps with CFG, so a distilled preset
+# would load them wrongly - refuse them instead of guessing
+for base in (
+    "black-forest-labs/flux-3-image-klein-base",
+    "/hub/models--black-forest-labs--FLUX.2-klein-base-4B/snapshots/abc",
+):
+    try:
+        resolve_model(base)
+    except SystemExit as e:
+        assert "base checkpoint" in str(e), e
+    else:
+        raise AssertionError(base)
+
 
 def parse(*argv: str):
-    sys.argv = ["generate_image.py", *argv]
-    return apply_model_defaults(parse_args())
+    return apply_model_defaults(parse_args(list(argv)))
 
 
 # steps/guidance default per model (the turbo model is distilled: 9 steps, no
@@ -69,6 +109,36 @@ args = parse("--model", "z-image-turbo")
 assert (args.model, args.steps, args.guidance) == ("Tongyi-MAI/Z-Image-Turbo", 9, 0.0)
 args = parse("--model", "z-image-turbo", "--steps", "4", "--guidance", "1.5")
 assert (args.steps, args.guidance) == (4, 1.5)
+
+# the new presets follow their model cards: Z-Image's usage example (50 steps,
+# guidance 4), FLUX.2 klein 4B's (4 steps, guidance 1.0) and FLUX 3 Klein's
+# distilled checkpoint (16 steps, no guidance)
+for kind, repo, steps, guidance in (
+    ("z-image", "Tongyi-MAI/Z-Image", 50, 4.0),
+    ("flux2-klein-4b", "black-forest-labs/FLUX.2-klein-4B", 4, 1.0),
+    ("flux3-klein", "black-forest-labs/flux-3-image-klein", 16, 0.0),
+):
+    args = parse("--model", kind)
+    assert (args.kind, args.model, args.steps, args.guidance) == (
+        kind,
+        repo,
+        steps,
+        guidance,
+    ), kind
+
+# parse_args reads sys.argv only when it is given no argv
+sys.argv = ["generate_image.py", "--model", "z-image", "--steps", "28"]
+assert (parse_args().model, parse_args().steps) == ("z-image", 28)
+assert parse_args([]).model == "lumina2"
+
+# FLUX 3 Klein has no guidance input, so an explicit --guidance is called out
+buf = io.StringIO()
+with contextlib.redirect_stdout(buf):
+    parse("--model", "flux3-klein", "--guidance", "3.5")
+assert "--guidance is ignored" in buf.getvalue(), buf.getvalue()
+with contextlib.redirect_stdout(buf := io.StringIO()):
+    parse("--model", "flux2-klein-4b", "--guidance", "3.5")
+assert buf.getvalue() == "", buf.getvalue()
 
 # each pipeline only receives the arguments it accepts
 kw = build_pipe_kwargs(parse("--model", "z-image-turbo", "--width", "768"), "a cat")
@@ -84,6 +154,197 @@ assert kw["system_prompt"] == "be nice" and kw["cfg_trunc_ratio"] == 0.25
 assert kw["negative_prompt"] == "" and kw["cfg_normalization"] is True
 assert (kw["num_inference_steps"], kw["guidance_scale"]) == (50, 4.0)
 
+# Z-Image (unlike its turbo) runs CFG, so it takes the negative prompt; FLUX 3
+# Klein's distilled pipeline has no guidance input at all
+kw = build_pipe_kwargs(parse("--model", "z-image", "--negative-prompt", "blur"), "a")
+assert (kw["negative_prompt"], kw["guidance_scale"]) == ("blur", 4.0)
+kw = build_pipe_kwargs(parse("--model", "flux2-klein-4b"), "a cat")
+assert "negative_prompt" not in kw and kw["guidance_scale"] == 1.0
+kw = build_pipe_kwargs(parse("--model", "flux3-klein"), "a cat")
+assert kw == {
+    "prompt": "a cat",
+    "height": 1024,
+    "width": 1024,
+    "num_inference_steps": 16,
+}
+
+# FLUX 3 Klein loads as a modular pipeline. Build it from a local copy of the gated
+# repo's modular_model_index.json with every component faked, so no weights are
+# read: the prompt upsampler (a separate 9B model) must be left out, the VAE kept in
+# float32 as the model card loads it, and a component that fails to load must stop
+# the script rather than surface inside the first generation
+diffusers_logging.set_verbosity_error()
+FLUX3_REPO = "black-forest-labs/flux-3-image-klein"
+PUP_REPO = "black-forest-labs/flux-3-image-klein-pup"
+
+
+def index_entry(library: str, cls: str, repo: str, subfolder: str) -> list[object]:
+    spec = {
+        "pretrained_model_name_or_path": repo,
+        "revision": None,
+        "subfolder": subfolder,
+        "type_hint": [library, cls],
+        "variant": None,
+    }
+    return [library, cls, spec]
+
+
+# the repo's modular_model_index.json (snapshot 3b767ff9): the processor lives in
+# text_encoder/, the upsampler and its processor come from a second repo, and there
+# is no scheduler, guider or image_processor entry
+FLUX3_INDEX = {
+    "_blocks_class_name": "Flux3DistilledAutoBlocks",
+    "_class_name": "Flux3DistilledModularPipeline",
+    "_diffusers_version": "0.41.0.dev0",
+    "text_encoder": index_entry(
+        "transformers", "Qwen3VLForConditionalGeneration", FLUX3_REPO, "text_encoder"
+    ),
+    "tokenizer": index_entry(
+        "transformers", "Qwen3VLProcessor", FLUX3_REPO, "text_encoder"
+    ),
+    "transformer": index_entry(
+        "diffusers", "Flux3Transformer2DModel", FLUX3_REPO, "transformer"
+    ),
+    "vae": index_entry("diffusers", "AutoencoderKLFlux2", FLUX3_REPO, "vae"),
+    "prompt_upsampler": index_entry(
+        "transformers", "Qwen3_5ForConditionalGeneration", PUP_REPO, ""
+    ),
+    "prompt_upsampler_processor": index_entry(
+        "transformers", "AutoProcessor", PUP_REPO, ""
+    ),
+}
+
+
+class FakeModel(torch.nn.Linear):
+    """Stands in for a diffusers/transformers model, which reports its own dtype."""
+
+    dtype = torch.bfloat16
+
+
+def load_fake_flux3(fail: str = "") -> tuple[Any, dict[str, dict[str, Any]]]:
+    """load_pipeline on the index above; returns the pipeline and, per component
+    loaded, where it was loaded from and with which dtype."""
+    loaded: dict[str, dict[str, Any]] = {}
+
+    def fake_load(spec: ComponentSpec, **kwargs: Any) -> torch.nn.Module:
+        if spec.name == fail:
+            raise OSError("gated repo")
+        hint = spec.type_hint
+        loaded[str(spec.name)] = {
+            "repo": spec.pretrained_model_name_or_path,
+            "subfolder": spec.subfolder,
+            "class": hint.__name__ if hint is not None else None,
+            **kwargs,
+        }
+        return FakeModel(1, 1)
+
+    with tempfile.TemporaryDirectory() as repo:
+        index = Path(repo) / "modular_model_index.json"
+        index.write_text(json.dumps(FLUX3_INDEX))
+        with mock.patch.object(ComponentSpec, "load", fake_load):
+            pipe = load_pipeline("flux3-klein", repo, torch.bfloat16)
+    return pipe, loaded
+
+
+flux3, loaded = load_fake_flux3()
+assert isinstance(flux3, Flux3DistilledModularPipeline)
+# exactly the four components of the index that the blocks use, each from its own
+# subfolder with the class the index names - the processor from text_encoder/
+expected = {
+    "text_encoder": ("text_encoder", "Qwen3VLForConditionalGeneration"),
+    "tokenizer": ("text_encoder", "Qwen3VLProcessor"),
+    "transformer": ("transformer", "Flux3Transformer2DModel"),
+    "vae": ("vae", "AutoencoderKLFlux2"),
+}
+assert set(loaded) == set(expected), loaded
+for name, (subfolder, cls) in expected.items():
+    got = loaded[name]
+    assert (got["repo"], got["subfolder"], got["class"]) == (FLUX3_REPO, subfolder, cls)
+# neither upsampler entry may survive: offline it would fail, online it would fetch
+# the 18.8GB upsampler repo
+assert not any("upsampler" in name for name in flux3.components), flux3.components
+for name in flux3.component_names:
+    repo = flux3.get_component_spec(name).pretrained_model_name_or_path
+    assert repo != PUP_REPO, name
+# the index has no scheduler or image processor; the blocks create their own
+for name in ("scheduler", "image_processor"):
+    assert flux3.components[name] is not None and name not in loaded, name
+assert loaded["vae"]["dtype"] == torch.float32
+assert loaded["transformer"]["dtype"] == torch.bfloat16
+assert loaded["text_encoder"]["dtype"] == torch.bfloat16
+assert denoiser(flux3) is flux3.components["transformer"]
+try:
+    load_fake_flux3(fail="transformer")
+except SystemExit as e:
+    assert "transformer" in str(e) and "hf auth login" in str(e), e
+else:
+    raise AssertionError("a missing component was not reported")
+
+# each pipeline only receives the arguments it accepts. A modular pipeline does not
+# reject an unknown input (it warns and drops it), so its accepted inputs come from
+# its blocks rather than a __call__ signature
+for kind, preset in MODELS.items():
+    if issubclass(preset.pipeline, ModularPipeline):
+        accepted = {param.name for param in flux3.blocks.inputs} | {"output"}
+    else:
+        accepted = set(inspect.signature(preset.pipeline.__call__).parameters)
+    kw = build_pipe_kwargs(parse("--model", kind), "a cat")
+    assert set(kw) | {"generator"} <= accepted, (kind, set(kw) - accepted)
+
+# a modular pipeline returns its state, so generate_image asks for the images
+calls: list[dict[str, Any]] = []
+
+
+def fake_modular_call(self: object, **kwargs: Any) -> list[Image.Image]:
+    calls.append(kwargs)
+    return [Image.new("RGB", (16, 16))]
+
+
+with (
+    mock.patch.object(Flux3DistilledModularPipeline, "__call__", fake_modular_call),
+    contextlib.redirect_stdout(io.StringIO()),
+):
+    image, _ = generate(flux3, "a cat", parse("--model", "flux3-klein"), 7)
+assert image.size == (16, 16) and calls[0]["output"] == "images", calls
+assert isinstance(calls[0]["generator"], torch.Generator)
+assert "guidance_scale" not in calls[0], calls
+
+# --cpu-offload: a modular pipeline has no enable_model_cpu_offload and offloads
+# through the components manager it was loaded with; the others keep theirs
+mps = torch.device("mps")
+with mock.patch.object(ComponentsManager, "enable_auto_cpu_offload") as offload:
+    place_pipeline(flux3, mps, cpu_offload=True)
+offload.assert_called_once_with(device=mps)
+place_pipeline(flux3, torch.device("cpu"), cpu_offload=False)
+standard = mock.Mock()
+place_pipeline(standard, mps, cpu_offload=False)
+standard.to.assert_called_once_with(mps)
+place_pipeline(standard, mps, cpu_offload=True)
+standard.enable_model_cpu_offload.assert_called_once_with()
+
+# denoiser hands bench.py the module to hook for every pipeline, and says so when
+# there is none rather than returning something unhookable
+transformer = torch.nn.Linear(1, 1)
+fake = SimpleNamespace(components={"transformer": transformer, "vae": None})
+assert denoiser(cast(Any, fake)) is transformer
+try:
+    denoiser(cast(Any, SimpleNamespace(components={"transformer": None})))
+except RuntimeError as e:
+    assert "no transformer" in str(e), e
+else:
+    raise AssertionError("missing transformer")
+
+# the PNG metadata records only what the pipeline received
+meta = build_metadata(
+    parse("--model", "flux3-klein"), "p", "p", 1, 1.0, mps, torch.bfloat16
+)
+assert "guidance" not in meta and "negative_prompt" not in meta, meta
+meta = build_metadata(
+    parse("--model", "z-image"), "p", "p", 1, 1.0, mps, torch.bfloat16
+)
+assert (meta["guidance"], meta["negative_prompt"]) == ("4.0", ""), meta
+assert "system_prompt" not in meta, meta
+
 
 def warnings_for(prompt: str, kind: str) -> str:
     buf = io.StringIO()
@@ -98,12 +359,19 @@ assert "Korean" in warnings_for("한국 여성", "lumina2")
 assert warnings_for("한국 여성", "z-image-turbo") == ""
 assert warnings_for("a woman", "lumina2") == ""
 
+# FLUX 3 Klein runs without its prompt upsampler here, and the model card warns a
+# short prompt sent as typed gives generic output
+assert "short prompt" in warnings_for("a cute corgi puppy", "flux3-klein")
+assert warnings_for(GOOD_EXAMPLE, "flux3-klein") == ""
+assert warnings_for("a cute corgi puppy", "z-image") == ""
+
 # Z-Image-Turbo's transformer overflows to NaN in float16 on MPS (black image),
-# so it needs bfloat16 there; Lumina-2 keeps the float16 it was measured with
-mps = torch.device("mps")
-assert resolve_dtype(mps, "z-image-turbo") == torch.bfloat16
+# so it needs bfloat16 there, as do the newer models (their model cards load them
+# in bfloat16); Lumina-2 keeps the float16 it was measured with
 assert resolve_dtype(mps, "lumina2") == torch.float16
-for kind in ("lumina2", "z-image-turbo"):
+for kind in MODELS:
+    if kind != "lumina2":
+        assert resolve_dtype(mps, kind) == torch.bfloat16, kind
     assert resolve_dtype(torch.device("cuda"), kind) == torch.bfloat16
     assert resolve_dtype(torch.device("cpu"), kind) == torch.float32
 
@@ -145,6 +413,7 @@ class FakePipe:
     def __init__(self, script: list[str]) -> None:
         self.script = list(script)
         self.calls = 0
+        self.components: dict[str, object] = {}
 
     def __call__(self, **kwargs: object) -> SimpleNamespace:
         self.calls += 1
@@ -200,5 +469,26 @@ assert session("interactive", ["ok", "ok"], typed=typed) == (2, 2, [], None)
 # rest are not generated, and the exit code is the conventional 130
 assert session("batch", ["ok", "interrupt", "ok"], "-n", "3") == (2, 1, [], 130)
 assert session("batch", ["ok", "ok"], "-n", "2") == (2, 2, [], None)
+
+
+# main() loads through load_pipeline and places through place_pipeline, the same
+# path bench.py takes, for every preset
+for kind in MODELS:
+    pipe = FakePipe(["ok"])
+    with tempfile.TemporaryDirectory() as tmp:
+        sys.argv = ["generate_image.py", "--model", kind, "--device", "cpu"]
+        sys.argv += ["--prompt", GOOD_EXAMPLE, "--output", f"{tmp}/x.png"]
+        with (
+            mock.patch.object(
+                generate_image, "load_pipeline", return_value=pipe
+            ) as load,
+            mock.patch.object(generate_image, "place_pipeline") as place,
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            generate_image.main()
+        assert (Path(tmp) / "x.png").exists(), kind
+    load.assert_called_once_with(kind, MODELS[kind].repo, torch.float32)
+    place.assert_called_once_with(pipe, torch.device("cpu"), False)
+    assert pipe.calls == 1, kind
 
 print("ok")

@@ -1,4 +1,4 @@
-# Diffusers 이미지 생성 예시 (Lumina-Image-2.0 / Z-Image-Turbo)
+# Diffusers 이미지 생성 예시 (Lumina-Image-2.0 / Z-Image / FLUX klein)
 
 [Hugging Face Diffusers](https://github.com/huggingface/diffusers) 로 텍스트 프롬프트에서
 이미지를 만드는 스크립트입니다. 모델은 `--model` 옵션으로 고릅니다.
@@ -14,6 +14,26 @@
 | 메모리 | 가중치 약 10.6GB | 가중치 약 20.5GB, 실행 중 최대 약 29GB |
 | 다운로드 크기 | 약 30GB | 약 33GB |
 | 라이선스 | Apache-2.0 | Apache-2.0 |
+
+아래 세 모델은 프리셋만 추가했고 이 맥에서는 아직 돌려 보지 않았습니다. 기본 스텝과
+guidance 는 각 모델 카드의 권장값입니다.
+
+| 항목 | `z-image` | `flux2-klein-4b` | `flux3-klein` |
+| --- | --- | --- | --- |
+| Hub repo | [Tongyi-MAI/Z-Image](https://huggingface.co/Tongyi-MAI/Z-Image) | [black-forest-labs/FLUX.2-klein-4B](https://huggingface.co/black-forest-labs/FLUX.2-klein-4B) | [black-forest-labs/flux-3-image-klein](https://huggingface.co/black-forest-labs/flux-3-image-klein) |
+| 파이프라인 | `ZImagePipeline` | `Flux2KleinPipeline` | `Flux3DistilledModularPipeline` (modular) |
+| 트랜스포머 크기 | 약 6.2B (Z-Image-Turbo 의 증류 전 원본) | 약 3.9B (증류 모델) | 약 5.6B (증류 모델) |
+| 기본 스텝 / guidance | 50 / 4.0 | 4 / 1.0 | 16 / 없음 |
+| 가중치 (bf16 합계) | 약 20.3GB | 약 15.8GB | 약 20.0GB |
+| 라이선스 | Apache-2.0 | Apache-2.0 | FLUX Kommunity |
+| 받기 | 로그인 불필요 | 로그인 불필요 | Hub 로그인과 약관 동의 필요 |
+
+- **Z-Image** 의 모델 카드 권장 범위는 28–50스텝, guidance 3.0–5.0 이고 기본값은 카드의
+  예시(50, 4)입니다. CFG 를 쓰므로 스텝마다 계산이 두 배라 Turbo 보다 훨씬 느릴 것으로
+  예상합니다. 빨리 보려면 `--steps 28` 을 줍니다.
+- **FLUX.2 klein 4B** 의 guidance 1.0 은 CFG 를 끈다는 뜻입니다(증류 모델이라 1.0 보다
+  크게 줘도 무시됩니다).
+- **FLUX 3 Image Klein** 은 아래 "FLUX 3 Image Klein 을 쓸 때" 를 참고하세요.
 
 ## 설치
 
@@ -32,10 +52,19 @@ hf download Alpha-VLLM/Lumina-Image-2.0
 # Z-Image-Turbo 다운로드 (파이프라인에 필요한 파일만)
 hf download Tongyi-MAI/Z-Image-Turbo \
   --include "model_index.json" "scheduler/*" "text_encoder/*" "tokenizer/*" "transformer/*" "vae/*"
+
+# Z-Image 다운로드 (약 20GB)
+hf download Tongyi-MAI/Z-Image \
+  --include "model_index.json" "scheduler/*" "text_encoder/*" "tokenizer/*" "transformer/*" "vae/*"
+
+# FLUX.2 klein 4B 다운로드 (저장소에 단일 파일 가중치가 중복으로 있어 필요한 폴더만, 약 16GB)
+hf download black-forest-labs/FLUX.2-klein-4B \
+  --include "model_index.json" "scheduler/*" "text_encoder/*" "tokenizer/*" "transformer/*" "vae/*"
 ```
 
 모델은 `~/.cache/huggingface/hub/` 에 저장됩니다. 미리 받지 않아도 `--offline` 없이
-실행하면 자동으로 받습니다.
+실행하면 자동으로 받습니다. FLUX 3 Image Klein 은 받기 전에 로그인이 필요합니다(아래
+"FLUX 3 Image Klein 을 쓸 때" 참고).
 
 ## 실행
 
@@ -60,6 +89,16 @@ focus. {realism}"
 
 # Z-Image-Turbo 로 생성 (1024x1024, 9스텝)
 .venv/bin/python generate_image.py --model z-image-turbo --offline --prompt "$IMAGE_PROMPT"
+
+# Z-Image 로 생성 (50스텝, guidance 4.0, 네거티브 프롬프트 사용 가능)
+.venv/bin/python generate_image.py --model z-image --offline --prompt "$IMAGE_PROMPT" \
+  --negative-prompt "blurry, oversaturated, plastic skin"
+
+# FLUX.2 klein 4B 로 생성 (4스텝)
+.venv/bin/python generate_image.py --model flux2-klein-4b --offline --prompt "$IMAGE_PROMPT"
+
+# FLUX 3 Image Klein 으로 생성 (16스텝, 처음 한 번은 --offline 없이)
+.venv/bin/python generate_image.py --model flux3-klein --prompt "$IMAGE_PROMPT"
 
 # 프롬프트당 3장 (시드 42, 43, 44)
 .venv/bin/python generate_image.py --offline -n 3 --seed 42 --prompt "$IMAGE_PROMPT"
@@ -100,11 +139,12 @@ Enter 를 눌러 생성이 시작됐다면 `Ctrl+C` 로 그 이미지만 중지�
 
 | 옵션 | 기본값 | 설명 |
 | --- | --- | --- |
-| `--model` | `lumina2` | `lumina2`, `z-image-turbo`, 또는 그 모델의 repo id / 로컬 경로 (이름에 `z-image` 가 있으면 Z-Image 로 로딩) |
+| `--model` | `lumina2` | 프리셋 이름(`lumina2`, `z-image-turbo`, `z-image`, `flux2-klein-4b`, `flux3-klein`), 또는 그 모델의 repo id / 로컬 경로 (아래 설명 참고) |
 | `--prompt` | 샘플 프롬프트 | 만들 이미지 설명 (영어 권장) |
+| `--negative-prompt` | 빈 문자열 | 네거티브 프롬프트. `lumina2`, `z-image` 만 |
 | `--width` / `--height` | `1024` | 이미지 크기, 16의 배수만 가능 |
-| `--steps` | `50` / `9` | 스텝 수 (모델별 기본값) |
-| `--guidance` | `4.0` / `0.0` | 가이던스 스케일 (모델별 기본값) |
+| `--steps` | 모델별 | 스텝 수 (기본값은 위 "모델" 표) |
+| `--guidance` | 모델별 | 가이던스 스케일 (기본값은 위 "모델" 표). `flux3-klein` 은 받지 않음 |
 | `--seed` | 랜덤 | 같은 시드를 주면 같은 이미지를 다시 만듭니다 |
 | `-n` / `--count` | `1` | 프롬프트당 이미지 수 |
 | `--output` | 자동 | 저장 경로 |
@@ -114,8 +154,24 @@ Enter 를 눌러 생성이 시작됐다면 `Ctrl+C` 로 그 이미지만 중지�
 | `-i` / `--interactive` | 꺼짐 | 인터랙티브 모드 |
 | `--cpu-offload` | 꺼짐 | VRAM 부족 시 CPU 오프로드 |
 
-`--negative-prompt`, `--system-prompt`(`aesthetics` 기본 / `alignment` / `superior`),
-`--cfg-trunc-ratio` 는 Lumina 전용이며 Z-Image-Turbo 에서는 무시됩니다.
+`--system-prompt`(`aesthetics` 기본 / `alignment` / `superior`), `--cfg-trunc-ratio` 는
+Lumina 전용이며 다른 모델에서는 무시됩니다. `--negative-prompt` 는 CFG 를 쓰는 Lumina-2
+와 Z-Image 에만 전달됩니다. `flux3-klein` 에 `--guidance` 를 주면 경고만 출력하고
+무시합니다.
+
+`--model` 에 repo id 나 로컬 경로를 주면 경로 안의 모델 이름으로 프리셋을 고릅니다.
+Hub 캐시의 스냅샷 경로(`.../models--Tongyi-MAI--Z-Image/snapshots/<해시>`)도 됩니다.
+
+| 경로 안의 이름 (대소문자, `.` `_` 구분 없음) | 프리셋 |
+| --- | --- |
+| `z-image-turbo` | `z-image-turbo` |
+| `z-image` (turbo 가 아닌 것) | `z-image` |
+| `flux-2-klein` (`FLUX.2-klein-4B` 등) | `flux2-klein-4b` |
+| `flux-3-image-klein` | `flux3-klein` |
+| 그 밖 | `lumina2` |
+
+`klein-base` 가 들어간 이름(증류 전 base 체크포인트)은 50스텝에 CFG 를 쓰는 다른
+모델이라 거부합니다.
 
 ## Mac (M1 Max 32GB) 에서 쓸 때
 
@@ -132,6 +188,28 @@ Enter 를 눌러 생성이 시작됐다면 `Ctrl+C` 로 그 이미지만 중지�
 - **Lumina-2 를 빠르게 돌리려면** 스텝을 50 → 30 으로 줄이거나(시간 약 절반, 품질 저하
   미미) 해상도를 1024 → 768 로 줄입니다. 768x768 30스텝은 약 4분입니다.
 - Lumina-2 는 32GB 에서 `--cpu-offload` 가 필요 없고, 켜면 오히려 느립니다.
+- 새 프리셋(`z-image`, `flux2-klein-4b`, `flux3-klein`)도 MPS 에서 bfloat16 으로
+  돌립니다. 모델 카드가 모두 bfloat16 으로 로딩하고, 같은 계열인 Z-Image-Turbo 가
+  float16 에서 NaN 을 냈기 때문입니다.
+
+## FLUX 3 Image Klein 을 쓸 때
+
+- **받기 전에 로그인합니다.** 모델 페이지에서 약관에 동의하고 `hf auth login` 을 한 뒤,
+  처음 한 번은 `--offline` 없이 실행해 diffusers 가 컴포넌트별로 받게 합니다. 저장소에는
+  FP8, NVFP4 변형 가중치도 들어 있어 저장소를 통째로 받지 않습니다. 컴포넌트를 하나라도
+  못 받으면 생성 전에 어떤 컴포넌트인지 알리고 멈춥니다.
+- **프롬프트 업샘플러를 빼고 돌립니다.** diffusers 의 기본 파이프라인은 생성 전에 별도
+  9B 모델(`black-forest-labs/flux-3-image-klein-pup`, 18.8GB)로 프롬프트를 긴 장면
+  캡션으로 늘립니다. 20GB 모델과 함께 32GB 에 들어가지 않아, 이 스크립트는 모델 카드가
+  안내하는 대로 그 단계를 빼고 프롬프트를 그대로 넣습니다.
+- **그래서 프롬프트는 장면 전체를 문장으로 씁니다.** 모델 카드는 짧은 프롬프트를 그대로
+  보내면 평범한 결과가 나온다고 경고합니다. 위 "실행" 의 예시 프롬프트 정도 길이로 쓰고,
+  30단어보다 짧으면 스크립트가 경고합니다.
+- **메모리를 거의 다 쓸 것으로 예상합니다.** 모델 카드 기준 최대 메모리는 업샘플러를 끈
+  상태에서 31GB 입니다(B200, 1024x1024, BF16).
+- VAE 는 모델 카드대로 float32, 나머지는 bfloat16 으로 로딩합니다.
+- 이 스크립트는 text-to-image 만 합니다. 참조 이미지 편집과 bounding box 레이아웃은 쓰지
+  않습니다.
 
 ## 프롬프트 요령 (Lumina-2 기준)
 

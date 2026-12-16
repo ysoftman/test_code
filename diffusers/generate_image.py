@@ -1,4 +1,5 @@
-"""Generate an image with Lumina-Image-2.0 or Z-Image-Turbo using Hugging Face Diffusers."""
+"""Generate an image with a local text-to-image model (Lumina-Image-2.0, Z-Image,
+FLUX.2 klein, FLUX 3 Image Klein) using Hugging Face Diffusers."""
 
 import argparse
 import contextlib
@@ -13,33 +14,83 @@ from pathlib import Path
 from typing import Any, NamedTuple
 
 import torch
+from diffusers.modular_pipelines.components_manager import ComponentsManager
+from diffusers.modular_pipelines.flux3.modular_blocks_flux3_distilled import (
+    Flux3DistilledAutoBlocks,
+)
+from diffusers.modular_pipelines.flux3.modular_pipeline import (
+    Flux3DistilledModularPipeline,
+)
+from diffusers.modular_pipelines.modular_pipeline import ModularPipeline
+from diffusers.pipelines.flux2.pipeline_flux2_klein import Flux2KleinPipeline
 from diffusers.pipelines.lumina2.pipeline_lumina2 import Lumina2Pipeline
 from diffusers.pipelines.z_image.pipeline_z_image import ZImagePipeline
 from PIL import Image
 from PIL.PngImagePlugin import PngInfo
 
-Pipeline = Lumina2Pipeline | ZImagePipeline
+Pipeline = (
+    Lumina2Pipeline
+    | ZImagePipeline
+    | Flux2KleinPipeline
+    | Flux3DistilledModularPipeline
+)
 
 
 class ModelPreset(NamedTuple):
     repo: str
-    pipeline: type[Lumina2Pipeline] | type[ZImagePipeline]
+    pipeline: type[Pipeline]
     steps: int
     guidance: float
     mps_dtype: torch.dtype
 
 
-# --model presets. steps/guidance are each model's recommended defaults:
-# Z-Image-Turbo is a distilled model (9 steps = 8 transformer passes, no CFG).
+# --model presets. steps/guidance are each model card's recommended defaults.
+# Z-Image-Turbo, FLUX.2 klein and FLUX 3 Klein are step-distilled: Z-Image-Turbo's
+# 9 steps are 8 transformer passes with no CFG, FLUX.2 klein's guidance 1.0 leaves
+# CFG off, and FLUX 3 Klein's pipeline takes no guidance at all.
 MODELS = {
     "lumina2": ModelPreset(
         "Alpha-VLLM/Lumina-Image-2.0", Lumina2Pipeline, 50, 4.0, torch.float16
     ),
-    # float16 overflows to NaN in the Z-Image transformer on MPS (black image)
+    # float16 overflows to NaN in the Z-Image transformer on MPS (black image), so
+    # it and the newer models run in the bfloat16 their model cards load them in
     "z-image-turbo": ModelPreset(
         "Tongyi-MAI/Z-Image-Turbo", ZImagePipeline, 9, 0.0, torch.bfloat16
     ),
+    # the undistilled base of Z-Image-Turbo: CFG and negative prompts, and the
+    # model card recommends 28-50 steps at guidance 3.0-5.0 (its example: 50, 4)
+    "z-image": ModelPreset(
+        "Tongyi-MAI/Z-Image", ZImagePipeline, 50, 4.0, torch.bfloat16
+    ),
+    "flux2-klein-4b": ModelPreset(
+        "black-forest-labs/FLUX.2-klein-4B", Flux2KleinPipeline, 4, 1.0, torch.bfloat16
+    ),
+    # gated: accept the license on the model page and `hf auth login` first.
+    # Its guidance is never passed on (see build_pipe_kwargs)
+    "flux3-klein": ModelPreset(
+        "black-forest-labs/flux-3-image-klein",
+        Flux3DistilledModularPipeline,
+        16,
+        0.0,
+        torch.bfloat16,
+    ),
 }
+# A repo id or local path is matched to a preset by the model name in it (a Hub
+# cache snapshot keeps the repo name in a parent directory), first match wins:
+# "z-image-turbo" also contains "z-image".
+MODEL_NAMES = (
+    ("z-image-turbo", "z-image-turbo"),
+    ("z-image", "z-image"),
+    ("flux-2-klein", "flux2-klein-4b"),
+    ("flux-3-image-klein", "flux3-klein"),
+)
+# models whose pipeline has no guidance_scale input
+NO_GUIDANCE = frozenset({"flux3-klein"})
+# models whose pipeline takes a negative prompt (the others run without CFG)
+NEGATIVE_PROMPT = frozenset({"lumina2", "z-image"})
+# FLUX 3 Klein is trained on full scene captions and runs here without its prompt
+# upsampler (see load_pipeline), so a prompt shorter than this gets a warning
+FLUX3_MIN_PROMPT_WORDS = 30
 DEFAULT_OUTPUT = Path("outputs/lumina2_demo.png")
 HISTORY_FILE = Path("outputs/.prompt_history")
 DEFAULT_NEGATIVE_PROMPT = (
@@ -221,8 +272,19 @@ def resolve_model(model: str) -> tuple[str, str]:
     """Return (preset name, repo id or path) for a preset name, repo id or path."""
     if model in MODELS:
         return model, MODELS[model].repo
-    kind = "z-image-turbo" if "z-image" in model.lower() else "lumina2"
-    return kind, model
+    # "FLUX.2-klein-4B", "models--Tongyi-MAI--Z-Image" -> "flux-2-klein-4b", ...
+    name = re.sub(r"[^a-z0-9]+", "-", model.lower())
+    if "klein-base" in name:
+        # the undistilled klein checkpoints take 50 steps with CFG (FLUX 3's also
+        # a different modular pipeline), so the distilled presets would misload them
+        raise SystemExit(
+            f"[error] {model} looks like a FLUX klein base checkpoint; the presets "
+            "cover only the distilled klein models"
+        )
+    for pattern, kind in MODEL_NAMES:
+        if pattern in name:
+            return kind, model
+    return "lumina2", model
 
 
 def apply_model_defaults(args: argparse.Namespace) -> argparse.Namespace:
@@ -232,19 +294,25 @@ def apply_model_defaults(args: argparse.Namespace) -> argparse.Namespace:
         args.steps = MODELS[args.kind].steps
     if "guidance" not in args:
         args.guidance = MODELS[args.kind].guidance
+    elif args.kind in NO_GUIDANCE:
+        print(
+            c(f"[warn] {args.kind} takes no guidance - --guidance is ignored", C_YELLOW)
+        )
     return args
 
 
-def parse_args() -> argparse.Namespace:
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    """Parse argv, or sys.argv when it is None."""
     parser = argparse.ArgumentParser(
-        description="Generate an image with Lumina-Image-2.0 or Z-Image-Turbo (Hugging Face Diffusers)",
+        description="Generate an image with a local text-to-image model "
+        "(Hugging Face Diffusers)",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     parser.add_argument(
         "--model",
         default="lumina2",
         help=f"Model preset ({', '.join(MODELS)}), or a Hugging Face repo id / local "
-        "model directory of one of them (a name containing 'z-image' selects Z-Image)",
+        "model directory of one of them, recognised by the model name in it",
     )
     parser.add_argument(
         "--prompt",
@@ -259,7 +327,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--negative-prompt",
         default=None,
-        help="lumina2 only. Negative prompt (default: empty string, the official recommendation)",
+        help=f"{', '.join(sorted(NEGATIVE_PROMPT))} only. Negative prompt "
+        "(default: empty string, the official recommendation)",
     )
     parser.add_argument(
         "--system-prompt",
@@ -272,13 +341,21 @@ def parse_args() -> argparse.Namespace:
         "--steps",
         type=int,
         default=argparse.SUPPRESS,
-        help="Number of inference steps (default: lumina2 50, z-image-turbo 9)",
+        help="Number of inference steps (default: "
+        + ", ".join(f"{kind} {preset.steps}" for kind, preset in MODELS.items())
+        + ")",
     )
     parser.add_argument(
         "--guidance",
         type=float,
         default=argparse.SUPPRESS,
-        help="Guidance scale (default: lumina2 4.0, z-image-turbo 0.0)",
+        help="Guidance scale (default: "
+        + ", ".join(
+            f"{kind} {preset.guidance}"
+            for kind, preset in MODELS.items()
+            if kind not in NO_GUIDANCE
+        )
+        + f"; none for {', '.join(sorted(NO_GUIDANCE))})",
     )
     parser.add_argument(
         "--cfg-trunc-ratio", type=float, default=0.25, help="lumina2 only"
@@ -324,7 +401,7 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Keep the pipeline loaded and accept prompts repeatedly from stdin",
     )
-    return parser.parse_args()
+    return parser.parse_args(argv)
 
 
 def timestamp() -> str:
@@ -349,6 +426,15 @@ def warn_prompt(prompt: str, kind: str) -> None:
                 "[warn] Korean text in prompt. Lumina-2 was captioned in English and "
                 "Chinese only, so Korean conditions the model far more weakly - "
                 "an English prompt gives noticeably better results.",
+                C_YELLOW,
+            )
+        )
+    if kind == "flux3-klein" and len(prompt.split()) < FLUX3_MIN_PROMPT_WORDS:
+        print(
+            c(
+                "[warn] short prompt. FLUX 3 Klein is trained on full scene captions "
+                "and runs here without its prompt upsampler, so a short prompt gives "
+                "generic output - describe the whole scene in sentences.",
                 C_YELLOW,
             )
         )
@@ -387,21 +473,22 @@ def build_metadata(
     device: torch.device,
     dtype: torch.dtype,
 ) -> dict[str, str]:
-    lumina_only = {}
+    # record only what the pipeline actually received (see build_pipe_kwargs)
+    model_only: dict[str, str] = {}
+    if args.kind in NEGATIVE_PROMPT:
+        model_only["negative_prompt"] = resolve_negative_prompt(args)
     if args.kind == "lumina2":
-        lumina_only = {
-            "negative_prompt": resolve_negative_prompt(args),
-            "system_prompt": resolve_system_prompt(args),
-            "cfg_trunc_ratio": str(args.cfg_trunc_ratio),
-        }
+        model_only["system_prompt"] = resolve_system_prompt(args)
+        model_only["cfg_trunc_ratio"] = str(args.cfg_trunc_ratio)
+    guidance = {} if args.kind in NO_GUIDANCE else {"guidance": str(args.guidance)}
     return {
         "model": args.model,
         "prompt": expanded_prompt,
         "prompt_raw": raw_prompt,
-        **lumina_only,
+        **model_only,
         "seed": str(seed),
         "steps": str(args.steps),
-        "guidance": str(args.guidance),
+        **guidance,
         "width": str(args.width),
         "height": str(args.height),
         "device": str(device),
@@ -418,16 +505,83 @@ def build_pipe_kwargs(args: argparse.Namespace, prompt: str) -> dict[str, Any]:
         "height": args.height,
         "width": args.width,
         "num_inference_steps": args.steps,
-        "guidance_scale": args.guidance,
     }
+    # a modular pipeline only warns about an input it does not take, so leave out
+    # what it would silently ignore
+    if args.kind not in NO_GUIDANCE:
+        kwargs["guidance_scale"] = args.guidance
+    if args.kind in NEGATIVE_PROMPT:
+        kwargs["negative_prompt"] = resolve_negative_prompt(args)
     if args.kind == "lumina2":
         kwargs.update(
-            negative_prompt=resolve_negative_prompt(args),
             system_prompt=resolve_system_prompt(args),
             cfg_trunc_ratio=args.cfg_trunc_ratio,
             cfg_normalization=True,
         )
     return kwargs
+
+
+def load_pipeline(kind: str, model: str, dtype: torch.dtype) -> Pipeline:
+    """Load a preset's pipeline from a repo id or local path. It stays where it was
+    loaded; place_pipeline moves it to the device."""
+    pipeline = MODELS[kind].pipeline
+    if not issubclass(pipeline, ModularPipeline):
+        return pipeline.from_pretrained(model, torch_dtype=dtype)
+    # FLUX 3 ships only as a modular pipeline, and its default blocks run a prompt
+    # upsampler first: a separate 9B model (18.8GB) that does not fit next to the
+    # 20GB model in 32GB. Drop that step and encode the prompt as given, as the
+    # model card does for prompts that already are full captions.
+    blocks = Flux3DistilledAutoBlocks()
+    blocks.sub_blocks.pop("prompt_upsampler")
+    pipe = Flux3DistilledModularPipeline(
+        blocks=blocks,
+        pretrained_model_name_or_path=model,
+        # a modular pipeline has no enable_model_cpu_offload; place_pipeline
+        # offloads through this instead
+        components_manager=ComponentsManager(),
+    )
+    # the model card loads the VAE in float32
+    pipe.load_components(dtype={"vae": torch.float32, "default": dtype})
+    # load_components only logs a warning for a component it cannot load (no
+    # access to the gated repo, files not downloaded), so stop here rather than
+    # inside the first generation
+    missing = [
+        name
+        for name in pipe.pretrained_component_names
+        if pipe.components.get(name) is None
+    ]
+    if missing:
+        raise SystemExit(
+            f"[error] could not load {', '.join(missing)} from {model}. FLUX 3 Image "
+            "Klein is gated: accept its license on the model page, run `hf auth "
+            "login` and download it (see the warnings above for each component)"
+        )
+    return pipe
+
+
+def place_pipeline(pipe: Pipeline, device: torch.device, cpu_offload: bool) -> None:
+    """Move the pipeline to the device, or offload its models to the CPU."""
+    if not cpu_offload:
+        pipe.to(device)
+    elif isinstance(pipe, ModularPipeline):
+        # moves each model to the device for its forward pass, like
+        # enable_model_cpu_offload does for a standard pipeline
+        manager = pipe._components_manager
+        if manager is None:
+            raise RuntimeError("modular pipeline was loaded without a manager")
+        manager.enable_auto_cpu_offload(device=device)
+    else:
+        pipe.enable_model_cpu_offload()
+
+
+def denoiser(pipe: Pipeline) -> torch.nn.Module:
+    """The denoising transformer. Lumina-2 calls it twice per step (CFG as a second
+    pass) for the first --cfg-trunc-ratio of the steps; the others once per step,
+    Z-Image with CFG batched into that one call."""
+    module = pipe.components.get("transformer")
+    if isinstance(module, torch.nn.Module):
+        return module
+    raise RuntimeError(f"{type(pipe).__name__} has no transformer loaded")
 
 
 def generate_image(
@@ -437,9 +591,14 @@ def generate_image(
     seed: int,
 ) -> tuple[Image.Image, float]:
     generator = torch.Generator("cpu").manual_seed(seed)
+    kwargs = build_pipe_kwargs(args, prompt)
     with contextlib.redirect_stdout(io.StringIO()):
         t1 = time.perf_counter()
-        image = pipe(**build_pipe_kwargs(args, prompt), generator=generator).images[0]
+        if isinstance(pipe, ModularPipeline):
+            # a modular pipeline returns its state; output= picks one value of it
+            image = pipe(**kwargs, generator=generator, output="images")[0]
+        else:
+            image = pipe(**kwargs, generator=generator).images[0]
     gen_time = time.perf_counter() - t1
     return image, gen_time
 
@@ -629,15 +788,12 @@ def main() -> None:
         os.environ["HF_HUB_OFFLINE"] = "1"
 
     t0 = time.perf_counter()
-    pipe = MODELS[args.kind].pipeline.from_pretrained(args.model, torch_dtype=dtype)
+    pipe = load_pipeline(args.kind, args.model, dtype)
     load_time = time.perf_counter() - t0
     print(f"[info] loaded pipeline in {load_time:.1f}s")
     print(f"[info] components: {list(pipe.components.keys())}")
 
-    if args.cpu_offload:
-        pipe.enable_model_cpu_offload()
-    else:
-        pipe.to(device)
+    place_pipeline(pipe, device, args.cpu_offload)
 
     if args.interactive:
         run_interactive(pipe, args, device, dtype)
