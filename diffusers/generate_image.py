@@ -4,6 +4,7 @@ FLUX.2 klein, FLUX 3 Image Klein) using Hugging Face Diffusers."""
 import argparse
 import contextlib
 import io
+import os
 import random
 import re
 import sys
@@ -521,12 +522,25 @@ def build_pipe_kwargs(args: argparse.Namespace, prompt: str) -> dict[str, Any]:
     return kwargs
 
 
+def hub_offline() -> bool:
+    """Whether HF_HUB_OFFLINE is set in the environment, read now: huggingface_hub
+    reads it only once, at import."""
+    value = os.environ.get("HF_HUB_OFFLINE", "").strip().lower()
+    return value in {"1", "on", "yes", "true"}
+
+
 def load_pipeline(kind: str, model: str, dtype: torch.dtype) -> Pipeline:
     """Load a preset's pipeline from a repo id or local path. It stays where it was
     loaded; place_pipeline moves it to the device."""
     pipeline = MODELS[kind].pipeline
+    # --offline sets HF_HUB_OFFLINE after huggingface_hub has read it, and a modular
+    # pipeline, which loads each component from the repo id itself, asks the Hub for
+    # a sharded model's file list even when it was set in time - so pass it on
+    offline = hub_offline()
     if not issubclass(pipeline, ModularPipeline):
-        return pipeline.from_pretrained(model, torch_dtype=dtype)
+        return pipeline.from_pretrained(
+            model, torch_dtype=dtype, local_files_only=offline
+        )
     # FLUX 3 ships only as a modular pipeline, and its default blocks run a prompt
     # upsampler first: a separate 9B model (18.8GB) that does not fit next to the
     # 20GB model in 32GB. Drop that step and encode the prompt as given, as the
@@ -539,12 +553,14 @@ def load_pipeline(kind: str, model: str, dtype: torch.dtype) -> Pipeline:
         # a modular pipeline has no enable_model_cpu_offload; place_pipeline
         # offloads through this instead
         components_manager=ComponentsManager(),
+        local_files_only=offline,
     )
     # the model card loads the VAE in float32
-    pipe.load_components(dtype={"vae": torch.float32, "default": dtype})
-    # load_components only logs a warning for a component it cannot load (no
-    # access to the gated repo, files not downloaded), so stop here rather than
-    # inside the first generation
+    pipe.load_components(
+        dtype={"vae": torch.float32, "default": dtype}, local_files_only=offline
+    )
+    # load_components only logs a warning for a component it cannot load, so stop
+    # here rather than inside the first generation
     missing = [
         name
         for name in pipe.pretrained_component_names
@@ -552,9 +568,9 @@ def load_pipeline(kind: str, model: str, dtype: torch.dtype) -> Pipeline:
     ]
     if missing:
         raise SystemExit(
-            f"[error] could not load {', '.join(missing)} from {model}. FLUX 3 Image "
-            "Klein is gated: accept its license on the model page, run `hf auth "
-            "login` and download it (see the warnings above for each component)"
+            f"[error] could not load {', '.join(missing)} from {model} - the warning "
+            "above for each one has the cause. FLUX 3 Image Klein is gated: its "
+            "files need the license accepted on the model page and `hf auth login`"
         )
     return pipe
 
@@ -783,8 +799,6 @@ def main() -> None:
         raise SystemExit("[error] --count must be >= 1")
 
     if args.offline:
-        import os
-
         os.environ["HF_HUB_OFFLINE"] = "1"
 
     t0 = time.perf_counter()

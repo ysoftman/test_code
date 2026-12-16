@@ -5,6 +5,7 @@ import contextlib
 import inspect
 import io
 import json
+import os
 import sys
 import tempfile
 from pathlib import Path
@@ -221,9 +222,11 @@ class FakeModel(torch.nn.Linear):
     dtype = torch.bfloat16
 
 
-def load_fake_flux3(fail: str = "") -> tuple[Any, dict[str, dict[str, Any]]]:
-    """load_pipeline on the index above; returns the pipeline and, per component
-    loaded, where it was loaded from and with which dtype."""
+def load_fake_flux3(
+    fail: str = "", offline: bool = False
+) -> tuple[Any, dict[str, dict[str, Any]]]:
+    """load_pipeline on the index above, with HF_HUB_OFFLINE set or not; returns the
+    pipeline and, per component loaded, where it was loaded from and how."""
     loaded: dict[str, dict[str, Any]] = {}
 
     def fake_load(spec: ComponentSpec, **kwargs: Any) -> torch.nn.Module:
@@ -238,11 +241,14 @@ def load_fake_flux3(fail: str = "") -> tuple[Any, dict[str, dict[str, Any]]]:
         }
         return FakeModel(1, 1)
 
-    with tempfile.TemporaryDirectory() as repo:
+    with (
+        tempfile.TemporaryDirectory() as repo,
+        mock.patch.dict(os.environ, {"HF_HUB_OFFLINE": "1" if offline else ""}),
+        mock.patch.object(ComponentSpec, "load", fake_load),
+    ):
         index = Path(repo) / "modular_model_index.json"
         index.write_text(json.dumps(FLUX3_INDEX))
-        with mock.patch.object(ComponentSpec, "load", fake_load):
-            pipe = load_pipeline("flux3-klein", repo, torch.bfloat16)
+        pipe = load_pipeline("flux3-klein", repo, torch.bfloat16)
     return pipe, loaded
 
 
@@ -272,11 +278,34 @@ for name in ("scheduler", "image_processor"):
 assert loaded["vae"]["dtype"] == torch.float32
 assert loaded["transformer"]["dtype"] == torch.bfloat16
 assert loaded["text_encoder"]["dtype"] == torch.bfloat16
+assert all(got["local_files_only"] is False for got in loaded.values()), loaded
+# with HF_HUB_OFFLINE set, every component is loaded with local_files_only: without
+# it diffusers asks the Hub for the sharded transformer's file list and fails
+_, offline_loaded = load_fake_flux3(offline=True)
+assert set(offline_loaded) == set(expected), offline_loaded
+assert all(got["local_files_only"] is True for got in offline_loaded.values())
 assert denoiser(flux3) is flux3.components["transformer"]
+
+# the standard pipelines get local_files_only too: huggingface_hub reads
+# HF_HUB_OFFLINE once at import, before --offline sets it
+for kind, preset in MODELS.items():
+    if issubclass(preset.pipeline, ModularPipeline):
+        continue
+    for offline in (False, True):
+        with (
+            mock.patch.dict(os.environ, {"HF_HUB_OFFLINE": "1" if offline else ""}),
+            mock.patch.object(preset.pipeline, "from_pretrained") as from_pretrained,
+        ):
+            load_pipeline(kind, preset.repo, torch.bfloat16)
+        from_pretrained.assert_called_once_with(
+            preset.repo, torch_dtype=torch.bfloat16, local_files_only=offline
+        )
+# a component that fails to load is named, and the message points at the warning
+# that has the cause instead of guessing one
 try:
     load_fake_flux3(fail="transformer")
 except SystemExit as e:
-    assert "transformer" in str(e) and "hf auth login" in str(e), e
+    assert "transformer" in str(e) and "warning above" in str(e), e
 else:
     raise AssertionError("a missing component was not reported")
 
