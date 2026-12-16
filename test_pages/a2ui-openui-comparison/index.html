@@ -1484,7 +1484,9 @@
           } catch {}
         });
 
-        // 지금 읽는 절을 navbar 에 표시
+        // 지금 읽는 절을 navbar 에 표시한다. 기준선(화면 위에서 30%)을 지난 마지막 절이 지금 읽는 절이다.
+        // 페이지 끝이 가까워지면 기준선을 화면 아래쪽으로 내린다. 뒤쪽 절은 끝까지 스크롤해도
+        // 화면 위쪽에 닿지 못해, 기준선이 그대로면 영영 표시되지 않는다
         const nav = document.querySelector(".section-nav");
         const links = new Map(
           [...nav.querySelectorAll("a")].map((a) => [
@@ -1492,20 +1494,54 @@
             a,
           ]),
         );
-        const spy = new IntersectionObserver(
-          (entries) => {
-            for (const e of entries) {
-              if (!e.isIntersecting) continue;
-              const a = links.get(e.target.id);
-              if (!a) continue;
-              for (const l of links.values()) l.removeAttribute("aria-current");
-              a.setAttribute("aria-current", "true");
-              nav.scrollLeft = a.offsetLeft - nav.offsetLeft - 16;
-            }
-          },
-          { rootMargin: "-25% 0px -70% 0px" },
+        const sections = [...links.keys()].map((id) =>
+          document.getElementById(id),
         );
-        for (const id of links.keys()) spy.observe(document.getElementById(id));
+        // 링크로 이동한 절. 짧은 절이나 뒤쪽 절은 이동해도 기준선으로는 고를 수 없으므로,
+        // 사용자가 직접 스크롤하기 전까지는 이동한 절을 그대로 표시한다
+        let pinned = null;
+        let current = null;
+        const spy = () => {
+          const rest =
+            document.documentElement.scrollHeight - scrollY - innerHeight;
+          const line = Math.max(innerHeight * 0.3, innerHeight - rest);
+          let cur = pinned;
+          if (!cur) {
+            for (const s of sections) {
+              if (s.getBoundingClientRect().top <= line) cur = s;
+            }
+          }
+          if (cur === current) return;
+          current = cur;
+          for (const a of links.values()) a.removeAttribute("aria-current");
+          if (!cur) return;
+          const a = links.get(cur.id);
+          a.setAttribute("aria-current", "true");
+          nav.scrollLeft = a.offsetLeft - nav.offsetLeft - 16;
+        };
+        document.addEventListener("click", (e) => {
+          const a = e.target.closest('a[href^="#"]');
+          if (!a) return;
+          const id = a.getAttribute("href").slice(1);
+          pinned = sections.find((s) => s.id === id) ?? null;
+          spy();
+        });
+        // 사용자가 직접 움직이면 다시 기준선으로 고른다
+        const unpin = () => {
+          pinned = null;
+        };
+        for (const type of ["wheel", "keydown", "pointerdown"]) {
+          addEventListener(type, unpin, { passive: true });
+        }
+        // 브라우저의 뒤로 · 앞으로 가기는 이동 전 스크롤 위치로 돌아간다
+        addEventListener("hashchange", () => {
+          if (location.hash.slice(1) === pinned?.id) return;
+          unpin();
+          spy();
+        });
+        addEventListener("scroll", spy, { passive: true });
+        addEventListener("resize", spy);
+        spy();
       })();
     </script>
 
