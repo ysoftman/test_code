@@ -1,22 +1,32 @@
 # Diffusers 이미지 생성 예시 (Lumina-Image-2.0 / Z-Image / FLUX klein)
 
 [Hugging Face Diffusers](https://github.com/huggingface/diffusers) 로 텍스트 프롬프트에서
-이미지를 만드는 스크립트입니다. 모델은 `--model` 옵션으로 고릅니다.
+이미지를 만드는 스크립트입니다. 모델은 `--model` 옵션으로 고릅니다. 이 맥에서 결과가
+가장 좋았던 Qwen-Image-2.1-Turbo 는 diffusers 가 아니라 mflux 로 돌립니다(아래
+"Qwen-Image-2.1-Turbo (mflux)" 참고).
 
 ## 모델
 
-| 항목 | `lumina2` (기본) | `z-image-turbo` |
-| --- | --- | --- |
-| Hub repo | [Alpha-VLLM/Lumina-Image-2.0](https://huggingface.co/Alpha-VLLM/Lumina-Image-2.0) | [Tongyi-MAI/Z-Image-Turbo](https://huggingface.co/Tongyi-MAI/Z-Image-Turbo) |
-| 트랜스포머 크기 | 약 2.6B | 약 6.2B (적은 스텝용 증류 모델) |
-| 기본 스텝 / guidance | 50 / 4.0 | 9 / 0.0 |
-| 한 장 생성 (M1 Max, 1024x1024) | 약 12분 | 약 3분 |
-| 메모리 | 가중치 약 10.6GB | 가중치 약 20.5GB, 실행 중 최대 약 29GB |
-| 다운로드 크기 | 약 30GB | 약 33GB |
-| 라이선스 | Apache-2.0 | Apache-2.0 |
+| 항목 | `lumina2` (기본) | `z-image-turbo` | Qwen-Image-2.1-Turbo (mflux) |
+| --- | --- | --- | --- |
+| Hub repo | [Alpha-VLLM/Lumina-Image-2.0](https://huggingface.co/Alpha-VLLM/Lumina-Image-2.0) | [Tongyi-MAI/Z-Image-Turbo](https://huggingface.co/Tongyi-MAI/Z-Image-Turbo) | [OsaurusAI/Qwen-Image-2.1-Turbo-mflux-4bit](https://huggingface.co/OsaurusAI/Qwen-Image-2.1-Turbo-mflux-4bit) (4-bit MLX 팩) |
+| 트랜스포머 크기 | 약 2.6B | 약 6.2B (적은 스텝용 증류 모델) | 약 7.1B (텍스트 인코더 Qwen3-VL 약 8.8B) |
+| 기본 스텝 / guidance | 50 / 4.0 | 9 / 0.0 | 8 / 1.0 |
+| 한 장 생성 (M1 Max, 1024x1024) | 4분 42초 | 3분 6초 | 2분 53초 (로딩 포함) |
+| 메모리 | 가중치 9.89GiB, 실행 중 최대 19.41GiB | 가중치 19.11GiB, 실행 중 최대 27.36GiB | 파일 9.9GiB(약 10.6GB), 실행 중 최대 24.23GiB |
+| 다운로드 크기 | 약 30GB | 약 33GB | 약 10.6GB |
+| 라이선스 | Apache-2.0 | Apache-2.0 | Qwen Research (연구 · 평가용) |
 
-아래 세 모델은 프리셋만 추가했고 이 맥에서는 아직 돌려 보지 않았습니다. 기본 스텝과
-guidance 는 각 모델 카드의 권장값입니다.
+표의 시간과 메모리는 2026-12-16 에 이 맥(M1 Max 32GB, torch 2.15.0 · diffusers 0.43.0,
+Qwen 은 mflux 0.24.0)에서 `bench.py` 로 잰 값입니다. 1024x1024, 시드 42, 시험 프롬프트
+3장 중 첫 장을 뺀 중앙값이고, GiB 는 2^30 바이트입니다. 결과 이미지와 다른 모델과의
+비교는 [Local Image Model Comparison](https://ysoftman.github.io/test_code/local-image-model-comparison/) 에 있습니다.
+
+Qwen-Image-2.1-Turbo 는 `--model` 프리셋이 아닙니다. `generate_image.py` 가 아니라 mflux 로
+실행하므로 아래 "Qwen-Image-2.1-Turbo (mflux)" 를 참고하세요.
+
+아래 세 모델도 위 표와 같은 조건으로 실측했습니다. 기본 스텝과 guidance 는 각 모델
+카드의 권장값입니다.
 
 | 항목 | `z-image` | `flux2-klein-4b` | `flux3-klein` |
 | --- | --- | --- | --- |
@@ -24,13 +34,17 @@ guidance 는 각 모델 카드의 권장값입니다.
 | 파이프라인 | `ZImagePipeline` | `Flux2KleinPipeline` | `Flux3DistilledModularPipeline` (modular) |
 | 트랜스포머 크기 | 약 6.2B (Z-Image-Turbo 의 증류 전 원본) | 약 3.9B (증류 모델) | 약 5.6B (증류 모델) |
 | 기본 스텝 / guidance | 50 / 4.0 | 4 / 1.0 | 16 / 없음 |
+| 한 장 생성 (M1 Max, 1024x1024) | 30분 37초 | 1분 23초 | 4분 37초 |
+| 스텝당 시간 | 36.0초 | 11.56초 | 13.59초 |
 | 가중치 (bf16 합계) | 약 20.3GB | 약 15.8GB | 약 20.0GB |
+| 실행 중 최대 메모리 / 스왑 증가 | 28.07GiB / +9.57GiB | 22.47GiB / +4.83GiB | 30.41GiB / +10.41GiB |
 | 라이선스 | Apache-2.0 | Apache-2.0 | FLUX Kommunity |
 | 받기 | 로그인 불필요 | 로그인 불필요 | Hub 로그인과 약관 동의 필요 |
 
 - **Z-Image** 의 모델 카드 권장 범위는 28–50스텝, guidance 3.0–5.0 이고 기본값은 카드의
-  예시(50, 4)입니다. CFG 를 쓰므로 스텝마다 계산이 두 배라 Turbo 보다 훨씬 느릴 것으로
-  예상합니다. 빨리 보려면 `--steps 28` 을 줍니다.
+  예시(50, 4)입니다. CFG 를 쓰므로 스텝마다 계산이 두 배라 Turbo 보다 훨씬 느립니다. 이
+  맥에서 스텝당 36.0초로 Z-Image-Turbo(18.07초)의 두 배였고, 50스텝 한 장이 30분 37초
+  걸렸습니다. 빨리 보려면 `--steps 28` 을 줍니다.
 - **FLUX.2 klein 4B** 의 guidance 1.0 은 CFG 를 끈다는 뜻입니다(증류 모델이라 1.0 보다
   크게 줘도 무시됩니다).
 - **FLUX 3 Image Klein** 은 아래 "FLUX 3 Image Klein 을 쓸 때" 를 참고하세요.
@@ -175,18 +189,21 @@ Hub 캐시의 스냅샷 경로(`.../models--Tongyi-MAI--Z-Image/snapshots/<해�
 
 ## Mac (M1 Max 32GB) 에서 쓸 때
 
+수치는 위 "모델" 표와 같은 조건에서 잰 값입니다.
+
 | 항목 | Lumina-2 | Z-Image-Turbo |
 | --- | --- | --- |
-| 로딩 | 약 30초 | 약 25초 |
-| 스텝당 시간 (1024x1024) | 약 15초 | 약 19초 |
+| 로딩 | 17.4초 | 44.27초 |
+| 스텝당 시간 (1024x1024) | 5.61초 | 18.07초 |
 | dtype (자동 선택) | float16 | bfloat16 |
 
-- **Z-Image-Turbo 는 메모리를 거의 다 씁니다.** 생성 중 스왑이 약 11GB 늘었습니다.
+- **Z-Image-Turbo 는 메모리를 거의 다 씁니다.** 실행 중 최대 메모리가 27.36GiB 였고
+  스왑이 4.17GiB 늘었습니다.
   다른 앱이 떠 있으면 훨씬 느려지므로 가능한 한 닫고 실행합니다.
 - **Z-Image-Turbo 는 float16 으로 돌리면 검은 이미지가 나옵니다.** 트랜스포머가 첫
   스텝부터 NaN 을 내기 때문이며, 그래서 MPS 에서는 bfloat16 을 씁니다.
 - **Lumina-2 를 빠르게 돌리려면** 스텝을 50 → 30 으로 줄이거나(시간 약 절반, 품질 저하
-  미미) 해상도를 1024 → 768 로 줄입니다. 768x768 30스텝은 약 4분입니다.
+  미미) 해상도를 1024 → 768 로 줄입니다.
 - Lumina-2 는 32GB 에서 `--cpu-offload` 가 필요 없고, 켜면 오히려 느립니다.
 - 새 프리셋(`z-image`, `flux2-klein-4b`, `flux3-klein`)도 MPS 에서 bfloat16 으로
   돌립니다. 모델 카드가 모두 bfloat16 으로 로딩하고, 같은 계열인 Z-Image-Turbo 가
@@ -205,11 +222,78 @@ Hub 캐시의 스냅샷 경로(`.../models--Tongyi-MAI--Z-Image/snapshots/<해�
 - **그래서 프롬프트는 장면 전체를 문장으로 씁니다.** 모델 카드는 짧은 프롬프트를 그대로
   보내면 평범한 결과가 나온다고 경고합니다. 위 "실행" 의 예시 프롬프트 정도 길이로 쓰고,
   30단어보다 짧으면 스크립트가 경고합니다.
-- **메모리를 거의 다 쓸 것으로 예상합니다.** 모델 카드 기준 최대 메모리는 업샘플러를 끈
-  상태에서 31GB 입니다(B200, 1024x1024, BF16).
+- **메모리를 거의 다 씁니다.** 이 맥에서 실행 중 최대 메모리가 30.41GiB 였고 스왑이
+  10.41GiB 늘었습니다(1024x1024). 다른 앱은 닫고 실행합니다. 모델 카드 기준 최대 메모리는
+  업샘플러를 끈 상태에서 31GB 입니다(B200, 1024x1024, BF16).
 - VAE 는 모델 카드대로 float32, 나머지는 bfloat16 으로 로딩합니다.
 - 이 스크립트는 text-to-image 만 합니다. 참조 이미지 편집과 bounding box 레이아웃은 쓰지
   않습니다.
+
+## Qwen-Image-2.1-Turbo (mflux)
+
+이 맥(M1 Max 32GB)에서 잰 모델 중 추천 1순위입니다. 세 가지 시험 프롬프트를 가장 정확하게
+그렸고 Z-Image-Turbo 보다 빠릅니다. 측정과 비교는
+[Local Image Model Comparison](https://ysoftman.github.io/test_code/local-image-model-comparison/)
+페이지에 있습니다.
+
+- **`generate_image.py` 가 아니라 mflux 로 돌립니다.** bf16 가중치가 31.7GB 라 diffusers
+  로는 32GB 맥에 들어가지 않습니다. 그래서 Apple Silicon 용 MLX 도구인
+  [mflux](https://github.com/mflux-community/mflux) 와, 트랜스포머와 텍스트 인코더를 미리
+  4-bit 로 양자화해 둔 팩(파일 약 10.6GB)을 씁니다. 팩이 이미 4-bit 라 `--quantize` 는
+  주지 않습니다.
+- **라이선스는 Qwen Research License 입니다.** 연구 · 평가 목적으로만 쓸 수 있고, 상업
+  이용에는 별도 라이선스가 필요합니다. 상업 이용까지 생각하면 Apache-2.0 인 Z-Image-Turbo
+  나 FLUX.2 klein 4B 를 씁니다.
+
+```bash
+# mflux 설치 (확인한 버전 0.24.0, 실행 파일은 ~/.local/bin/ 에 생김)
+uv tool install mflux==0.24.0
+
+# 4-bit 팩 다운로드 (약 10.6GB, ~/.cache/huggingface/hub/ 에 저장)
+hf download OsaurusAI/Qwen-Image-2.1-Turbo-mflux-4bit
+
+# 예시 프롬프트: 간판 글씨가 들어간 장면 (mflux 는 {realism} 같은 마커를 바꾸지 않음)
+QWEN_PROMPT='A photograph of a hand-painted wooden sign hanging outside a small bakery on a sunny morning. The sign reads "FRESH BREAD DAILY" in large cream letters on a dark green background, with "Open 7am - 3pm" in smaller letters underneath. Red brick wall behind it, a potted plant at the bottom edge of the frame.'
+
+# Qwen-Image-2.1-Turbo 로 생성 (1024x1024, 8스텝, 로컬 캐시만 사용)
+# --base-model: 서드파티 팩이라 어떤 내장 모델 기반인지 알려 줌
+# --guidance 1.0: turbo 스케줄러는 정확히 1 이어야 함
+HF_HUB_OFFLINE=1 ~/.local/bin/mflux-generate-qwen-2.1 \
+  --model OsaurusAI/Qwen-Image-2.1-Turbo-mflux-4bit --base-model qwen-image-2.1-turbo \
+  --prompt "$QWEN_PROMPT" --steps 8 --guidance 1.0 --seed 42 \
+  --width 1024 --height 1024 --output "outputs/qwen-image-2.1-turbo_{seed}.png" --make-conf
+```
+
+- `HF_HUB_OFFLINE=1` 은 네트워크 없이 로컬 캐시만 쓰게 합니다. 팩을 미리 받아 두었을 때
+  붙입니다.
+- `--output` 의 `{seed}` 는 시드 값으로 바뀝니다. 같은 이름의 파일이 있으면 덮어쓰지 않고
+  `_1` 을 붙이고, 저장 폴더가 없으면 만듭니다.
+- `--make-conf` 는 생성 설정을 `<출력 파일 이름>.metadata.json` 으로 따로 저장합니다.
+  `-C <그 파일>` 로 같은 설정을 다시 불러올 수 있습니다.
+- **프롬프트 변수가 비어 있지 않은지 확인합니다.** 새 터미널에서 `QWEN_PROMPT` 를 정의하지
+  않고 실행하면 빈 프롬프트가 넘어가는데, mflux 는 `--prompt` 가 아예 없을 때만 막고 빈
+  문자열은 그대로 받아 엉뚱한 그림을 그립니다. `generate_image.py` 는 빈 `--prompt` 를
+  거부합니다.
+- 위 "실행" 의 `$IMAGE_PROMPT` 를 넘기면 `{realism}` 이 바뀌지 않고 글자 그대로
+  들어갑니다. 마커를 지우거나 그 자리에 문장을 직접 씁니다.
+
+자주 쓸 만한 옵션(전체 목록은 `~/.local/bin/mflux-generate-qwen-2.1 --help`):
+
+| 옵션 | 설명 |
+| --- | --- |
+| `--seed 42 43 44` | 시드를 여러 개 주면 모델을 한 번만 로딩하고 시드마다 한 장씩 만듭니다. 파일 이름은 `--output` 의 `{seed}` 로 구분됩니다 |
+| `--low-ram` | 메모리를 덜 쓰는 모드입니다. 대신 느려질 수 있습니다 |
+| `--prompt-file <파일>` | 프롬프트를 파일에서 읽습니다. 장마다 다시 읽으므로 여러 시드를 돌리는 중에 고치면 다음 장부터 반영됩니다 |
+
+이 맥에서 잰 값입니다(위 "모델" 표와 같은 측정 조건, 8스텝).
+
+| 항목 | 값 |
+| --- | --- |
+| 한 장 | 2분 53초 (프로세스 시작과 로딩 포함) |
+| mflux 가 기록한 생성 시간 | 2분 36초 (디노이즈와 VAE 디코드, 텍스트 인코딩 제외) |
+| 스텝당 | 19.43초 |
+| 최대 메모리 | 24.23GiB |
+| 스왑 증가 | 4.2GiB |
 
 ## 프롬프트 요령 (Lumina-2 기준)
 
