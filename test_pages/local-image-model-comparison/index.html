@@ -1,0 +1,3069 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Local Image Model Comparison</title>
+    <script>
+      (() => {
+        let saved = null;
+        try {
+          saved = localStorage.getItem("theme");
+        } catch {}
+        const os = matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.dataset.theme =
+          saved || (os ? "dark" : "light");
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;800&display=swap"
+    />
+    <link rel="stylesheet" href="../common/doc.css" />
+    <style>
+      :root {
+        --series-gen: #2a78d6;
+        --series-te: #eb6834;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          --series-gen: #3987e5;
+          --series-te: #d95926;
+        }
+      }
+      :root[data-theme="dark"] {
+        --series-gen: #3987e5;
+        --series-te: #d95926;
+      }
+
+      .legend .legend-note {
+        color: var(--muted);
+      }
+      .blabel .chip {
+        margin-left: 8px;
+      }
+
+      .matrix {
+        min-width: 1400px;
+        font-size: 13.5px;
+      }
+      .matrix th,
+      .matrix td {
+        padding-inline: 10px;
+      }
+      .matrix tbody th,
+      .plain tbody th {
+        white-space: nowrap;
+      }
+      .matrix tbody th a,
+      .plain tbody th a {
+        color: inherit;
+        text-decoration: none;
+        font-family: var(--f-display);
+        font-weight: 800;
+      }
+      .matrix tbody th a:hover,
+      .plain tbody th a:hover {
+        text-decoration: underline;
+      }
+      .matrix td,
+      .plain td {
+        color: var(--ink-2);
+      }
+      .matrix td.num,
+      .plain td.num {
+        text-align: left;
+        color: var(--ink);
+        font-weight: 600;
+      }
+      /* 숫자 칸의 한글 보충 설명은 고정폭 글꼴이면 자간이 벌어져 본문 글꼴로 쓴다 */
+      .matrix td.num small,
+      .plain td.num small {
+        font-family: var(--f-body);
+      }
+      .matrix td code {
+        font-size: 12px;
+      }
+      .matrix small,
+      .plain small {
+        display: block;
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 400;
+        line-height: 1.5;
+      }
+      .plain {
+        font-size: 13.5px;
+      }
+      /* 추천 순위 표: 순위 숫자만 크게 */
+      .rank {
+        min-width: 1100px;
+      }
+      /* 추천 순위 표는 순위 숫자(td) 다음 칸이 행 이름(th)이라 머리글도 두 번째 칸을 고정한다 */
+      .rank.pin thead th:first-child {
+        position: static;
+        box-shadow: none;
+      }
+      .rank.pin thead th:nth-child(2) {
+        position: sticky;
+        left: 0;
+        z-index: 4;
+        box-shadow: inset -1px 0 0 var(--line);
+      }
+      .rank td.rk {
+        font-family: var(--f-display);
+        font-weight: 800;
+        font-size: 20px;
+        line-height: 1.2;
+        color: var(--ink);
+      }
+
+      /* memory chart */
+      .gen {
+        background: var(--series-gen);
+      }
+      .te {
+        background: var(--series-te);
+      }
+      .bars {
+        display: grid;
+        gap: 2px;
+        --max: 40;
+        /* 이 맥의 메모리 32GiB 를 십진 GB 로 (32 × 2^30 / 10^9) */
+        --mem: 34.36;
+      }
+      .brow {
+        display: grid;
+        grid-template-columns: 15rem minmax(0, 1fr) 4.6rem;
+        align-items: center;
+        gap: 2px 20px;
+        padding: 6px 8px;
+        margin-inline: -8px;
+        border-radius: 6px;
+      }
+      .brow:not(.bhead):hover {
+        background: var(--row-hover);
+      }
+      .bhead {
+        font-family: var(--f-mono);
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--ink);
+        padding-bottom: 4px;
+      }
+      .blabel {
+        font-size: 13.5px;
+        font-weight: 500;
+        line-height: 1.35;
+        min-width: 0;
+      }
+      .btrack {
+        position: relative;
+        display: flex;
+        height: 12px;
+        box-shadow: inset 1px 0 0 var(--axis);
+      }
+      /* 이 맥의 메모리(32GiB) 기준선. 행마다 위아래로 조금 넘겨 그려 하나의 세로 점선으로 이어 보이게 한다 */
+      .btrack::after {
+        content: "";
+        position: absolute;
+        left: calc(var(--mem) / var(--max) * 100%);
+        top: -8px;
+        bottom: -8px;
+        border-left: 1px dashed var(--axis);
+      }
+      .bhead .btrack {
+        height: auto;
+        box-shadow: none;
+      }
+      .bhead .btrack::after {
+        display: none;
+      }
+      .bhead .mark {
+        margin-left: calc(var(--mem) / var(--max) * 100%);
+        padding-left: 6px;
+        font-weight: 400;
+        color: var(--muted);
+        white-space: nowrap;
+      }
+      .bar {
+        display: block;
+        height: 12px;
+        width: calc(var(--v) / var(--max) * 100%);
+        min-width: 2px;
+      }
+      .bar:last-child {
+        border-radius: 0 4px 4px 0;
+      }
+      .val {
+        font-family: var(--f-mono);
+        font-size: 12.5px;
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+        white-space: nowrap;
+      }
+
+      /* model cards */
+      .cards {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        column-gap: 16px;
+      }
+      .fw {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 20px;
+        margin-bottom: 16px;
+        display: grid;
+        row-gap: 16px;
+        align-content: start;
+        min-width: 0;
+      }
+      .fw-head {
+        display: grid;
+        gap: 6px;
+        align-content: start;
+      }
+      .fw-name {
+        font-family: var(--f-display);
+        font-weight: 800;
+        font-size: 24px;
+        line-height: 1.2;
+      }
+      .fw-sum {
+        color: var(--ink-2);
+        font-size: 15px;
+        line-height: 1.6;
+        text-wrap: balance;
+      }
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(4, auto);
+        gap: 1px;
+        background: var(--line);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        overflow: hidden;
+        align-self: start;
+      }
+      .stats > div {
+        background: var(--surface);
+        padding: 10px 12px;
+        display: grid;
+        gap: 2px;
+        align-content: start;
+      }
+      .stats dt {
+        font-size: 11.5px;
+        color: var(--muted);
+        line-height: 1.4;
+      }
+      .stats dd {
+        font-size: 17px;
+        font-weight: 600;
+        line-height: 1.3;
+        white-space: nowrap;
+      }
+      .fw-sub {
+        font-size: 12.5px;
+        color: var(--muted);
+        line-height: 1.6;
+      }
+      .fw-block {
+        display: grid;
+        gap: 8px;
+        min-width: 0;
+        align-content: start;
+      }
+      .fw ul {
+        padding-left: 1.1em;
+        font-size: 14.5px;
+        line-height: 1.6;
+        color: var(--ink-2);
+        display: grid;
+        gap: 6px;
+      }
+      .fw li code {
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+      .pros h4::before,
+      .cons h4::before,
+      .pros li::before,
+      .cons li::before {
+        font-family: var(--f-mono);
+        font-weight: 800;
+      }
+      .pros h4::before,
+      .pros li::before {
+        content: "+";
+        color: var(--pro);
+      }
+      .cons h4::before,
+      .cons li::before {
+        content: "−";
+        color: var(--con);
+      }
+      .pros h4::before,
+      .cons h4::before {
+        margin-right: 8px;
+      }
+      .pros,
+      .cons {
+        border-top: 1px solid var(--line);
+        padding-top: 14px;
+      }
+      .fw .pros ul,
+      .fw .cons ul {
+        list-style: none;
+        padding-left: 0;
+      }
+      .pros li,
+      .cons li {
+        position: relative;
+        padding-left: 1.4em;
+      }
+      .pros li::before,
+      .cons li::before {
+        position: absolute;
+        left: 0;
+      }
+      .fw-fit {
+        font-size: 14.5px;
+        line-height: 1.6;
+        border-top: 1px solid var(--line);
+        padding-top: 14px;
+      }
+
+      /* benchmark (results.json 을 fetch 해 그린다) */
+      .envs {
+        display: grid;
+        gap: 8px;
+      }
+      .env {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1px;
+        background: var(--line);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        overflow: hidden;
+      }
+      .env > div {
+        flex: 1 1 auto;
+        background: var(--surface);
+        padding: 10px 14px;
+        display: grid;
+        gap: 2px;
+        align-content: start;
+      }
+      .env dt {
+        font-size: 11.5px;
+        color: var(--muted);
+        line-height: 1.4;
+      }
+      .env dd {
+        font-family: var(--f-mono);
+        font-size: 13px;
+        font-weight: 600;
+        line-height: 1.5;
+        white-space: nowrap;
+      }
+      .speed {
+        min-width: 1180px;
+      }
+      .speed .v,
+      .speed td strong {
+        color: var(--ink);
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+      }
+      /* "11.2 GB" 처럼 숫자와 단위가 두 줄로 갈라지지 않게 */
+      .speed .v {
+        white-space: nowrap;
+      }
+      .shot-rows {
+        display: grid;
+        gap: 40px;
+      }
+      .shot-row {
+        display: grid;
+        gap: 12px;
+        min-width: 0;
+      }
+      .shot-row h4 {
+        font-size: 15px;
+      }
+      .shot-row h4 code {
+        margin-left: 8px;
+        font-weight: 400;
+      }
+      .shot-row h4 small {
+        margin-left: 12px;
+        font-size: 12.5px;
+        font-weight: 400;
+        color: var(--muted);
+      }
+      .prompt {
+        font-size: 14px;
+        line-height: 1.6;
+        color: var(--ink-2);
+        background: var(--code-bg);
+        border-radius: 8px;
+        padding: 12px 16px;
+      }
+      .shots {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 16px;
+        padding: 0;
+        list-style: none;
+      }
+      .shots figure {
+        display: grid;
+        gap: 8px;
+        align-content: start;
+      }
+      .shots a {
+        display: block;
+      }
+      .shots img {
+        display: block;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 1;
+        object-fit: contain;
+        border-radius: 8px;
+        background: var(--code-bg);
+      }
+      .shot {
+        aspect-ratio: 1;
+        display: grid;
+        place-items: center;
+        padding: 12px;
+        text-align: center;
+        border: 1px dashed var(--axis);
+        border-radius: 8px;
+        background: var(--code-bg);
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--muted);
+      }
+      .shots figcaption {
+        font-size: 13px;
+        font-weight: 600;
+        line-height: 1.4;
+      }
+      .shots figcaption small {
+        display: block;
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+        font-weight: 400;
+        color: var(--muted);
+      }
+      pre.cmd {
+        margin: 0;
+        padding: 14px 16px;
+        background: var(--code-bg);
+        border-radius: 8px;
+        overflow-x: auto;
+        font-family: var(--f-mono);
+        font-size: 13px;
+        line-height: 1.6;
+        word-break: normal;
+        overflow-wrap: normal;
+      }
+      pre.cmd code {
+        background: none;
+        padding: 0;
+        font-size: inherit;
+        white-space: pre;
+      }
+
+      /* sources, refs */
+      .sources,
+      .refs {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 20px;
+        padding: 0;
+        list-style: none;
+      }
+      .source {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 20px;
+        display: grid;
+        gap: 12px;
+        align-content: start;
+        min-width: 0;
+      }
+      .source p,
+      .source li {
+        font-size: 14.5px;
+        line-height: 1.6;
+        color: var(--ink-2);
+      }
+      .source .scroll {
+        border-radius: 8px;
+      }
+      .refs > div {
+        display: grid;
+        gap: 12px;
+        align-content: start;
+        min-width: 0;
+      }
+
+      @media (min-width: 768px) {
+        .refs {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        .shots {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+      }
+      @media (min-width: 1200px) {
+        .shots {
+          grid-template-columns: repeat(6, minmax(0, 1fr));
+        }
+      }
+      @media (min-width: 960px) {
+        .cards {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        @supports (grid-template-rows: subgrid) {
+          .fw {
+            grid-row: span 7;
+            grid-template-rows: subgrid;
+          }
+        }
+      }
+      @media (max-width: 767px) {
+        .fw {
+          padding: 18px 16px;
+        }
+        /* 고정된 첫 열이 좁은 화면을 다 차지하지 않게 이름은 줄바꿈하고 상태 칩은 아래 줄로 */
+        .speed tbody th[scope="row"],
+        .rank tbody th[scope="row"] {
+          white-space: normal;
+          min-width: 9rem;
+        }
+        .speed tbody th .chip {
+          display: block;
+          width: fit-content;
+          margin: 4px 0 0;
+        }
+        .stats {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .bhead {
+          display: none;
+        }
+        .brow {
+          grid-template-columns: minmax(0, 1fr) 4.6rem;
+          padding-block: 8px;
+        }
+        .blabel {
+          grid-column: 1 / -1;
+        }
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .brow {
+          transition: background-color 0.15s ease-out;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <a class="skip" href="#main">본문으로 건너뛰기</a>
+    <header class="navbar">
+      <div class="nav-inner">
+        <div class="nav-brand">
+          <a class="nav-back" href="../">← test_pages</a>
+          <span class="nav-sep">/</span>
+          <span class="nav-title">local image models</span>
+        </div>
+        <div class="nav-actions">
+          <nav class="section-nav" aria-label="Sections">
+            <a href="#rank">추천 순위</a>
+            <a href="#matrix">Overview</a>
+            <a href="#memory">메모리</a>
+            <a href="#models">모델</a>
+            <a href="#bench">벤치마크</a>
+            <a href="#public">공개 평가</a>
+            <a href="#refs">참고</a>
+          </nav>
+          <button
+            class="theme-btn"
+            id="theme-btn"
+            type="button"
+            aria-label="Toggle theme"
+          >
+            <span id="theme-icon" aria-hidden="true"></span>
+            <span id="theme-text">Dark</span>
+          </button>
+        </div>
+      </div>
+    </header>
+    <main class="page" id="main">
+      <header>
+        <div class="eyebrow">로컬 이미지 생성 모델 정리 · 2026-12-16</div>
+        <h1>Local Image Model Comparison</h1>
+        <p class="lede">
+          Apple M1 Max 32GB 맥에서 쓸 로컬 이미지 생성 모델을 이 맥에서 직접 잰
+          <strong>품질 · 속도 · 메모리</strong>로 비교해 추천합니다. 대상은
+          <strong
+            >FLUX 3 Image Klein · Qwen-Image-2.1-Turbo · Z-Image-Turbo · FLUX.2
+            klein 4B · Z-Image · Lumina-Image-2.0 · MOSS-Image</strong
+          >이고, MOSS-Image 를 뺀 여섯 모델을 2026-12-16 에 같은 프롬프트 3개로
+          실측했습니다.
+        </p>
+        <div class="meta">
+          <span>Hub · 품질 보드 조회 기준일 <b>2026-12-16</b></span>
+          <span>대상 머신 <b>Apple M1 Max · 32GB</b></span>
+          <span
+            >설치본 <b>diffusers 0.43.0 · torch 2.15.0 · mflux 0.24.0</b></span
+          >
+          <span>실측 <b>2026-12-16 · 6개 모델</b></span>
+        </div>
+      </header>
+
+      <section id="rank">
+        <h2><small>01 · 추천</small>추천 순위</h2>
+        <p class="callout">
+          <strong>순위 기준</strong>
+          이 맥(Apple M1 Max 32GB)에서 실제로 쓸 때를 기준으로, 이 맥에서 만든
+          이미지 3장의 품질, 한 장 시간, 최대 메모리와 스왑 증가를 함께
+          봤습니다. Artificial Analysis 의 블라인드 투표 Elo(AA-Image-T2I
+          v2.1)는 품질의 보조 근거입니다. 모델을 미리 받아 두었는지, 받기
+          쉬운지, 라이선스는 순위에 넣지 않았습니다. 수치는 모두
+          <a href="#bench">벤치마크</a>의 실측값이고, 메모리는 십진 GB 입니다(이
+          맥의 32GB 는 32GiB = 34.4GB).
+        </p>
+        <div
+          class="scroll"
+          tabindex="0"
+          role="region"
+          aria-label="추천 순위 표"
+        >
+          <table class="plain rank pin">
+            <thead>
+              <tr>
+                <th scope="col">순위</th>
+                <th scope="col">모델</th>
+                <th scope="col">품질 (이 맥 이미지 3장)</th>
+                <th scope="col">한 장 (1024×1024)</th>
+                <th scope="col">최대 메모리 · 스왑 증가</th>
+                <th scope="col">근거</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="rk">1</td>
+                <th scope="row">
+                  <a href="#m-qwen">Qwen-Image-2.1-Turbo</a>
+                  <small>mflux · 4-bit MLX</small>
+                </th>
+                <td>
+                  3장 모두 맞음
+                  <small
+                    >작은 글씨와 배치까지 정확, 머리가 단발보다 김 · Elo 1025
+                    (원본 정밀도)</small
+                  >
+                </td>
+                <td class="num">
+                  2분 53초
+                  <small>8스텝 · 프로세스 시작과 로딩 포함</small>
+                  <small>mflux 자체 측정 2분 36초</small>
+                </td>
+                <td class="num">26.0GB · +4.5GB</td>
+                <td>
+                  세 프롬프트를 가장 정확하게 그렸고, 로딩을 포함하고도 2위보다
+                  빠르며 메모리 여유가 있음
+                </td>
+              </tr>
+              <tr>
+                <td class="rk">2</td>
+                <th scope="row">
+                  <a href="#m-zturbo">Z-Image-Turbo</a>
+                  <small>diffusers · bfloat16</small>
+                </th>
+                <td>
+                  배치 1곳 틀림
+                  <small
+                    >글씨는 작은 글씨까지 정확, 책 3권을 2권으로 그림 · Elo
+                    934</small
+                  >
+                </td>
+                <td class="num">
+                  3분 6초 <small>9스텝 · 로딩 44.3초 별도</small>
+                </td>
+                <td class="num">29.4GB · +4.5GB</td>
+                <td>
+                  글씨는 1위와 같은 최상위. 스왑 증가는 1위와 같고 최대 메모리는
+                  약 3GB 더 큼
+                </td>
+              </tr>
+              <tr>
+                <td class="rk">3</td>
+                <th scope="row">
+                  <a href="#m-klein4b">FLUX.2 klein 4B</a>
+                  <small>diffusers · bfloat16</small>
+                </th>
+                <td>
+                  작은 글씨 일부 깨짐
+                  <small>큰 글씨와 배치는 맞음 · Elo 835</small>
+                </td>
+                <td class="num">
+                  1분 23초 <small>4스텝 · 장당 57.9초–1분 38초</small>
+                </td>
+                <td class="num">24.1GB · +5.2GB</td>
+                <td>
+                  가장 빠르고 가벼움. 품질이 한 단계 낮아 빠른 초안에 맞음
+                </td>
+              </tr>
+              <tr>
+                <td class="rk">4</td>
+                <th scope="row">
+                  <a href="#m-flux3">FLUX 3 Image Klein</a>
+                  <small>diffusers · bfloat16, 업샘플러 없음</small>
+                </th>
+                <td>
+                  책 수 틀림
+                  <small
+                    >글씨는 작은 글씨까지 정확, 위치는 맞지만 책이 4권으로
+                    보이고 탑뷰가 아님, 20대 중반보다 나이 들어 보임 · Elo
+                    1038</small
+                  >
+                </td>
+                <td class="num">4분 37초 <small>16스텝</small></td>
+                <td class="num">32.7GB · +11.2GB</td>
+                <td>
+                  공개 평가 Elo 는 가장 높지만 이 맥에서는 메모리 한계 근처(95%,
+                  스왑 +11GB). 결과도 2 · 3위보다 낫지 않고 한 장이 더 느림
+                </td>
+              </tr>
+              <tr>
+                <td class="rk">5</td>
+                <th scope="row">
+                  <a href="#m-zimage">Z-Image</a>
+                  <small>diffusers · bfloat16</small>
+                </th>
+                <td>
+                  인물 사실감 가장 좋음
+                  <small>글씨 정확, 책 3권을 2권으로 그림 · 보드에 없음</small>
+                </td>
+                <td class="num">30분 37초 <small>50스텝 · CFG</small></td>
+                <td class="num">30.1GB · +10.3GB</td>
+                <td>
+                  결과는 좋지만 한 장에 약 31분. FLUX 3 처럼 최대 메모리가 한계
+                  근처이고 스왑이 10GB 늘어남
+                </td>
+              </tr>
+              <tr>
+                <td class="rk">6</td>
+                <th scope="row">
+                  <a href="#m-lumina">Lumina-Image-2.0</a>
+                  <small>diffusers · float16</small>
+                </th>
+                <td>
+                  3장 모두 틀린 곳 있음
+                  <small
+                    >화장한 인물, 글씨 오타(FRESH BREOED DADLY), 배치 틀림 ·
+                    보드에 없음</small
+                  >
+                </td>
+                <td class="num">4분 42초 <small>50스텝</small></td>
+                <td class="num">20.8GB · +0.0GB</td>
+                <td>메모리가 가장 적고 스왑도 없지만 프롬프트를 따르지 못함</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <ul class="facts">
+          <li>
+            <strong>1순위는 Qwen-Image-2.1-Turbo</strong>(mflux 4-bit)입니다. 이
+            맥의 세 프롬프트를 가장 정확하게 그렸고, 한 장 2분 53초(프로세스
+            시작과 로딩 포함)로 2순위 Z-Image-Turbo 보다 빠릅니다. 다만 Qwen
+            Research License 라 연구 · 평가 용도로만 쓸 수 있습니다.
+          </li>
+          <li>
+            상업 이용까지 생각하면 Apache-2.0 인
+            <strong>Z-Image-Turbo</strong>(2순위, 글씨가 정확)나
+            <strong>FLUX.2 klein 4B</strong>(3순위, 가장 빠름)를 씁니다.
+          </li>
+          <li>
+            <strong>FLUX 3 Image Klein</strong>은 품질 점수(Elo 1038)가 가장
+            높지만, 이 맥의 세 장에서는 책이 4권으로 보이고(프롬프트는 3권)
+            탑뷰가 아니어서 2 · 3순위보다 낫다고 보기 어려웠습니다. 최대 메모리
+            32.7GB 가 이 맥의 32GiB(34.4GB)의 95% 이고 스왑이 11.2GB 늘어
+            4순위로 두었습니다. 프롬프트 업샘플러 없이 잰 결과라 모델 카드의
+            권장 조건과는 다릅니다.
+          </li>
+          <li>
+            <strong>Z-Image</strong>는 인물 사실감이 여섯 중 가장 좋았지만 한
+            장에 약 31분이 걸리고, 최대 메모리 30.1GB 에 스왑이 10.3GB 늘어
+            5순위로 두었습니다.
+          </li>
+          <li>
+            32GB 맥에서는 스왑 때문에 같은 모델 안에서도 장당 시간이 크게
+            달라서(FLUX.2 klein 4B 57.9초–1분 38초) 몇십 초 차이는 순위에 넣지
+            않았습니다.
+          </li>
+        </ul>
+        <div class="block">
+          <h3>이 맥에서 재지 않아 순위에 넣지 않은 모델</h3>
+          <div
+            class="scroll"
+            tabindex="0"
+            role="region"
+            aria-label="이 맥에서 재지 않은 모델"
+          >
+            <table class="plain pin">
+              <thead>
+                <tr>
+                  <th scope="col">모델</th>
+                  <th scope="col">이 맥에서 실행</th>
+                  <th scope="col">품질 근거</th>
+                  <th scope="col">속도</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row"><a href="#m-moss">MOSS-Image-SFT</a></th>
+                  <td>
+                    이번 벤치에는 넣지 않음
+                    <small
+                      >bf16 27.0GB 로 빠듯하고 diffusers 0.43.0 에 파이프라인이
+                      없음</small
+                    >
+                  </td>
+                  <td>
+                    보드에 없음
+                    <small>저자 벤치마크의 글자 렌더링 수치만 있음</small>
+                  </td>
+                  <td>50스텝</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="note">
+            품질 점수가 더 높은 오픈 모델(Ming-Image-0.2-Design 1093, H3-Image
+            1064, Qwen-Image-2.1 1045, HiDream-O1-Image 979)은 이 맥에서 실행이
+            안 되거나 확인되지 않아 뺐습니다. 이유는
+            <a href="#excluded">순위에서 뺀 모델</a> 표에 있습니다.
+          </p>
+        </div>
+      </section>
+
+      <section id="matrix">
+        <h2><small>02 · 한눈에</small>Overview</h2>
+        <p>
+          크기는 파라미터 수 × 2바이트, 곧 bfloat16(또는 float16)으로 올렸을
+          때의 가중치 크기이고 단위는 십진 GB입니다. 로그인 없이 읽을 수 있는
+          저장소는 safetensors 헤더에서 파라미터 수를 직접 셌고, 게이트 저장소는
+          Hub 파일 크기를 그대로 썼습니다. VAE(0.2–0.5GB)는 뺐습니다. 품질은
+          Artificial Analysis 보드의 Elo 이고, 모델 이름을 누르면 해당 카드로
+          이동합니다.
+        </p>
+        <div class="scroll" tabindex="0" role="region" aria-label="Overview">
+          <table class="matrix pin">
+            <thead>
+              <tr>
+                <th scope="col">모델</th>
+                <th scope="col">가중치 합 (bf16)</th>
+                <th scope="col">품질 (Elo)</th>
+                <th scope="col">스텝 · guidance</th>
+                <th scope="col">생성기</th>
+                <th scope="col">텍스트 인코더</th>
+                <th scope="col">Hub 저장소 생성</th>
+                <th scope="col">라이선스</th>
+                <th scope="col">받기</th>
+                <th scope="col">diffusers 0.43.0</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="rg">
+                <th colspan="10" scope="rowgroup">
+                  bf16 그대로 실행 가능한 크기 (가중치 20.3GB 이하)
+                </th>
+              </tr>
+              <tr>
+                <th scope="row"><a href="#m-flux3">FLUX 3 Image Klein</a></th>
+                <td class="num">20.0 GB</td>
+                <td class="num">1038</td>
+                <td>16 · 없음 <small>증류판, CFG 없는 샘플링</small></td>
+                <td>5.6B <small>증류판, base 별도</small></td>
+                <td>Qwen3-VL <small>4B-Instruct, 파일 8.9GB</small></td>
+                <td>2026-10-13</td>
+                <td>
+                  FLUX Kommunity
+                  <small
+                    >비상업 · 결과물 상업 이용은 연 매출 500만 달러
+                    미만만</small
+                  >
+                </td>
+                <td>로그인 · 약관 동의</td>
+                <td>modular 파이프라인만</td>
+              </tr>
+              <tr>
+                <th scope="row"><a href="#m-zturbo">Z-Image-Turbo</a></th>
+                <td class="num">20.3 GB</td>
+                <td class="num">934</td>
+                <td>9 · 0.0</td>
+                <td>6.15B <small>증류</small></td>
+                <td>Qwen3 <small>4.02B</small></td>
+                <td>2025-11-25</td>
+                <td>Apache-2.0</td>
+                <td>로그인 불필요</td>
+                <td><code>ZImagePipeline</code></td>
+              </tr>
+              <tr>
+                <th scope="row"><a href="#m-zimage">Z-Image</a></th>
+                <td class="num">20.3 GB</td>
+                <td>보드에 없음</td>
+                <td>28–50 · 3.0–5.0</td>
+                <td>6.15B</td>
+                <td>Qwen3 <small>4.02B</small></td>
+                <td>2026-01-23</td>
+                <td>Apache-2.0</td>
+                <td>로그인 불필요</td>
+                <td><code>ZImagePipeline</code></td>
+              </tr>
+              <tr>
+                <th scope="row"><a href="#m-klein4b">FLUX.2 klein 4B</a></th>
+                <td class="num">15.8 GB</td>
+                <td class="num">835</td>
+                <td>4 · 1.0</td>
+                <td>3.88B <small>증류</small></td>
+                <td>Qwen3 <small>4.02B</small></td>
+                <td>2026-01-14</td>
+                <td>Apache-2.0</td>
+                <td>로그인 불필요</td>
+                <td><code>Flux2KleinPipeline</code></td>
+              </tr>
+              <tr>
+                <th scope="row"><a href="#m-lumina">Lumina-Image-2.0</a></th>
+                <td class="num">10.4 GB</td>
+                <td>보드에 없음</td>
+                <td>50 · 4.0</td>
+                <td>2.61B</td>
+                <td>Gemma-2 <small>2.61B</small></td>
+                <td>2025-01-22</td>
+                <td>Apache-2.0</td>
+                <td>로그인 불필요</td>
+                <td><code>Lumina2Pipeline</code></td>
+              </tr>
+              <tr class="rg">
+                <th colspan="10" scope="rowgroup">
+                  양자화나 메모리 대책이 있어야 하는 크기
+                </th>
+              </tr>
+              <tr>
+                <th scope="row">
+                  <a href="#m-qwen">Qwen-Image-2.1-Turbo</a>
+                </th>
+                <td class="num">31.7 GB</td>
+                <td class="num">1025</td>
+                <td>8 · CFG 1</td>
+                <td>7.12B <small>증류</small></td>
+                <td>Qwen3-VL <small>8.77B</small></td>
+                <td>2026-10-09</td>
+                <td>Qwen Research <small>연구 · 평가용</small></td>
+                <td>로그인 불필요</td>
+                <td><code>QwenImage21Pipeline</code></td>
+              </tr>
+              <tr>
+                <th scope="row"><a href="#m-moss">MOSS-Image-SFT</a></th>
+                <td class="num">27.0 GB</td>
+                <td>보드에 없음</td>
+                <td>50 · 3.0</td>
+                <td>5.08B</td>
+                <td>Qwen3.5-9B <small>8.39B</small></td>
+                <td>2026-10-11</td>
+                <td>Apache-2.0</td>
+                <td>로그인 불필요</td>
+                <td>없음 <small>저장소의 커스텀 파이프라인</small></td>
+              </tr>
+              <tr class="rg">
+                <th colspan="10" scope="rowgroup">
+                  bf16 가중치가 32GB 를 넘는 모델
+                </th>
+              </tr>
+              <tr>
+                <th scope="row">Ideogram 4.6-dev</th>
+                <td class="num">34.9 GB</td>
+                <td>대응 항목 불명</td>
+                <td>미확인</td>
+                <td>9.3B <small>보도 기준</small></td>
+                <td>미확인 <small>파일 16.3GB</small></td>
+                <td>2026-12-01</td>
+                <td>Ideogram 4.6 Non-Commercial</td>
+                <td>로그인 · 약관 동의</td>
+                <td>
+                  <code>Ideogram4Pipeline</code>
+                  <small>4.6 지원 여부 미확인</small>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Krea 2 Turbo</th>
+                <td class="num">35.2 GB</td>
+                <td>대응 항목 불명</td>
+                <td>8 · 0.0</td>
+                <td>12B <small>증류</small></td>
+                <td>Qwen3-VL <small>파일 8.9GB</small></td>
+                <td>2026-06-18</td>
+                <td>Krea 2 Community</td>
+                <td>로그인 · 약관 동의</td>
+                <td><code>Krea2Pipeline</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note">
+          Lumina-Image-2.0 과 Z-Image-Turbo 의 트랜스포머는 Hub 에 float32 로
+          저장돼 있어 내려받는 파일은 표의 값보다 큽니다(각각 10.4GB, 24.6GB).
+          FLUX 3 Image Klein 의 5.6B, Krea 2 의 12B 는 각 회사 발표 값이고,
+          Ideogram 4.6-dev 의 9.3B 는 보도 기준입니다. 품질 보드에는 Krea 2
+          Large · Medium · Medium Turbo 와 Ideogram 4.6 (High) 가 있지만 공개
+          가중치의 어느 판에 해당하는지 확인하지 못했습니다.
+        </p>
+      </section>
+
+      <section id="memory">
+        <h2><small>03 · 크기</small>32GB 에 들어가는가</h2>
+        <p>
+          막대는 bfloat16 가중치 크기(트랜스포머 + 텍스트 인코더)이고 점선은 이
+          맥의 메모리입니다. 이 페이지의 GB 는 십진(10⁹ 바이트)이라, "32GB 맥"의
+          실제 메모리 32GiB 는 34.4GB 자리에 그었습니다. 실행 중에는 가중치
+          말고도 메모리가 더 필요해, diffusers 로 돌린 다섯 모델은 이 맥에서 잰
+          최대 메모리가 가중치보다 8–12GB 컸습니다(Z-Image-Turbo 는 가중치
+          20.5GB 에 최대 29.4GB, FLUX 3 Image Klein 은 20.3GB 에 32.7GB). 모델별
+          실측은
+          <a href="#bench">벤치마크</a>에 있습니다.
+        </p>
+        <figure class="chart">
+          <div class="legend" role="group" aria-label="범례">
+            <span><i class="swatch gen"></i>트랜스포머 (생성기)</span>
+            <span><i class="swatch te"></i>텍스트 인코더</span>
+            <span class="legend-note"
+              >막대는 가중치만 · 실행 중에는 8–12GB 가 더 듦 (이 맥 실측)</span
+            >
+          </div>
+          <div class="bars" role="list">
+            <div class="brow bhead" aria-hidden="true">
+              <span>모델</span>
+              <span class="btrack"
+                ><span class="mark">32GiB = 34.4GB</span></span
+              >
+              <span class="val">GB</span>
+            </div>
+            <div class="brow" role="listitem">
+              <span class="blabel"
+                >Lumina-Image-2.0<span class="chip">실행 확인</span></span
+              >
+              <span class="btrack"
+                ><i class="bar gen" style="--v: 5.2"></i
+                ><i class="bar te" style="--v: 5.2"></i
+              ></span>
+              <span class="val">10.4</span>
+            </div>
+            <div class="brow" role="listitem">
+              <span class="blabel"
+                >FLUX.2 klein 4B<span class="chip">실행 확인</span></span
+              >
+              <span class="btrack"
+                ><i class="bar gen" style="--v: 7.8"></i
+                ><i class="bar te" style="--v: 8"></i
+              ></span>
+              <span class="val">15.8</span>
+            </div>
+            <div class="brow" role="listitem">
+              <span class="blabel"
+                >FLUX 3 Image Klein<span class="chip">실행 확인</span></span
+              >
+              <span class="btrack"
+                ><i class="bar gen" style="--v: 11.1"></i
+                ><i class="bar te" style="--v: 8.9"></i
+              ></span>
+              <span class="val">20.0</span>
+            </div>
+            <div class="brow" role="listitem">
+              <span class="blabel"
+                >Z-Image-Turbo<span class="chip">실행 확인</span></span
+              >
+              <span class="btrack"
+                ><i class="bar gen" style="--v: 12.3"></i
+                ><i class="bar te" style="--v: 8"></i
+              ></span>
+              <span class="val">20.3</span>
+            </div>
+            <div class="brow" role="listitem">
+              <span class="blabel"
+                >Z-Image<span class="chip">실행 확인</span></span
+              >
+              <span class="btrack"
+                ><i class="bar gen" style="--v: 12.3"></i
+                ><i class="bar te" style="--v: 8"></i
+              ></span>
+              <span class="val">20.3</span>
+            </div>
+            <div class="brow" role="listitem">
+              <span class="blabel">MOSS-Image-SFT</span>
+              <span class="btrack"
+                ><i class="bar gen" style="--v: 10.2"></i
+                ><i class="bar te" style="--v: 16.8"></i
+              ></span>
+              <span class="val">27.0</span>
+            </div>
+            <div class="brow" role="listitem">
+              <span class="blabel"
+                >Qwen-Image-2.1-Turbo<span class="chip"
+                  >4-bit 로 실행 확인</span
+                ></span
+              >
+              <span class="btrack"
+                ><i class="bar gen" style="--v: 14.2"></i
+                ><i class="bar te" style="--v: 17.5"></i
+              ></span>
+              <span class="val">31.7</span>
+            </div>
+            <div class="brow" role="listitem">
+              <span class="blabel">Ideogram 4.6-dev</span>
+              <span class="btrack"
+                ><i class="bar gen" style="--v: 18.6"></i
+                ><i class="bar te" style="--v: 16.3"></i
+              ></span>
+              <span class="val">34.9</span>
+            </div>
+            <div class="brow" role="listitem">
+              <span class="blabel">Krea 2 Turbo</span>
+              <span class="btrack"
+                ><i class="bar gen" style="--v: 26.3"></i
+                ><i class="bar te" style="--v: 8.9"></i
+              ></span>
+              <span class="val">35.2</span>
+            </div>
+          </div>
+        </figure>
+        <p class="note">
+          눈금은 0–40GB 이고 "실행 확인"은 이 맥에서 실제로 돌려 본 모델입니다.
+          막대가 점선 안쪽이어도 실행 중 메모리는 가중치보다 8–12GB 커서,
+          Qwen-Image-2.1-Turbo bf16(31.7GB)은 이 맥에 들어가지 않습니다.
+          Qwen-Image-2.1-Turbo 는 bf16 이 아니라 4-bit MLX(파일 10.6GB)로만
+          돌렸습니다. MOSS-Image 와 Qwen-Image-2.1 은 생성기보다 텍스트 인코더가
+          더 큽니다. 텍스트 인코더는 프롬프트를 인코딩할 때만 쓰이므로, 인코더만
+          양자화하거나 인코딩 뒤 메모리에서 내리는 방법으로 줄일 여지가
+          있습니다(이 맥에서는 미확인).
+        </p>
+      </section>
+
+      <section id="models">
+        <h2><small>04 · 모델별</small>특징과 장단점</h2>
+        <p class="note">
+          카드는 추천 순위 순이고, Hub · 품질 보드 수치는 2026-12-16
+          조회값입니다. "이 맥"의 수치와 결과는 2026-12-16 에 잰
+          <a href="#bench">벤치마크</a>에서 옮겼습니다.
+        </p>
+        <ul class="jump" aria-label="모델 바로 가기">
+          <li><a href="#m-qwen">Qwen-Image-2.1-Turbo</a></li>
+          <li><a href="#m-zturbo">Z-Image-Turbo</a></li>
+          <li><a href="#m-klein4b">FLUX.2 klein 4B</a></li>
+          <li><a href="#m-flux3">FLUX 3 Image Klein</a></li>
+          <li><a href="#m-zimage">Z-Image</a></li>
+          <li><a href="#m-lumina">Lumina-Image-2.0</a></li>
+          <li><a href="#m-moss">MOSS-Image-SFT</a></li>
+        </ul>
+        <div class="cards">
+          <article class="fw" id="m-qwen">
+            <div class="fw-head">
+              <h3 class="fw-name">
+                Qwen-Image-2.1-Turbo<span class="chip">1순위</span>
+              </h3>
+              <p class="fw-sum">
+                이 맥에서 4-bit MLX(mflux)로 세 프롬프트를 가장 정확하게 그렸고,
+                최대 메모리와 스왑 증가에도 여유가 있습니다. 원본 bf16 은 이
+                맥에 들어가지 않습니다.
+              </p>
+            </div>
+            <dl class="stats">
+              <div>
+                <dt>가중치 (bf16)</dt>
+                <dd>31.7 GB</dd>
+              </div>
+              <div>
+                <dt>품질 (Elo)</dt>
+                <dd>1025</dd>
+              </div>
+              <div>
+                <dt>스텝</dt>
+                <dd>8</dd>
+              </div>
+              <div>
+                <dt>라이선스</dt>
+                <dd>Qwen Research</dd>
+              </div>
+            </dl>
+            <p class="fw-sub">
+              Hub 생성 2026-10-09 · <code>Qwen/Qwen-Image-2.1-Turbo</code> ·
+              원본 <code>Qwen/Qwen-Image-2.1</code> 은 2026-09-14
+            </p>
+            <div class="fw-block">
+              <h4>로컬 실행과 특징</h4>
+              <ul>
+                <li>
+                  bf16 가중치가 31.7GB 라 원본 정밀도로는 이 맥에 들어가지 않음.
+                  이 맥에서 mflux 0.24.0 과 4-bit MLX 팩(파일 10.6GB)으로 실행
+                  확인 (8스텝, 한 장 2분 53초 로딩 포함, 최대 메모리 26.0GB,
+                  스왑 증가 4.5GB, <a href="#bench">벤치마크</a>)
+                </li>
+                <li>
+                  7.12B 생성기에 8.77B 텍스트 인코더(Qwen3-VL). 설치된 diffusers
+                  에 <code>QwenImage21Pipeline</code> 이 있음
+                </li>
+                <li>
+                  Qwen-Image-2.1 을 8스텝으로 가속한 체크포인트, CFG 1.
+                  text-to-image 와 이미지 편집
+                </li>
+                <li>
+                  권장 샘플링 스케줄이 체크포인트에 저장돼 있어
+                  <code>num_inference_steps</code> 만 바꿔서는 덮어쓰지 못함
+                </li>
+              </ul>
+            </div>
+            <div class="fw-block pros">
+              <h4>장점</h4>
+              <ul>
+                <li>품질 Elo 1025 (원본 Qwen-Image-2.1 은 1045)</li>
+                <li>
+                  이 맥의 세 프롬프트를 모두 맞게 그림. 간판의 작은 글씨와 사물
+                  배치까지 정확 (머리 길이만 프롬프트의 단발보다 김)
+                </li>
+                <li>
+                  <a href="#public">공개 맥 테스트</a>에서 4-bit MLX 로 최대
+                  6.9GiB, 46–47초
+                </li>
+              </ul>
+            </div>
+            <div class="fw-block cons">
+              <h4>단점</h4>
+              <ul>
+                <li>
+                  품질 점수는 원본 정밀도 기준이라 4-bit 결과에는 그대로
+                  적용되지 않음. 이 맥의 4-bit 결과는 3장만 확인
+                </li>
+                <li>
+                  지금의 diffusers 스크립트가 아니라 MLX 쪽 도구를 따로 써야 함
+                </li>
+                <li>
+                  Qwen Research License: 연구 · 평가 목적만, 상업 이용은 별도
+                  라이선스
+                </li>
+              </ul>
+            </div>
+            <p class="fw-fit">
+              <strong>적합한 상황</strong> — 이 맥에서 연구 · 평가 목적으로
+              품질과 속도를 함께 원할 때. 상업 이용에는 별도 라이선스가 필요.
+            </p>
+          </article>
+
+          <article class="fw" id="m-zturbo">
+            <div class="fw-head">
+              <h3 class="fw-name">
+                Z-Image-Turbo<span class="chip">2순위</span>
+              </h3>
+              <p class="fw-sum">
+                Apache-2.0 모델 중 이 맥의 결과가 가장 정확했습니다(사물 배치
+                1곳 틀림). 6.15B 모델을 8회 추론으로 증류한 판.
+              </p>
+            </div>
+            <dl class="stats">
+              <div>
+                <dt>가중치 (bf16)</dt>
+                <dd>20.3 GB</dd>
+              </div>
+              <div>
+                <dt>품질 (Elo)</dt>
+                <dd>934</dd>
+              </div>
+              <div>
+                <dt>스텝</dt>
+                <dd>9</dd>
+              </div>
+              <div>
+                <dt>라이선스</dt>
+                <dd>Apache-2.0</dd>
+              </div>
+            </dl>
+            <p class="fw-sub">
+              Hub 생성 2025-11-25 · <code>Tongyi-MAI/Z-Image-Turbo</code>
+            </p>
+            <div class="fw-block">
+              <h4>로컬 실행과 특징</h4>
+              <ul>
+                <li>
+                  이 맥에서 bfloat16 으로 실행 확인 (9스텝, 한 장 3분 6초, 최대
+                  메모리 29.4GB, 스왑 증가 4.5GB,
+                  <a href="#bench">벤치마크</a>)
+                </li>
+                <li>MPS 에서 float16 은 검은 이미지가 나와 bfloat16 사용</li>
+                <li>
+                  단일 스트림 DiT(S3-DiT), 텍스트 인코더는 Qwen3.
+                  <code>num_inference_steps=9</code> 가 실제로는 트랜스포머 8회
+                  실행, guidance 0.0
+                </li>
+              </ul>
+            </div>
+            <div class="fw-block pros">
+              <h4>장점</h4>
+              <ul>
+                <li>품질 Elo 934 로 FLUX.2 klein 9B(929)와 같은 급</li>
+                <li>이 맥에서 간판의 작은 글씨까지 정확</li>
+                <li>
+                  <a href="#public">공개 맥 테스트</a>에서 4-bit MLX 로 최대
+                  5.5GiB, 41–49초
+                </li>
+              </ul>
+            </div>
+            <div class="fw-block cons">
+              <h4>단점</h4>
+              <ul>
+                <li>이 맥의 배치 프롬프트에서 책 3권을 2권으로 그림</li>
+                <li>bf16 으로 최대 29.4GB 를 써 이 맥(34.4GB)의 여유가 적음</li>
+                <li>
+                  CFG 와 네거티브 프롬프트를 쓰지 못하고 시드별 다양성이 낮음
+                  (Z-Image 모델 카드의 비교표)
+                </li>
+              </ul>
+            </div>
+            <p class="fw-fit">
+              <strong>적합한 상황</strong> — 상업 이용이 가능한 모델에서 글자가
+              정확해야 할 때.
+            </p>
+          </article>
+
+          <article class="fw" id="m-klein4b">
+            <div class="fw-head">
+              <h3 class="fw-name">
+                FLUX.2 klein 4B<span class="chip">3순위</span>
+              </h3>
+              <p class="fw-sum">
+                이 맥에서 한 장 1분 23초로 여섯 중 가장 빠르지만 품질은 한 단계
+                낮습니다. 생성과 편집을 한 모델로 합니다.
+              </p>
+            </div>
+            <dl class="stats">
+              <div>
+                <dt>가중치 (bf16)</dt>
+                <dd>15.8 GB</dd>
+              </div>
+              <div>
+                <dt>품질 (Elo)</dt>
+                <dd>835</dd>
+              </div>
+              <div>
+                <dt>스텝</dt>
+                <dd>4</dd>
+              </div>
+              <div>
+                <dt>라이선스</dt>
+                <dd>Apache-2.0</dd>
+              </div>
+            </dl>
+            <p class="fw-sub">
+              Hub 생성 2026-01-14 ·
+              <code>black-forest-labs/FLUX.2-klein-4B</code>
+            </p>
+            <div class="fw-block">
+              <h4>로컬 실행과 특징</h4>
+              <ul>
+                <li>
+                  가중치 15.8GB 로 Z-Image-Turbo 보다 4.5GB 작음. 이 맥에서 bf16
+                  으로 실행 확인 (4스텝, 한 장 1분 23초, 최대 메모리 24.1GB,
+                  스왑 증가 5.2GB, <a href="#bench">벤치마크</a>)
+                </li>
+                <li>
+                  설치된 diffusers 의 <code>Flux2KleinPipeline</code> 으로
+                  <code>generate_image.py</code> 의
+                  <code>flux2-klein-4b</code> 프리셋이 실행
+                </li>
+                <li>
+                  rectified flow transformer, text-to-image 와 여러 참조
+                  이미지를 쓰는 편집. guidance 1.0, 4스텝
+                </li>
+                <li>모델 카드 기준 약 13GB VRAM</li>
+              </ul>
+            </div>
+            <div class="fw-block pros">
+              <h4>장점</h4>
+              <ul>
+                <li>이 맥에서 여섯 중 가장 빠름 (한 장 1분 23초)</li>
+                <li>
+                  <a href="#public">공개 맥 테스트</a>(4-bit MLX)에서도 다섯 중
+                  가장 빠른 15–16초
+                </li>
+                <li>가중치가 작아 메모리 여유가 큼</li>
+                <li>Apache-2.0</li>
+              </ul>
+            </div>
+            <div class="fw-block cons">
+              <h4>단점</h4>
+              <ul>
+                <li>
+                  품질 Elo 835 로 Z-Image Turbo(934)보다 약 100점 낮음. 같은
+                  계열 9B 판은 929 지만 bf16 34.6GB 에 비상업 라이선스
+                </li>
+                <li>
+                  이 맥의 간판 프롬프트에서 작은 글씨 "Open 7am - 3pm" 일부가
+                  깨짐
+                </li>
+                <li>
+                  저장소에 단일 파일 가중치가 중복으로 들어 있어 필요한 폴더만
+                  골라 받아야 함
+                </li>
+              </ul>
+            </div>
+            <p class="fw-fit">
+              <strong>적합한 상황</strong> — 품질보다 속도와 메모리 여유가
+              필요할 때.
+            </p>
+          </article>
+
+          <article class="fw" id="m-flux3">
+            <div class="fw-head">
+              <h3 class="fw-name">
+                FLUX 3 Image Klein<span class="chip">4순위</span>
+              </h3>
+              <p class="fw-sum">
+                품질 점수는 가장 높지만 이 맥의 결과는 2 · 3순위와 비슷했고,
+                최대 메모리가 이 맥의 한계에 거의 닿습니다. 2026-10 에 공개된
+                Black Forest Labs 의 5.6B 모델.
+              </p>
+            </div>
+            <dl class="stats">
+              <div>
+                <dt>가중치 (bf16)</dt>
+                <dd>20.0 GB</dd>
+              </div>
+              <div>
+                <dt>품질 (Elo)</dt>
+                <dd>1038</dd>
+              </div>
+              <div>
+                <dt>스텝</dt>
+                <dd>16</dd>
+              </div>
+              <div>
+                <dt>라이선스</dt>
+                <dd>FLUX Kommunity</dd>
+              </div>
+            </dl>
+            <p class="fw-sub">
+              Hub 생성 2026-10-13 · 발표 2026-10-15 ·
+              <code>black-forest-labs/flux-3-image-klein</code>
+            </p>
+            <div class="fw-block">
+              <h4>로컬 실행과 특징</h4>
+              <ul>
+                <li>
+                  이 맥에서 bf16 으로 실행 확인 (16스텝, 한 장 4분 37초, 최대
+                  메모리 32.7GB, 스왑 증가 11.2GB,
+                  <a href="#bench">벤치마크</a>). 프롬프트 업샘플러 없이 측정
+                </li>
+                <li>
+                  diffusers 0.43.0 에는
+                  <code>Flux3DistilledModularPipeline</code> 등 modular
+                  파이프라인만 있고, Hub 로그인과 약관 동의가 필요
+                </li>
+                <li>
+                  <code>generate_image.py</code> 의 <code>flux3-klein</code>
+                  프리셋으로 실행. 프롬프트 업샘플러 블록을 빼고
+                  <code>Flux3DistilledModularPipeline</code> 으로 로딩하며, VAE
+                  는 fp32, 나머지는 bf16
+                </li>
+                <li>
+                  텍스트 인코더는 Qwen3-VL-4B-Instruct
+                  (<code>Qwen3VLForConditionalGeneration</code>, 저장소
+                  <code>text_encoder/</code> 의 shard 2개 합계 8.88GB).
+                  토크나이저는 같은 폴더의 <code>Qwen3VLProcessor</code>
+                </li>
+                <li>
+                  스텝 증류판과 미세조정용 base
+                  (<code>flux-3-image-klein-base</code>) 두 가지. 증류판은
+                  16스텝에 guidance 를 받지 않고(CFG 없는 샘플링), base 는
+                  50스텝 · guidance 3.5 (모델 카드)
+                </li>
+                <li>
+                  text-to-image, 편집, 참조 이미지 최대 10장, bounding box
+                  레이아웃 제어
+                </li>
+              </ul>
+            </div>
+            <div class="fw-block pros">
+              <h4>장점</h4>
+              <ul>
+                <li>
+                  품질 Elo 1038 로 FLUX.2 [dev](1000)와 Z-Image Turbo(934)보다
+                  높음
+                </li>
+                <li>
+                  이 맥에서 간판의 "FRESH BREAD DAILY" 와 작은 글씨 "Open 7am -
+                  3pm" 이 모두 정확. 인물의 어깨에 닿는 단발, 맨얼굴, 차분한
+                  표정도 맞음
+                </li>
+                <li>
+                  BFL 내부 평가에서 FLUX.2 klein 9B 보다 text-to-image Elo +91,
+                  파라미터는 38% 적음
+                </li>
+                <li>
+                  <a href="#public">공개 맥 테스트</a>에서 4-bit MLX 로 최대
+                  10.9–11.9GiB
+                </li>
+              </ul>
+            </div>
+            <div class="fw-block cons">
+              <h4>단점</h4>
+              <ul>
+                <li>
+                  이 맥에서 최대 메모리 32.7GB 로 32GiB(34.4GB)의 95% 이고
+                  스왑이 11.2GB 늘어, 생성하는 동안 다른 앱이 느려질 수 있음
+                </li>
+                <li>
+                  이 맥의 배치 프롬프트에서 위치는 맞지만 책이 4권으로
+                  보이고(프롬프트는 3권) 탑뷰가 아니라 비스듬함. 맨 위 표지에 뜻
+                  없는 글자가 들어감. 인물은 20대 중반보다 나이 들어 보임
+                </li>
+                <li>
+                  <a href="#public">공개 맥 테스트</a>(4-bit MLX)에서도 16스텝
+                  58초로 다섯 중 가장 느림
+                </li>
+                <li>
+                  FLUX Kommunity License: 비상업 라이선스. 결과물의 상업 이용은
+                  연 매출 500만 달러 미만일 때만 되고, 결과물로 다른 모델을
+                  학습하는 것은 금지
+                </li>
+              </ul>
+            </div>
+            <p class="fw-fit">
+              <strong>적합한 상황</strong> — 품질 점수를 가장 우선하고, 생성하는
+              동안 다른 앱을 거의 쓰지 않을 때.
+            </p>
+          </article>
+
+          <article class="fw" id="m-zimage">
+            <div class="fw-head">
+              <h3 class="fw-name">Z-Image<span class="chip">5순위</span></h3>
+              <p class="fw-sum">
+                Z-Image-Turbo 의 증류 전 원본. CFG 와 네거티브 프롬프트가
+                돌아오고 대신 느려집니다.
+              </p>
+            </div>
+            <dl class="stats">
+              <div>
+                <dt>가중치 (bf16)</dt>
+                <dd>20.3 GB</dd>
+              </div>
+              <div>
+                <dt>품질 (Elo)</dt>
+                <dd>없음</dd>
+              </div>
+              <div>
+                <dt>스텝</dt>
+                <dd>28–50</dd>
+              </div>
+              <div>
+                <dt>라이선스</dt>
+                <dd>Apache-2.0</dd>
+              </div>
+            </dl>
+            <p class="fw-sub">
+              Hub 생성 2026-01-23 · <code>Tongyi-MAI/Z-Image</code>
+            </p>
+            <div class="fw-block">
+              <h4>로컬 실행과 특징</h4>
+              <ul>
+                <li>
+                  Turbo 와 같은 <code>ZImagePipeline</code>. 이 맥에서 bf16 으로
+                  실행 확인 (50스텝 · guidance 4.0, 최대 메모리 30.1GB,
+                  <a href="#bench">벤치마크</a>)
+                </li>
+                <li>guidance 3.0–5.0, 해상도 512×512–2048×2048</li>
+                <li>LoRA 학습과 ControlNet 의 기반 모델로 공개</li>
+              </ul>
+            </div>
+            <div class="fw-block pros">
+              <h4>장점</h4>
+              <ul>
+                <li>
+                  이 맥의 인물 사진이 여섯 중 가장 사실적이고 간판 글씨도 정확
+                </li>
+                <li>
+                  CFG · 네거티브 프롬프트 지원, 시드별 다양성 High (모델 카드)
+                </li>
+                <li>Apache-2.0</li>
+              </ul>
+            </div>
+            <div class="fw-block cons">
+              <h4>단점</h4>
+              <ul>
+                <li>
+                  품질 보드에 없음. 모델 카드의 자체 비교로는 Visual Quality 가
+                  Turbo(Very High)보다 낮은 High
+                </li>
+                <li>
+                  이 맥에서 한 장 약 31분으로 Turbo(약 3분)의 약 10배. 스텝 수가
+                  5.6배(50 대 9)이고 CFG 로 스텝당 시간도 2배(36초 대 18초)
+                </li>
+                <li>이 맥의 배치 프롬프트에서 책 3권을 2권으로 그림</li>
+              </ul>
+            </div>
+            <p class="fw-fit">
+              <strong>적합한 상황</strong> — Turbo 결과가 시드를 바꿔도
+              비슷하거나 네거티브 프롬프트가 필요할 때.
+            </p>
+          </article>
+
+          <article class="fw" id="m-lumina">
+            <div class="fw-head">
+              <h3 class="fw-name">
+                Lumina-Image-2.0<span class="chip">6순위</span>
+              </h3>
+              <p class="fw-sum">
+                비교 대상 중 가장 작고 이 맥에서 스왑 없이 돌지만, 세 프롬프트
+                모두 틀린 곳이 있었습니다.
+              </p>
+            </div>
+            <dl class="stats">
+              <div>
+                <dt>가중치 (bf16)</dt>
+                <dd>10.4 GB</dd>
+              </div>
+              <div>
+                <dt>품질 (Elo)</dt>
+                <dd>없음</dd>
+              </div>
+              <div>
+                <dt>스텝</dt>
+                <dd>50</dd>
+              </div>
+              <div>
+                <dt>라이선스</dt>
+                <dd>Apache-2.0</dd>
+              </div>
+            </dl>
+            <p class="fw-sub">
+              Hub 생성 2025-01-22 · 마지막 수정 2025-03-30 ·
+              <code>Alpha-VLLM/Lumina-Image-2.0</code>
+            </p>
+            <div class="fw-block">
+              <h4>로컬 실행과 특징</h4>
+              <ul>
+                <li>
+                  이 맥에서 float16 으로 실행 확인 (50스텝, 한 장 4분 42초, 최대
+                  메모리 20.8GB, 스왑 증가 없음, <a href="#bench">벤치마크</a>).
+                  <code>--cpu-offload</code> 없이 실행
+                </li>
+                <li>
+                  flow 기반 diffusion transformer, 텍스트 인코더는 Gemma-2
+                </li>
+                <li>guidance 4.0, 네거티브 프롬프트와 system prompt 지원</li>
+              </ul>
+            </div>
+            <div class="fw-block pros">
+              <h4>장점</h4>
+              <ul>
+                <li>
+                  이 맥에서 최대 메모리가 가장 적고(20.8GB) 스왑이 늘지 않음
+                </li>
+                <li>Apache-2.0</li>
+              </ul>
+            </div>
+            <div class="fw-block cons">
+              <h4>단점</h4>
+              <ul>
+                <li>
+                  품질 보드에 없음. 2025-01 공개작이고 후속 Lumina-Image 버전이
+                  없음
+                </li>
+                <li>
+                  이 맥의 세 프롬프트 모두 틀린 곳이 있음: 화장한 인물, 간판
+                  글씨 오타(FRESH BREOED DADLY), 사물 배치
+                </li>
+                <li>50스텝이라 한 장 4분 42초로 1순위보다 느림</li>
+                <li>
+                  짧은 프롬프트에는 클립아트풍 결과, 한국어 프롬프트는 약하게
+                  반영
+                </li>
+              </ul>
+            </div>
+            <p class="fw-fit">
+              <strong>적합한 상황</strong> — 메모리 여유가 가장 중요하고
+              프롬프트를 정확히 따르지 않아도 될 때.
+            </p>
+          </article>
+
+          <article class="fw" id="m-moss">
+            <div class="fw-head">
+              <h3 class="fw-name">
+                MOSS-Image-SFT<span class="chip">미측정</span>
+              </h3>
+              <p class="fw-sum">
+                긴 글자 렌더링과 레이아웃 제어를 내세우는 5B 모델. 텍스트
+                인코더가 커서 32GB 에서는 빠듯합니다.
+              </p>
+            </div>
+            <dl class="stats">
+              <div>
+                <dt>가중치 (bf16)</dt>
+                <dd>27.0 GB</dd>
+              </div>
+              <div>
+                <dt>품질 (Elo)</dt>
+                <dd>없음</dd>
+              </div>
+              <div>
+                <dt>스텝</dt>
+                <dd>50</dd>
+              </div>
+              <div>
+                <dt>라이선스</dt>
+                <dd>Apache-2.0</dd>
+              </div>
+            </dl>
+            <p class="fw-sub">
+              Hub 생성 2026-10-11 · 공개 2026-10-16 ·
+              <code>OpenMOSS-Team/MOSS-Image-SFT</code>
+            </p>
+            <div class="fw-block">
+              <h4>로컬 실행과 특징</h4>
+              <ul>
+                <li>
+                  가중치 27.0GB 중 16.8GB 가 텍스트 인코더(Qwen3.5-9B). 이
+                  맥에서의 실행은 미확인
+                </li>
+                <li>
+                  diffusers 0.43.0 에 파이프라인이 없어 저장소의
+                  <code>pipeline_moss_image.py</code> 를 실행해야 함
+                </li>
+                <li>
+                  SFT 는 MOSS-Image-Base 를 선별 데이터로 미세조정한 판.
+                  guidance 3.0, 50스텝
+                </li>
+                <li>
+                  JSON 레이아웃을 프롬프트로 넘겨 글자와 객체의 위치를 지정
+                  (실험적)
+                </li>
+              </ul>
+            </div>
+            <div class="fw-block pros">
+              <h4>장점</h4>
+              <ul>
+                <li>
+                  기술 보고서에서 긴 글자 벤치마크 LLTB 의 평균 글자 커버리지
+                  96.3% (저자들이 만든 벤치마크)
+                </li>
+                <li>Apache-2.0</li>
+              </ul>
+            </div>
+            <div class="fw-block cons">
+              <h4>단점</h4>
+              <ul>
+                <li>품질 보드에 없어 다른 모델과 같은 잣대로 비교할 수 없음</li>
+                <li>50스텝에 CFG 라 느릴 것으로 예상 (미측정)</li>
+              </ul>
+            </div>
+            <p class="fw-fit">
+              <strong>적합한 상황</strong> — 포스터처럼 글자가 중요한 이미지.
+              32GB 에서는 텍스트 인코더 메모리 대책이 먼저 필요.
+            </p>
+          </article>
+        </div>
+
+        <div class="block" id="excluded">
+          <h3>순위에서 뺀 모델</h3>
+          <p class="note">
+            ① "이 맥에서 돌아가는가"에서 걸린 모델입니다. 품질 점수가 높은
+            순으로 적었습니다.
+          </p>
+          <div
+            class="scroll"
+            tabindex="0"
+            role="region"
+            aria-label="순위에서 뺀 모델"
+          >
+            <table class="plain pin">
+              <thead>
+                <tr>
+                  <th scope="col">모델</th>
+                  <th scope="col">품질 (Elo)</th>
+                  <th scope="col">크기</th>
+                  <th scope="col">이 맥에서 실행이 안 되거나 미확인인 이유</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">Ming-Image-0.2-Design</th>
+                  <td class="num">1093</td>
+                  <td>저장소 52.9GB</td>
+                  <td>
+                    34GB 짜리 멀티모달 LLM 을 함께 올려야 하고 전용 코드로만
+                    실행. 보드의 오픈 모델 중 1위
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">H3-Image (MiniMax)</th>
+                  <td class="num">1064</td>
+                  <td>저장소 약 204GB</td>
+                  <td>
+                    트랜스포머 파일만 66GB. 공개 가이드에 따르면 라이선스가
+                    한국을 포함한 일부 지역을 제외
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">Qwen-Image-2.1</th>
+                  <td class="num">1045</td>
+                  <td>bf16 31.7GB</td>
+                  <td>
+                    Turbo 와 크기가 같아 4-bit 로는 가능성이 있지만 맥에서 돌린
+                    사례를 확인하지 못함. 증류 전 원본이라 스텝도 더 많음
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">HiDream-O1-Image</th>
+                  <td class="num">979</td>
+                  <td>8.8B, bf16 17.6GB</td>
+                  <td>
+                    VAE 와 텍스트 인코더가 없는 단일 모델이라 크기는 맞지만,
+                    모델 카드가 추론에 CUDA GPU 가 필요하다고 명시
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">FLUX.2 klein 9B</th>
+                  <td class="num">929</td>
+                  <td>bf16 34.6GB</td>
+                  <td>가중치가 32GB 를 넘음. 비상업 라이선스에 게이트</td>
+                </tr>
+                <tr>
+                  <th scope="row">Krea 2 Turbo / Raw</th>
+                  <td>대응 항목 불명</td>
+                  <td>12B, bf16 35.2GB</td>
+                  <td>
+                    트랜스포머만 26.3GB. Turbo 는 8스텝 증류판, Raw 는 증류 전
+                    원본
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">Ideogram 4.6-dev</th>
+                  <td>대응 항목 불명</td>
+                  <td>9.3B (보도), bf16 34.9GB</td>
+                  <td>
+                    가중치가 32GB 를 넘음. 양자화 판이 맥에서 도는지와 권장
+                    스텝은 미확인
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">FLUX.1 [dev] / [schnell]</th>
+                  <td class="num">811 / 740</td>
+                  <td>트랜스포머 23.8GB + T5 9.6GB</td>
+                  <td>
+                    가중치가 32GB 를 넘고, 품질 점수도 순위에 든 네 모델보다
+                    낮음
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="bench">
+        <h2><small>05 · 실측</small>벤치마크</h2>
+        <p class="callout">
+          <strong>읽기 전에</strong>
+          이 맥 한 대에서 모델마다 프로세스를 새로 띄워 프롬프트 3개로 한 번씩
+          잰 값입니다. 반복 측정이 아니므로 몇 초 차이는 오차로 보고, 스왑
+          증가는 시스템 전체 값이라 그 시각 다른 앱의 영향이 섞일 수 있습니다.
+        </p>
+        <div class="block">
+          <h3>측정 방법</h3>
+          <ul class="facts">
+            <li>
+              <code>diffusers/bench.py all</code> 이 모델마다 프로세스를 따로
+              띄워 한 모델씩 차례로 실행합니다. 모델 사이에는 메모리가
+              가라앉도록 10초 쉽니다.
+            </li>
+            <li>
+              조건은 모두 시드 42, 1024×1024, 모델별 기본 스텝과 guidance 이고,
+              프롬프트는 인물 실사 · 글자가 들어간 이미지 · 여러 사물의 배치
+              3개입니다. 가중치는 로컬 Hugging Face 캐시에서만 읽어 로딩 시간에
+              네트워크가 섞이지 않습니다. FLUX 3 Image Klein 만
+              예외입니다(아래).
+            </li>
+            <li>
+              <strong>로딩</strong>은 파이프라인을 읽기 시작해 MPS 로 옮기기를
+              마칠 때까지입니다.
+            </li>
+            <li>
+              <strong>스텝당</strong>은 디노이저(트랜스포머)의 첫 호출 시작부터
+              마지막 호출 끝까지를 스케줄러 스텝 수로 나눈 값입니다. CFG 로 한
+              스텝에 두 번 호출해도 한 스텝으로 세고, 호출마다 MPS 를 동기화한
+              뒤 시간을 읽습니다.
+            </li>
+            <li>
+              <strong>한 장</strong>은 텍스트 인코딩부터 VAE 디코딩까지 한 장을
+              만드는 시간입니다. 프로세스의 첫 장은 MPS 워밍업이 섞여 중앙값에서
+              빼고, 프롬프트별 값은 따로 적었습니다.
+            </li>
+            <li>
+              <strong>가중치 메모리</strong>는 파이프라인 구성 요소(트랜스포머,
+              텍스트 인코더, VAE)의 파라미터와 버퍼 바이트 합입니다.
+            </li>
+            <li>
+              <strong>최대 메모리</strong>는 <code>/usr/bin/time -l</code> 이
+              보고하는 peak memory footprint, 곧 프로세스가 살아 있는 동안의
+              phys_footprint 최댓값입니다. MPS(GPU) 메모리와 로딩 중의 순간
+              피크가 들어 있습니다.
+            </li>
+            <li>
+              <strong>스왑 증가</strong>는 <code>sysctl vm.swapusage</code> 의
+              used 를 2초마다 읽어 측정 시작 때보다 가장 많이 늘어난 양입니다.
+              프로세스가 아니라 시스템 전체 값입니다.
+            </li>
+            <li>
+              <strong>측정 중 다른 부하</strong>: 앞쪽 세 모델(FLUX.2 klein 4B,
+              Qwen-Image-2.1-Turbo, Z-Image-Turbo)을 재는 동안 다른 모델을
+              백그라운드에서 약 4MB/s 로 받고 있었습니다. Z-Image 의 첫
+              장(중앙값 에서는 빠짐) 시간대에는 이 페이지를 확인하려고
+              브라우저를 띄웠으므로, Z-Image 의 스왑 증가 10.3GB 에 그 영향이
+              섞였을 수 있습니다.
+            </li>
+            <li>
+              <strong>FLUX 3 Image Klein</strong>은 프롬프트 업샘플러(9B,
+              18.8GB) 없이 잽니다. 업샘플러는 본체와 함께 32GB 에 들어가지
+              않습니다. 모델 카드는 업샘플러를 늘 쓰라고 하므로 공개 품질 점수를
+              매긴 조건과 다릅니다. 또 diffusers 가 로딩 때 Hub 에서 샤드 목록을
+              확인하므로 이 모델만 <code>--online</code> 으로, 곧 Hub 요청을
+              허용하고 쟀습니다(results.json 의 <code>detail.hubOnline</code>).
+              로딩 20.3초에 그 요청 시간이 들어 있을 수 있습니다.
+            </li>
+            <li>
+              <code>torchvision</code>(0.29.2)은 FLUX 3 Image Klein 의 텍스트
+              인코더 processor(<code>Qwen3VLProcessor</code>)가 필요로 해서 이
+              측정에 맞춰 추가했습니다. results.json 의 패키지 목록에는
+              없습니다.
+            </li>
+            <li>
+              <strong>Qwen-Image-2.1-Turbo</strong>는 diffusers 대신 mflux
+              0.24.0 과 4-bit MLX 팩
+              (<code>OsaurusAI/Qwen-Image-2.1-Turbo-mflux-4bit</code>, 텍스트
+              인코더까지 4-bit)으로 8스텝 · guidance 1 로 잽니다. 프롬프트마다
+              mflux 프로세스를 새로 띄우므로 로딩을 따로 재지 못하고 한 장
+              시간에 들어 있습니다(한 장 2분 53초 중 mflux 가 스스로 잰 생성
+              시간은 2분 36초). 스텝당은 mflux 진행 막대에서, 가중치를
+              디스크에서 읽는 첫 스텝을 빼고 계산합니다. 진행 막대는 초 단위로만
+              시간을 보여 주므로 스텝당의 정밀도가 다른 모델보다 낮습니다.
+              가중치 메모리 칸은 4-bit 파일 크기입니다.
+            </li>
+          </ul>
+        </div>
+        <p class="note" id="bench-status" role="status">
+          results.json 을 불러오는 중입니다.
+        </p>
+        <div id="bench-body" class="block" hidden>
+          <div class="block">
+            <h3>측정 환경</h3>
+            <div class="envs">
+              <dl class="env" id="bench-env"></dl>
+              <dl class="env" id="bench-pkgs" aria-label="패키지 버전">
+                <div>
+                  <dt>mflux</dt>
+                  <dd>0.24.0</dd>
+                </div>
+                <div>
+                  <dt>torchvision</dt>
+                  <dd>0.29.2</dd>
+                </div>
+              </dl>
+            </div>
+            <p class="note">
+              mflux 와 torchvision 버전은 results.json 에 기록되지 않아 측정에
+              쓴 버전을 직접 적었습니다. 나머지는 results.json 의 값입니다.
+            </p>
+          </div>
+          <div class="block">
+            <h3>속도와 메모리</h3>
+            <p class="callout" id="speed-overrides" hidden>
+              <strong>기본 조건과 다른 측정</strong>
+              <span id="speed-overrides-text"></span>
+            </p>
+            <div
+              class="scroll"
+              tabindex="0"
+              role="region"
+              aria-label="속도와 메모리 표"
+            >
+              <table class="plain speed pin" id="speed">
+                <thead>
+                  <tr>
+                    <th scope="col">모델</th>
+                    <th scope="col">실행 경로</th>
+                    <th scope="col">로딩</th>
+                    <th scope="col">스텝당</th>
+                    <th scope="col">한 장 (1024×1024)</th>
+                    <th scope="col">가중치 메모리</th>
+                    <th scope="col">최대 메모리</th>
+                    <th scope="col">스왑 증가</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <p class="note">
+              메모리는 십진 GB(10⁹ 바이트)입니다. bench.py 는 GiB(2³⁰ 바이트)로
+              저장하므로 results.json 에 함께 든 바이트 원값으로 다시
+              계산했습니다. 같은 단위로 보면 "32GB 맥"의 메모리는 32GiB =
+              <strong>34.4GB</strong> 입니다. 예를 들어 FLUX 3 Image Klein 의
+              최대 메모리 32.7GB 는 이 맥 메모리의 약 95%, Z-Image 의 30.1GB 는
+              약 88% 입니다. 한 장은 첫 장을 뺀 중앙값이고, 아래 작은 글씨가
+              프롬프트별 값입니다. 32GB 맥에서는 스왑 때문에 같은 모델 안에서도
+              장당 시간이 크게 달라집니다. 스왑이 늘지 않은 Lumina-Image-2.0 은
+              세 장이 4분 42–52초로 고른 반면, FLUX.2 klein 4B 는 57.9초에서 1분
+              38초까지 벌어졌습니다.
+            </p>
+            <p class="note" id="speed-external" hidden></p>
+          </div>
+          <div class="block">
+            <h3>같은 프롬프트의 결과 이미지</h3>
+            <p class="note">
+              프롬프트마다 한 줄이고, 시드 42 로 만든 이미지 한 장씩입니다.
+              프롬프트는 모델이 실제로 받은 문장(<code>{realism}</code> 같은
+              표시를 펼친 형태)입니다. 페이지에는 1024×1024 PNG 를 768×768 WebP
+              로 줄여 실었고, 이미지를 누르면 원본 크기(1024×1024) WebP 가 새
+              탭에서 열립니다. FLUX 3 Image Klein 은 프롬프트 업샘플러 없이,
+              Qwen-Image-2.1-Turbo 는 4-bit 로 만든 이미지라 공개 품질 점수를
+              매긴 조건과 다릅니다.
+            </p>
+            <p class="note">
+              인물 실사(portrait)는 모델마다 첫 장이라 MPS 워밍업이 섞여 시간
+              중앙값에서 뺐지만, 워밍업은 시간에만 영향을 줍니다. 이미지는 시드
+              42 로 고정해 다른 줄과 같은 조건으로 만든 정상 결과입니다.
+            </p>
+            <div class="shot-rows" id="shot-rows"></div>
+          </div>
+        </div>
+        <div class="block">
+          <h3>후보 받기</h3>
+          <pre class="cmd"><code># FLUX 3 Image Klein (게이트 저장소, 약 20.3GB)
+# 모델 페이지에서 약관에 동의한 뒤 로그인한다
+hf auth login
+# 프롬프트 업샘플러 flux-3-image-klein-pup(18.8GB)는 빼고 받는다
+hf download black-forest-labs/flux-3-image-klein \
+  modular_model_index.json "transformer/*" "text_encoder/*" "vae/*" \
+  LICENSE.md NOTICE.md README.md
+
+# Qwen-Image-2.1-Turbo 4-bit MLX 팩 (mflux 0.24.0, 약 10.6GB)
+uv tool install mflux==0.24.0
+hf download OsaurusAI/Qwen-Image-2.1-Turbo-mflux-4bit
+
+# FLUX.2 klein 4B (파이프라인에 필요한 파일만, 약 16GB)
+hf download black-forest-labs/FLUX.2-klein-4B \
+  model_index.json "scheduler/*" "text_encoder/*" "tokenizer/*" "transformer/*" "vae/*"
+
+# Z-Image (약 20GB)
+hf download Tongyi-MAI/Z-Image \
+  model_index.json "scheduler/*" "text_encoder/*" "tokenizer/*" "transformer/*" "vae/*"</code></pre>
+          <p class="note">
+            hf CLI 의 <code>--include</code> 는 플래그 하나에 패턴 하나만
+            받으므로, 받을 파일과 패턴을 위치 인자로 넘깁니다. FLUX 3 Image
+            Klein 저장소에 함께 든 프롬프트 업샘플러는 본체와 함께 32GB 에
+            올라가지 않아 받지 않고, 측정도 업샘플러 없이 합니다. bench.py 는
+            로컬 캐시에서만 가중치를 읽으므로 측정 전에 미리 받아 둡니다.
+          </p>
+        </div>
+      </section>
+
+      <section id="public">
+        <h2><small>06 · 인용</small>공개 평가와 측정</h2>
+        <p>
+          아래 수치는 각 출처의 값을 그대로 옮긴 것입니다. 품질 점수는 원본
+          정밀도로 만든 이미지에 매긴 것이고, 속도 측정은 칩과 양자화, 실행
+          도구가 이 맥과 다릅니다.
+        </p>
+        <ul class="sources">
+          <li class="source">
+            <h3>
+              Artificial Analysis: text-to-image 품질 Elo<span class="chip"
+                >AA-Image-T2I v2.1 · 2026-12-16 조회</span
+              >
+            </h3>
+            <p>
+              같은 프롬프트로 만든 두 이미지를 어느 모델 것인지 가린 채 사람이
+              골라 투표한 결과를 Elo 로 환산한 보드입니다. FLUX.2 [dev] 를 1000
+              으로 고정한 눈금이고, 아래는 공개 가중치가 있는 모델만 추렸습니다.
+            </p>
+            <div
+              class="scroll"
+              tabindex="0"
+              role="region"
+              aria-label="Artificial Analysis Elo 표"
+            >
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">모델</th>
+                    <th scope="col" class="num">Elo</th>
+                    <th scope="col" class="num">구간</th>
+                    <th scope="col">이 페이지에서</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <th scope="row">Ming-Image-0.2-Design</th>
+                    <td class="num">1093</td>
+                    <td class="num">—</td>
+                    <td>실행 불가로 제외</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">H3-Image</th>
+                    <td class="num">1064</td>
+                    <td class="num">1051–1077</td>
+                    <td>실행 불가로 제외</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Qwen-Image-2.1</th>
+                    <td class="num">1045</td>
+                    <td class="num">1034–1056</td>
+                    <td>실행 미확인으로 제외</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">FLUX 3 Image Klein</th>
+                    <td class="num">1038</td>
+                    <td class="num">1027–1049</td>
+                    <td>4순위</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Qwen-Image-2.1-Turbo</th>
+                    <td class="num">1025</td>
+                    <td class="num">1014–1036</td>
+                    <td>1순위</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">FLUX.2 [dev]</th>
+                    <td class="num">1000</td>
+                    <td class="num">기준점</td>
+                    <td>비교 대상 아님</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">HiDream-O1-Image</th>
+                    <td class="num">979</td>
+                    <td class="num">—</td>
+                    <td>CUDA 필수라 제외</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Z-Image Turbo</th>
+                    <td class="num">934</td>
+                    <td class="num">924–944</td>
+                    <td>2순위</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">FLUX.2 [klein] 9B</th>
+                    <td class="num">929</td>
+                    <td class="num">919–939</td>
+                    <td>32GB 초과로 제외</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">FLUX.2 [klein] 4B</th>
+                    <td class="num">835</td>
+                    <td class="num">823–847</td>
+                    <td>3순위</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">FLUX.1 [dev]</th>
+                    <td class="num">811</td>
+                    <td class="num">785–837</td>
+                    <td>32GB 초과로 제외</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">FLUX.1 [schnell]</th>
+                    <td class="num">740</td>
+                    <td class="num">722–758</td>
+                    <td>32GB 초과로 제외</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p>
+              Z-Image(원본), Lumina-Image 2.0, MOSS-Image 는 보드에 없습니다.
+              구간은 보드가 함께 적은 점수 범위이고, 조회 결과에 없던 항목은 —로
+              두었습니다. 점수는 투표가 쌓이면서 조금씩 바뀝니다.
+            </p>
+          </li>
+          <li class="source">
+            <h3>
+              Teamday: 32GB 맥에서 4-bit MLX 로 잰 다섯 모델<span class="chip"
+                >2026-11-13 글</span
+              >
+            </h3>
+            <p>
+              Apple M6 Mac mini(12코어 GPU, 32GB)에서 mflux 0.23 과 4-bit
+              커뮤니티 가중치로 2026-10-25 에 잰 값입니다. 글의 순위는 기다리는
+              시간, 상업 이용 가능 여부, 프롬프트를 따른 정도를 함께 본 글쓴이의
+              평가라 이 페이지의 순위 기준과 다르고, full precision 과는
+              비교하지 않았다고 밝히고 있습니다.
+            </p>
+            <div
+              class="scroll"
+              tabindex="0"
+              role="region"
+              aria-label="Teamday 측정 표"
+            >
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">글의 순위</th>
+                    <th scope="col">모델</th>
+                    <th scope="col" class="num">1024×1024 한 장</th>
+                    <th scope="col" class="num">최대 메모리</th>
+                    <th scope="col" class="num">내려받기 (4-bit)</th>
+                    <th scope="col">라이선스</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>1</td>
+                    <th scope="row">FLUX.2 Klein 4B</th>
+                    <td class="num">15–16초</td>
+                    <td class="num">8.2–10.7 GiB</td>
+                    <td class="num">4.3 GiB</td>
+                    <td>Apache 2.0</td>
+                  </tr>
+                  <tr>
+                    <td>2</td>
+                    <th scope="row">Z-Image Turbo</th>
+                    <td class="num">41–49초</td>
+                    <td class="num">5.5 GiB</td>
+                    <td class="num">5.5 GiB</td>
+                    <td>Apache 2.0</td>
+                  </tr>
+                  <tr>
+                    <td>3</td>
+                    <th scope="row">FLUX 3 Image Klein</th>
+                    <td class="num">58초</td>
+                    <td class="num">10.9–11.9 GiB</td>
+                    <td class="num">5.0 GiB</td>
+                    <td>FLUX Kommunity</td>
+                  </tr>
+                  <tr>
+                    <td>4</td>
+                    <th scope="row">Qwen Image 2.1 Turbo</th>
+                    <td class="num">46–47초</td>
+                    <td class="num">6.9 GiB</td>
+                    <td class="num">9.9 GiB</td>
+                    <td>연구 · 평가용</td>
+                  </tr>
+                  <tr>
+                    <td>5</td>
+                    <th scope="row">FLUX.1 Schnell</th>
+                    <td class="num">43–44초</td>
+                    <td class="num">8.7 GiB</td>
+                    <td class="num">9.0 GiB</td>
+                    <td>Apache 2.0</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <p>
+              같은 글은 full precision Z-Image Turbo 를 ComfyUI 로 돌리면
+              1024×1536 한 장에 19분이 걸렸고, 4-bit MLX 판은 약 40초였다고
+              적었습니다. 이 맥의 diffusers bf16 경로(1024×1024 3분 6초, 최대
+              29.4GB)와 차이가 큽니다. 이 맥에서 4-bit MLX 로 잰 모델은
+              Qwen-Image-2.1-Turbo 하나이고, 한 장 2분 53초(프로세스 시작과 로딩
+              포함)로 이 글의 46–47초보다 길었습니다. 기기와 재는 방식이 달라
+              그대로 비교하기는 어렵습니다.
+            </p>
+          </li>
+          <li class="source">
+            <h3>
+              Black Forest Labs: FLUX 3 Image Klein 발표<span class="chip"
+                >2026-10-15</span
+              >
+            </h3>
+            <ul class="facts">
+              <li>
+                내부 평가에서 FLUX.2 klein 9B 대비 text-to-image Elo +91, 편집
+                Elo +70. 파라미터는 38% 적음
+              </li>
+              <li>생성기 가중치는 BF16 11.2GB, FP8 5.6GB</li>
+              <li>
+                증류판 16스텝 1024×1024 생성 시간은 GB300 에서 0.55초, RTX 4070
+                에서 8.9초
+              </li>
+              <li>
+                INT8 빌드는 VRAM 8GB 의 GeForce RTX 에서 ComfyUI 나 Diffusers 로
+                실행. Apple Silicon 언급은 없음
+              </li>
+            </ul>
+          </li>
+        </ul>
+      </section>
+
+      <section id="refs">
+        <h2><small>07 · 출처</small>참고 링크</h2>
+        <div class="refs">
+          <div>
+            <h3>Hugging Face 저장소</h3>
+            <ul class="links">
+              <li>
+                <a
+                  href="https://huggingface.co/black-forest-labs/flux-3-image-klein"
+                  target="_blank"
+                  rel="noopener"
+                  >black-forest-labs/flux-3-image-klein</a
+                >
+              </li>
+              <li>
+                <a
+                  href="https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo"
+                  target="_blank"
+                  rel="noopener"
+                  >Qwen/Qwen-Image-2.1-Turbo</a
+                >
+              </li>
+              <li>
+                <a
+                  href="https://huggingface.co/Tongyi-MAI/Z-Image-Turbo"
+                  target="_blank"
+                  rel="noopener"
+                  >Tongyi-MAI/Z-Image-Turbo</a
+                >
+              </li>
+              <li>
+                <a
+                  href="https://huggingface.co/black-forest-labs/FLUX.2-klein-4B"
+                  target="_blank"
+                  rel="noopener"
+                  >black-forest-labs/FLUX.2-klein-4B</a
+                >
+              </li>
+              <li>
+                <a
+                  href="https://huggingface.co/Tongyi-MAI/Z-Image"
+                  target="_blank"
+                  rel="noopener"
+                  >Tongyi-MAI/Z-Image</a
+                >
+              </li>
+              <li>
+                <a
+                  href="https://huggingface.co/Alpha-VLLM/Lumina-Image-2.0"
+                  target="_blank"
+                  rel="noopener"
+                  >Alpha-VLLM/Lumina-Image-2.0</a
+                >
+              </li>
+              <li>
+                <a
+                  href="https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT"
+                  target="_blank"
+                  rel="noopener"
+                  >OpenMOSS-Team/MOSS-Image-SFT</a
+                >
+              </li>
+              <li>
+                <a
+                  href="https://huggingface.co/inclusionAI/Ming-Image-0.2-Design"
+                  target="_blank"
+                  rel="noopener"
+                  >inclusionAI/Ming-Image-0.2-Design</a
+                >
+              </li>
+              <li>
+                <a
+                  href="https://huggingface.co/HiDream-ai/HiDream-O1-Image"
+                  target="_blank"
+                  rel="noopener"
+                  >HiDream-ai/HiDream-O1-Image</a
+                >
+              </li>
+              <li>
+                <a
+                  href="https://huggingface.co/krea/Krea-2-Turbo"
+                  target="_blank"
+                  rel="noopener"
+                  >krea/Krea-2-Turbo</a
+                >
+              </li>
+              <li>
+                <a
+                  href="https://huggingface.co/ideogram-ai/Ideogram-4.6-dev"
+                  target="_blank"
+                  rel="noopener"
+                  >ideogram-ai/Ideogram-4.6-dev</a
+                >
+              </li>
+            </ul>
+          </div>
+          <div>
+            <h3>품질 평가와 공개 측정</h3>
+            <ul class="links">
+              <li>
+                <a
+                  href="https://artificialanalysis.ai/image/leaderboard/text-to-image"
+                  target="_blank"
+                  rel="noopener"
+                  >Artificial Analysis: Text to Image Leaderboard</a
+                >
+              </li>
+              <li>
+                <a
+                  href="https://felloai.com/best-local-image-generation-models/"
+                  target="_blank"
+                  rel="noopener"
+                  >Fello AI: Best Local Image Generation Models</a
+                >
+              </li>
+              <li>
+                <a
+                  href="https://www.teamday.ai/blog/best-local-image-generation-models-2026"
+                  target="_blank"
+                  rel="noopener"
+                  >Teamday: Best Local Image Generation Models (Nov 2026)</a
+                >
+              </li>
+              <li>
+                <a
+                  href="https://github.com/filipstrand/mflux"
+                  target="_blank"
+                  rel="noopener"
+                  >github.com/filipstrand/mflux</a
+                >
+              </li>
+              <li>
+                <a
+                  href="https://github.com/ysoftman/test_code/tree/main/diffusers"
+                  target="_blank"
+                  rel="noopener"
+                  >이 저장소의 diffusers 예제와 bench.py (실측)</a
+                >
+              </li>
+            </ul>
+          </div>
+          <div>
+            <h3>발표와 보고서</h3>
+            <ul class="links">
+              <li>
+                <a
+                  href="https://bfl.ai/announcements/flux-3-image-klein"
+                  target="_blank"
+                  rel="noopener"
+                  >BFL: FLUX 3 Image Klein 발표</a
+                >
+              </li>
+              <li>
+                <a
+                  href="https://arxiv.org/abs/2610.23374"
+                  target="_blank"
+                  rel="noopener"
+                  >MOSS-Image Technical Report</a
+                >
+              </li>
+              <li>
+                <a
+                  href="https://github.com/OpenMOSS/MOSS-Image"
+                  target="_blank"
+                  rel="noopener"
+                  >github.com/OpenMOSS/MOSS-Image</a
+                >
+              </li>
+              <li>
+                <a
+                  href="https://www.krea.ai/blog/k2-open-source"
+                  target="_blank"
+                  rel="noopener"
+                  >Krea 2 오픈 웨이트 발표</a
+                >
+              </li>
+              <li>
+                <a
+                  href="https://arxiv.org/abs/2503.21758"
+                  target="_blank"
+                  rel="noopener"
+                  >Lumina-Image 2.0 논문</a
+                >
+              </li>
+              <li>
+                <a
+                  href="https://github.com/huggingface/diffusers"
+                  target="_blank"
+                  rel="noopener"
+                  >github.com/huggingface/diffusers</a
+                >
+              </li>
+            </ul>
+          </div>
+        </div>
+        <p class="note">
+          저장소 생성일, 파일 크기, 라이선스, 게이트 여부는 Hugging Face Hub API
+          에서, 파라미터 수는 safetensors 헤더에서, 품질 Elo 는 Artificial
+          Analysis 보드에서 2026-12-16 에 조회했습니다. Ideogram 4.6-dev 의
+          파라미터 수와 H3-Image 의 라이선스 지역 제한은 2차 출처 기준이라 쓰기
+          전에 원문 확인이 필요합니다.
+        </p>
+      </section>
+      <footer>
+        조회 기준일 2026-12-16 · 실측은 Apple M1 Max 32GB 맥 한 대에서
+        2026-12-16 에 모델마다 한 번씩 잰 값입니다. · Source:
+        <a
+          href="https://github.com/ysoftman/test_code/tree/main/test_pages/local-image-model-comparison"
+          target="_blank"
+          rel="noopener"
+          >github.com/ysoftman/test_code</a
+        >
+      </footer>
+    </main>
+    <script>
+      (() => {
+        const root = document.documentElement;
+        const icon = document.getElementById("theme-icon");
+        const text = document.getElementById("theme-text");
+        const apply = (theme) => {
+          root.dataset.theme = theme;
+          icon.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="${theme === "dark" ? "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" : "M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"}"/></svg>`;
+          text.textContent = theme === "dark" ? "Light" : "Dark";
+        };
+        apply(root.dataset.theme);
+        document.getElementById("theme-btn").addEventListener("click", () => {
+          const next = root.dataset.theme === "dark" ? "light" : "dark";
+          apply(next);
+          try {
+            localStorage.setItem("theme", next);
+          } catch {}
+        });
+
+        // 지금 읽는 절을 navbar 에 표시한다. 기준선(화면 위에서 30%)을 지난 마지막 절이 지금 읽는 절이다.
+        // 페이지 끝이 가까워지면 기준선을 화면 아래쪽으로 내린다. 뒤쪽 절은 끝까지 스크롤해도
+        // 화면 위쪽에 닿지 못해, 기준선이 그대로면 영영 표시되지 않는다
+        const nav = document.querySelector(".section-nav");
+        const links = new Map(
+          [...nav.querySelectorAll("a")].map((a) => [
+            a.getAttribute("href").slice(1),
+            a,
+          ]),
+        );
+        const sections = [...links.keys()].map((id) =>
+          document.getElementById(id),
+        );
+        // 링크로 이동한 절. 짧은 절이나 뒤쪽 절은 이동해도 기준선으로는 고를 수 없으므로,
+        // 사용자가 직접 스크롤하기 전까지는 이동한 절을 그대로 표시한다
+        let pinned = null;
+        let current = null;
+        const spy = () => {
+          const rest =
+            document.documentElement.scrollHeight - scrollY - innerHeight;
+          const line = Math.max(innerHeight * 0.3, innerHeight - rest);
+          let cur = pinned;
+          if (!cur) {
+            for (const s of sections) {
+              if (s.getBoundingClientRect().top <= line) cur = s;
+            }
+          }
+          if (cur === current) return;
+          current = cur;
+          for (const a of links.values()) a.removeAttribute("aria-current");
+          if (!cur) return;
+          const a = links.get(cur.id);
+          a.setAttribute("aria-current", "true");
+          nav.scrollLeft = a.offsetLeft - nav.offsetLeft - 16;
+        };
+        document.addEventListener("click", (e) => {
+          const a = e.target.closest('a[href^="#"]');
+          if (!a) return;
+          const id = a.getAttribute("href").slice(1);
+          pinned = sections.find((s) => s.id === id) ?? null;
+          spy();
+        });
+        // 사용자가 직접 움직이면 다시 기준선으로 고른다
+        const unpin = () => {
+          pinned = null;
+        };
+        for (const type of ["wheel", "keydown", "pointerdown"]) {
+          addEventListener(type, unpin, { passive: true });
+        }
+        // 브라우저의 뒤로 · 앞으로 가기는 이동 전 스크롤 위치로 돌아간다
+        addEventListener("hashchange", () => {
+          if (location.hash.slice(1) === pinned?.id) return;
+          unpin();
+          spy();
+        });
+        addEventListener("scroll", spy, { passive: true });
+        addEventListener("resize", spy);
+        spy();
+      })();
+    </script>
+    <script>
+      // 실측 결과 results.json(diffusers/bench.py 의 schema 1)을 읽어 측정 환경,
+      // 속도와 메모리 표, 같은 프롬프트의 결과 이미지(shots/)를 그린다
+      // 추천 순위 순서. 표와 결과 이미지가 이 순서로 그려진다
+      const MODELS = [
+        {
+          id: "qwen-image-2.1-turbo",
+          name: "Qwen-Image-2.1-Turbo",
+          card: "m-qwen",
+          // bench.py EXTERNAL_MODELS 의 lazy_first_step: 첫 스텝을 빼고 스텝당을 잰다
+          stepNote: "첫 스텝(가중치 읽기) 제외",
+        },
+        { id: "z-image-turbo", name: "Z-Image-Turbo", card: "m-zturbo" },
+        { id: "flux2-klein-4b", name: "FLUX.2 klein 4B", card: "m-klein4b" },
+        { id: "flux3-klein", name: "FLUX 3 Image Klein", card: "m-flux3" },
+        { id: "z-image", name: "Z-Image", card: "m-zimage" },
+        { id: "lumina2", name: "Lumina-Image-2.0", card: "m-lumina" },
+      ];
+      const STATUS = {
+        ok: "완료",
+        failed: "실패",
+        skipped: "건너뜀",
+        interrupted: "중단",
+        // bench.py run 이 진행 중에 쓰는 값. results.json 에는 끝난 모델만 합쳐지지만 대비해 둔다
+        running: "측정 중",
+      };
+      // 프롬프트 id → [제목, 표에서 쓰는 짧은 이름]
+      const TASKS = {
+        portrait: ["인물 실사", "인물"],
+        text: ["글자가 들어간 이미지", "글자"],
+        layout: ["여러 사물의 배치", "배치"],
+      };
+      const PARTS = {
+        transformer: "트랜스포머",
+        text_encoder: "텍스트 인코더",
+        vae: "VAE",
+      };
+      const SIZE = 1024;
+      const SEED = 42;
+      // bench 결과 <model>_<prompt>.png 를 웹용으로 줄여 둔 곳 (README 의 변환 명령)
+      const SHOT_DIR = "./shots/";
+      // 썸네일을 누르면 여는 원본 크기(1024×1024) 판. 없으면 썸네일을 연다
+      const FULL_DIR = "./shots/full/";
+      const SHOT_EXT = ".webp";
+
+      const byId = (id) => document.getElementById(id);
+      const isNum = (v) => typeof v === "number" && Number.isFinite(v);
+      const sum = (xs) => xs.reduce((a, b) => a + b, 0);
+      const median = (xs) => {
+        const s = [...xs].sort((a, b) => a - b);
+        const m = s.length >> 1;
+        return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+      };
+      const taskName = (id, i) => TASKS[id]?.[i] ?? String(id);
+
+      function el(tag, cls, text) {
+        const e = document.createElement(tag);
+        if (cls) e.className = cls;
+        if (text != null) e.textContent = text;
+        return e;
+      }
+
+      // 10초 미만은 소수 둘째 자리, 1분 미만은 첫째 자리, 그 이상은 분 · 초
+      function fmtSec(v) {
+        if (!isNum(v)) return null;
+        if (v < 10) return `${v.toFixed(2)}초`;
+        if (v < 60) return `${v.toFixed(1)}초`;
+        const total = Math.round(v);
+        return `${Math.floor(total / 60)}분 ${total % 60}초`;
+      }
+      // bench.py 의 *Gb 는 GiB(2^30) 다. 페이지는 십진 GB 를 쓰므로 detail 의 바이트 원값으로
+      // 다시 계산하고, 원값이 없을 때만 GiB 로 밝혀 적는다
+      const dec = (bytes) => (bytes / 1e9).toFixed(1);
+      function fmtGb(bytes, gib) {
+        if (isNum(bytes)) return `${dec(bytes)} GB`;
+        if (isNum(gib)) return `${gib.toFixed(1)} GiB`;
+        return null;
+      }
+      function weightBytes(r) {
+        const parts = r.detail?.weightsBytes;
+        if (!parts || typeof parts !== "object") return null;
+        const values = Object.values(parts).filter(isNum);
+        return values.length ? sum(values) : null;
+      }
+      function weightNote(r) {
+        const parts = r.detail?.weightsBytes;
+        if (!parts || typeof parts !== "object") return null;
+        // 외부 명령 모델은 메모리 대신 가중치 파일 크기를 적는다
+        if ("files" in parts) return `${r.precision ?? ""} 파일 크기`.trim();
+        const order = Object.keys(PARTS);
+        const rank = (k) =>
+          order.includes(k) ? order.indexOf(k) : order.length;
+        return (
+          Object.keys(parts)
+            .filter((k) => isNum(parts[k]))
+            .sort((a, b) => rank(a) - rank(b))
+            .map((k) => `${PARTS[k] ?? k} ${dec(parts[k])}`)
+            .join(" · ") || null
+        );
+      }
+      const imagesOf = (r) =>
+        Array.isArray(r.images)
+          ? r.images.filter((i) => i && typeof i === "object")
+          : [];
+      const changed = (r) =>
+        r.overrides === true ||
+        (isNum(r.width) && r.width !== SIZE) ||
+        (isNum(r.height) && r.height !== SIZE) ||
+        (isNum(r.seed) && r.seed !== SEED);
+
+      // 페이지가 아는 모델을 정해진 순서로 두고, results.json 에만 있는 모델은 뒤에 붙인다
+      function modelRows(results) {
+        const found = new Map(results.map((r) => [r.id, r]));
+        const known = new Set(MODELS.map((m) => m.id));
+        return [
+          ...MODELS.map((m) => ({ ...m, result: found.get(m.id) ?? null })),
+          ...results
+            .filter((r) => !known.has(r.id))
+            .map((r) => ({ id: r.id, name: r.id, card: null, result: r })),
+        ];
+      }
+
+      function cell(main, notes = []) {
+        const td = el("td");
+        if (main == null) td.append("—");
+        else td.append(el("span", "v", main));
+        for (const n of notes) if (n) td.append(el("small", null, n));
+        return td;
+      }
+
+      function nameCell(m) {
+        const th = el("th");
+        th.scope = "row";
+        if (m.card) {
+          const a = el("a", null, m.name);
+          a.href = `#${m.card}`;
+          th.append(a);
+        } else th.append(m.name);
+        const r = m.result;
+        if (!r) th.append(el("span", "chip", "아직 결과 없음"));
+        else if (r.status !== "ok")
+          th.append(el("span", "chip", STATUS[r.status] ?? String(r.status)));
+        if (r && changed(r)) th.append(el("span", "chip", "조건 변경"));
+        return th;
+      }
+
+      function pathCell(r) {
+        const path =
+          [r.runtime, r.precision].filter(Boolean).join(" · ") || null;
+        const notes = [];
+        if (isNum(r.steps)) {
+          // guidance null: 파이프라인이 guidance 를 받지 않는다 (FLUX 3 Image Klein)
+          const g = isNum(r.guidance)
+            ? `guidance ${r.guidance.toFixed(1)}`
+            : "guidance 입력 없음";
+          notes.push(`${r.steps}스텝 · ${g}`);
+        }
+        if (changed(r))
+          notes.push(`조건 변경: ${r.width}×${r.height} · 시드 ${r.seed}`);
+        return cell(path, notes);
+      }
+
+      function okCells(m) {
+        const r = m.result;
+        const images = imagesOf(r);
+        const timed = images.filter((i) => isNum(i.imageSec));
+        const warm = timed.filter((i) => !i.warmup).length;
+        const how = r.medianExcludesWarmup
+          ? `${warm}장 중앙값 (첫 장 제외)`
+          : timed.length === 1
+            ? "1장 (첫 장, 워밍업 포함)"
+            : timed.length
+              ? `${timed.length}장 중앙값`
+              : null;
+        const perPrompt =
+          timed
+            .map(
+              (i) =>
+                `${taskName(i.prompt, 1)} ${fmtSec(i.imageSec)}${i.warmup ? " (첫 장)" : ""}`,
+            )
+            .join(" · ") || null;
+        const first = images.map((i) => i.firstStepSec).filter(isNum);
+        const peakMlx = r.detail?.mlxPeakBytes;
+        return [
+          isNum(r.loadSec)
+            ? cell(fmtSec(r.loadSec))
+            : cell(null, [r.imageIncludesLoad ? "한 장 시간에 포함" : null]),
+          cell(fmtSec(r.stepSec), [
+            m.stepNote,
+            first.length ? `첫 스텝 약 ${Math.round(median(first))}초` : null,
+          ]),
+          cell(fmtSec(r.imageSec), [
+            [isNum(r.steps) ? `${r.steps}스텝` : null, how]
+              .filter(Boolean)
+              .join(" · ") || null,
+            perPrompt,
+            r.imageIncludesLoad ? "프로세스 시작과 로딩 포함" : null,
+            isNum(r.generateSec)
+              ? `${r.runtime ?? "외부 명령"} 자체 측정 ${fmtSec(r.generateSec)} (텍스트 인코딩 제외)`
+              : null,
+          ]),
+          cell(fmtGb(weightBytes(r), r.weightsGb), [weightNote(r)]),
+          cell(fmtGb(r.detail?.peakFootprintBytes, r.peakGb), [
+            isNum(peakMlx)
+              ? `MLX 피크 ${dec(peakMlx)} GB (${r.runtime ?? "외부 명령"} 보고)`
+              : null,
+          ]),
+          cell(fmtGb(r.detail?.swapDeltaBytes, r.swapDeltaGb)),
+        ];
+      }
+
+      // ok 가 아닌 모델은 칸을 비우지 않고 상태와 원인, 멈추기 전까지 잰 값을 한 칸에 적는다
+      function problemCell(r) {
+        const td = el("td");
+        td.colSpan = 6;
+        td.append(
+          el("strong", null, STATUS[r.status] ?? String(r.status)),
+          ` — ${r.error || "원인이 기록되지 않았습니다"}`,
+        );
+        const partial = [
+          ["로딩", fmtSec(r.loadSec)],
+          ["스텝당", fmtSec(r.stepSec)],
+          ["한 장", fmtSec(r.imageSec)],
+          ["가중치", fmtGb(weightBytes(r), r.weightsGb)],
+          ["최대 메모리", fmtGb(r.detail?.peakFootprintBytes, r.peakGb)],
+          ["스왑 증가", fmtGb(r.detail?.swapDeltaBytes, r.swapDeltaGb)],
+        ]
+          .filter(([, v]) => v)
+          .map(([k, v]) => `${k} ${v}`)
+          .join(" · ");
+        if (partial)
+          td.append(el("small", null, `멈추기 전까지 잰 값: ${partial}`));
+        if (r.detail?.log)
+          td.append(el("small", null, `로그: ${r.detail.log}`));
+        return td;
+      }
+
+      function renderSpeed(rows) {
+        const body = byId("speed").querySelector("tbody");
+        for (const m of rows) {
+          const tr = el("tr");
+          tr.append(nameCell(m));
+          const r = m.result;
+          if (!r) {
+            const td = el("td");
+            td.colSpan = 7;
+            td.append(
+              "—",
+              el(
+                "small",
+                null,
+                "results.json 에 아직 이 모델의 항목이 없습니다. bench.py 는 모델 하나를 끝낼 때마다 results.json 에 합치므로, 측정 중이거나 아직 재지 않은 모델입니다.",
+              ),
+            );
+            tr.append(td);
+          } else if (r.status === "ok") tr.append(pathCell(r), ...okCells(m));
+          else tr.append(pathCell(r), problemCell(r));
+          body.append(tr);
+        }
+
+        const names = (list) => list.map((m) => m.name).join(" · ");
+        const moved = rows.filter((m) => m.result && changed(m.result));
+        if (moved.length) {
+          byId("speed-overrides-text").textContent =
+            `${names(moved)} 의 값은 기본 조건(1024×1024, 모델별 기본 스텝, 시드 42)을 --steps · --width · --height · --seed 로 바꿔 잰 값입니다. 다른 모델이나 공개 측정과 비교할 수 없습니다.`;
+          byId("speed-overrides").hidden = false;
+        }
+        const outside = rows.filter((m) => m.result?.imageIncludesLoad);
+        if (outside.length) {
+          const lazy = outside.filter((m) => m.stepNote);
+          byId("speed-external").textContent =
+            `${names(outside)} 는 프롬프트마다 프로세스를 새로 띄우는 외부 명령으로 쟀습니다. 그래서 한 장 시간에 프로세스 시작과 가중치 로딩이 들어 있고 로딩 칸은 비어 있으며, 한 장 시간을 다른 모델과 그대로 비교하면 이쪽이 불리합니다. 최대 메모리는 프롬프트별 프로세스 중 가장 큰 값입니다.` +
+            (lazy.length
+              ? ` ${names(lazy)} 의 스텝당은 가중치를 디스크에서 읽는 첫 스텝을 뺀 값이고, 진행 막대의 초 단위 표시에서 계산해 정밀도가 낮습니다.`
+              : "");
+          byId("speed-external").hidden = false;
+        }
+      }
+
+      function placeholder(text) {
+        return el("div", "shot", text);
+      }
+
+      function renderShots(prompts, rows) {
+        const box = byId("shot-rows");
+        if (!prompts.length) {
+          box.append(el("p", "note", "results.json 에 프롬프트가 없습니다."));
+          return;
+        }
+        for (const p of prompts) {
+          const row = el("div", "shot-row");
+          const title = el("h4", null, taskName(p.id, 0));
+          title.append(
+            el("code", null, p.id),
+            el("small", null, "이미지를 누르면 원본 크기(1024px)"),
+          );
+          const text = el("p", "prompt", p.expanded ?? p.text ?? "");
+          text.lang = "en";
+          const list = el("ul", "shots");
+          for (const m of rows) {
+            const r = m.result;
+            const shot = r ? imagesOf(r).find((i) => i.prompt === p.id) : null;
+            const fig = el("figure");
+            if (shot) {
+              const base = String(shot.file ?? `${m.id}_${p.id}.png`)
+                .split("/")
+                .pop()
+                .replace(/\.png$/i, "");
+              const src = `${SHOT_DIR}${base}${SHOT_EXT}`;
+              const full = `${FULL_DIR}${base}${SHOT_EXT}`;
+              const link = el("a");
+              // 처음에는 썸네일을 걸어 두고, 원본 크기 판이 있는지 확인된 뒤에만 바꾼다.
+              // 파일이 없을 때 404 페이지가 새 탭으로 열리지 않게 하려는 것이다
+              link.href = src;
+              link.title = "768px 썸네일 열기";
+              link.target = "_blank";
+              link.rel = "noopener";
+              const img = el("img");
+              img.src = src;
+              img.alt = `${m.name}: ${taskName(p.id, 0)} 프롬프트 결과`;
+              img.width = 768;
+              img.height = 768;
+              img.setAttribute("loading", "lazy");
+              img.setAttribute("decoding", "async");
+              img.addEventListener(
+                "error",
+                () => link.replaceWith(placeholder("이미지 파일 없음")),
+                { once: true },
+              );
+              // 썸네일이 보일 때(lazy 로딩) 원본 크기 판을 HEAD 로 확인한다
+              img.addEventListener(
+                "load",
+                () =>
+                  fetch(full, { method: "HEAD" })
+                    .then((res) => res.ok)
+                    .catch(() => false)
+                    .then((ok) => {
+                      if (!ok) return;
+                      link.href = full;
+                      link.title = "원본 크기(1024×1024) 열기";
+                    }),
+                { once: true },
+              );
+              link.append(img);
+              fig.append(link);
+            } else
+              fig.append(
+                placeholder(
+                  !r
+                    ? "아직 결과 없음"
+                    : r.status === "ok"
+                      ? "이 프롬프트 없음"
+                      : (STATUS[r.status] ?? String(r.status)),
+                ),
+              );
+            const cap = el("figcaption", null, m.name);
+            if (shot && isNum(shot.imageSec))
+              cap.append(
+                el(
+                  "small",
+                  null,
+                  [
+                    fmtSec(shot.imageSec),
+                    r.imageIncludesLoad ? "로딩 포함" : null,
+                    shot.warmup ? "첫 장, 중앙값 제외" : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · "),
+                ),
+              );
+            fig.append(cap);
+            const li = el("li");
+            li.append(fig);
+            list.append(li);
+          }
+          row.append(title, text, list);
+          box.append(row);
+        }
+      }
+
+      function renderEnv(env) {
+        const box = byId("bench-env");
+        const item = (label, value) => {
+          const d = el("div");
+          d.append(el("dt", null, label), el("dd", null, String(value)));
+          return d;
+        };
+        const add = (label, value) => {
+          if (value == null || value === "") return;
+          box.append(item(label, value));
+        };
+        const d = new Date(env.date);
+        if (!Number.isNaN(d.getTime()))
+          add(
+            "결과 기록 일시",
+            `${d.toLocaleString("sv-SE", { timeZone: "Asia/Seoul", dateStyle: "short", timeStyle: "short" })} KST`,
+          );
+        add("OS", env.os);
+        add("칩", env.chip);
+        if (isNum(env.memoryGb)) add("메모리", `${env.memoryGb} GB`);
+        add("Python", env.python);
+        if (!box.children.length)
+          add("측정 환경", "results.json 에 정보가 없습니다.");
+        // mflux 는 results.json 에 없어 HTML 에 적어 둔 항목 앞에 패키지 버전을 넣는다
+        byId("bench-pkgs").prepend(
+          ...Object.entries(env.packages ?? {})
+            .filter(([, v]) => v)
+            .map(([k, v]) => item(k, v)),
+        );
+      }
+
+      function render(data) {
+        if (!data || typeof data !== "object")
+          throw new Error("JSON 객체가 아님");
+        if (data.schema !== 1)
+          throw new Error(`schema 가 1 이 아님 (${data.schema})`);
+        if (!Array.isArray(data.results))
+          throw new Error("results 가 배열이 아님");
+        const results = data.results.filter(
+          (r) => r && typeof r.id === "string",
+        );
+        if (!results.length) throw new Error("id 가 있는 결과가 없음");
+        const prompts = Array.isArray(data.prompts)
+          ? data.prompts.filter((p) => p && typeof p.id === "string")
+          : [];
+        const rows = modelRows(results);
+        renderEnv(data.env ?? {});
+        renderSpeed(rows);
+        renderShots(prompts, rows);
+        byId("bench-status").hidden = true;
+        byId("bench-body").hidden = false;
+      }
+
+      function fail(message) {
+        byId("bench-body").hidden = true;
+        const status = byId("bench-status");
+        status.hidden = false;
+        status.textContent = message;
+      }
+
+      fetch("./results.json")
+        .then((r) => {
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          return r.json();
+        })
+        .then(
+          (data) => {
+            try {
+              render(data);
+            } catch (err) {
+              fail(
+                `results.json 의 형식이 예상과 달라 실측 결과를 표시하지 못했습니다 (${err.message}). diffusers/bench.py all 로 다시 만들어 주세요.`,
+              );
+            }
+          },
+          (err) =>
+            fail(
+              `results.json 을 불러오지 못했습니다 (${err.message}). 아직 실측 결과를 넣기 전이거나, 파일을 직접 연 경우입니다. 정적 서버로 열어 주세요.`,
+            ),
+        );
+    </script>
+  </body>
+</html>

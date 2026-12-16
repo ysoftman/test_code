@@ -1,0 +1,542 @@
+{
+	"schema": 1,
+	"env": {
+		"date": "2026-12-16T13:52:29Z",
+		"os": "macOS 27.2.1 (26B131)",
+		"chip": "Apple M1 Max",
+		"memoryGb": 32,
+		"python": "3.15.2",
+		"packages": {
+			"torch": "2.15.0",
+			"diffusers": "0.43.0",
+			"transformers": "5.27.0"
+		}
+	},
+	"prompts": [
+		{
+			"id": "portrait",
+			"task": "photoreal portrait",
+			"text": "A quiet photograph of a Korean woman in her mid-twenties, shoulder-length dark hair cut in a soft bob and tucked behind one ear, a few strands loose across her forehead. Her face is bare, no makeup at all, and her skin is slightly uneven across the cheeks. She looks straight into the lens with a calm, closed-mouth expression. Cool overcast light from a large window on her right wraps softly around her face and leaves the left side in gentle shadow. Plain pale wall behind her, slightly out of focus. {realism}",
+			"expanded": "A quiet photograph of a Korean woman in her mid-twenties, shoulder-length dark hair cut in a soft bob and tucked behind one ear, a few strands loose across her forehead. Her face is bare, no makeup at all, and her skin is slightly uneven across the cheeks. She looks straight into the lens with a calm, closed-mouth expression. Cool overcast light from a large window on her right wraps softly around her face and leaves the left side in gentle shadow. Plain pale wall behind her, slightly out of focus. Shot as a raw, unretouched photograph on an 85mm lens at f/1.8. The skin shows visible pores, fine lines and the soft translucency of subsurface scattering under gentle natural light, with small imperfections left in."
+		},
+		{
+			"id": "text",
+			"task": "text rendering",
+			"text": "A photograph of a hand-painted wooden sign hanging outside a small bakery on a sunny morning. The sign reads \"FRESH BREAD DAILY\" in large cream letters on a dark green background, with \"Open 7am - 3pm\" in smaller letters underneath. Red brick wall behind it, a potted plant at the bottom edge of the frame.",
+			"expanded": "A photograph of a hand-painted wooden sign hanging outside a small bakery on a sunny morning. The sign reads \"FRESH BREAD DAILY\" in large cream letters on a dark green background, with \"Open 7am - 3pm\" in smaller letters underneath. Red brick wall behind it, a potted plant at the bottom edge of the frame."
+		},
+		{
+			"id": "layout",
+			"task": "multi-object layout",
+			"text": "A top-down photograph of a wooden desk. A red apple sits at the top left, a blue ceramic mug at the top right, three stacked books in the center, and a yellow pencil lies horizontally along the bottom edge. Soft daylight from the left casts short shadows to the right.",
+			"expanded": "A top-down photograph of a wooden desk. A red apple sits at the top left, a blue ceramic mug at the top right, three stacked books in the center, and a yellow pencil lies horizontally along the bottom edge. Soft daylight from the left casts short shadows to the right."
+		}
+	],
+	"results": [
+		{
+			"id": "flux3-klein",
+			"status": "ok",
+			"error": null,
+			"date": "2026-12-16T13:38:56Z",
+			"runtime": "diffusers",
+			"precision": "bfloat16",
+			"repo": "black-forest-labs/flux-3-image-klein",
+			"device": "mps",
+			"steps": 16,
+			"guidance": null,
+			"seed": 42,
+			"width": 1024,
+			"height": 1024,
+			"overrides": false,
+			"loadSec": 20.27,
+			"stepSec": 13.59,
+			"imageSec": 276.79,
+			"generateSec": null,
+			"medianExcludesWarmup": true,
+			"imageIncludesLoad": false,
+			"weightsGb": 18.91,
+			"peakGb": 30.41,
+			"swapDeltaGb": 10.41,
+			"images": [
+				{
+					"prompt": "portrait",
+					"file": "flux3-klein_portrait.png",
+					"warmup": true,
+					"imageSec": 234.36,
+					"stepSec": 13.08,
+					"denoiseSec": 209.31,
+					"steps": 16,
+					"schedulerSteps": 16,
+					"denoiserCalls": 16
+				},
+				{
+					"prompt": "text",
+					"file": "flux3-klein_text.png",
+					"warmup": false,
+					"imageSec": 274.23,
+					"stepSec": 13.57,
+					"denoiseSec": 217.19,
+					"steps": 16,
+					"schedulerSteps": 16,
+					"denoiserCalls": 16
+				},
+				{
+					"prompt": "layout",
+					"file": "flux3-klein_layout.png",
+					"warmup": false,
+					"imageSec": 279.35,
+					"stepSec": 13.6,
+					"denoiseSec": 217.54,
+					"steps": 16,
+					"schedulerSteps": 16,
+					"denoiserCalls": 16
+				}
+			],
+			"detail": {
+				"hubOnline": true,
+				"packages": {
+					"torch": "2.15.0",
+					"diffusers": "0.43.0",
+					"transformers": "5.27.0"
+				},
+				"weightsBytes": {
+					"text_encoder": 8875632256,
+					"vae": 336185492,
+					"transformer": 11097385984
+				},
+				"denoiser": "Flux3Transformer2DModel",
+				"scheduler": "FlowMatchEulerDiscreteScheduler",
+				"mpsDriverPeakBytes": 32992296960,
+				"wallSec": 814.62,
+				"returncode": 0,
+				"peakFootprintBytes": 32652445256,
+				"maxRssBytes": 574652416,
+				"swapStartBytes": 2019819520,
+				"swapPeakBytes": 13193445376,
+				"swapEndBytes": 2173635133,
+				"swapDeltaBytes": 11173625856,
+				"log": "flux3-klein.log"
+			}
+		},
+		{
+			"id": "qwen-image-2.1-turbo",
+			"status": "ok",
+			"error": null,
+			"date": "2026-12-16T09:48:20Z",
+			"runtime": "mflux",
+			"precision": "4-bit MLX",
+			"repo": "OsaurusAI/Qwen-Image-2.1-Turbo-mflux-4bit",
+			"device": "gpu",
+			"steps": 8,
+			"guidance": 1.0,
+			"seed": 42,
+			"width": 1024,
+			"height": 1024,
+			"overrides": false,
+			"loadSec": null,
+			"stepSec": 19.43,
+			"imageSec": 172.78,
+			"generateSec": 156.37,
+			"medianExcludesWarmup": true,
+			"imageIncludesLoad": true,
+			"weightsGb": 9.9,
+			"peakGb": 24.23,
+			"swapDeltaGb": 4.2,
+			"images": [
+				{
+					"prompt": "portrait",
+					"file": "qwen-image-2.1-turbo_portrait.png",
+					"warmup": true,
+					"imageSec": 202.63,
+					"stepSec": 22.43,
+					"firstStepSec": 27.0,
+					"generateSec": 184.82,
+					"denoiseSec": 184.0,
+					"steps": 8,
+					"schedulerSteps": null,
+					"denoiserCalls": null,
+					"mlxPeakBytes": 19750000000
+				},
+				{
+					"prompt": "text",
+					"file": "qwen-image-2.1-turbo_text.png",
+					"warmup": false,
+					"imageSec": 180.69,
+					"stepSec": 20.57,
+					"firstStepSec": 19.0,
+					"generateSec": 164.02,
+					"denoiseSec": 163.0,
+					"steps": 8,
+					"schedulerSteps": null,
+					"denoiserCalls": null,
+					"mlxPeakBytes": 19750000000
+				},
+				{
+					"prompt": "layout",
+					"file": "qwen-image-2.1-turbo_layout.png",
+					"warmup": false,
+					"imageSec": 164.87,
+					"stepSec": 18.29,
+					"firstStepSec": 20.0,
+					"generateSec": 148.72,
+					"denoiseSec": 148.0,
+					"steps": 8,
+					"schedulerSteps": null,
+					"denoiserCalls": null,
+					"mlxPeakBytes": 19750000000
+				}
+			],
+			"detail": {
+				"weightsBytes": {
+					"files": 10627328861
+				},
+				"mlxPeakBytes": 19750000000,
+				"wallSec": 548.19,
+				"returncode": 0,
+				"peakFootprintBytes": 26014439064,
+				"maxRssBytes": 5690900480,
+				"swapStartBytes": 2140930048,
+				"swapPeakBytes": 6650855424,
+				"swapEndBytes": 3726051901,
+				"swapDeltaBytes": 4509925376,
+				"log": "qwen-image-2.1-turbo.log"
+			}
+		},
+		{
+			"id": "z-image-turbo",
+			"status": "ok",
+			"error": null,
+			"date": "2026-12-16T09:57:41Z",
+			"runtime": "diffusers",
+			"precision": "bfloat16",
+			"repo": "Tongyi-MAI/Z-Image-Turbo",
+			"device": "mps",
+			"steps": 9,
+			"guidance": 0.0,
+			"seed": 42,
+			"width": 1024,
+			"height": 1024,
+			"overrides": false,
+			"loadSec": 44.27,
+			"stepSec": 18.07,
+			"imageSec": 186.02,
+			"generateSec": null,
+			"medianExcludesWarmup": true,
+			"imageIncludesLoad": false,
+			"weightsGb": 19.11,
+			"peakGb": 27.36,
+			"swapDeltaGb": 4.17,
+			"images": [
+				{
+					"prompt": "portrait",
+					"file": "z-image-turbo_portrait.png",
+					"warmup": true,
+					"imageSec": 164.75,
+					"stepSec": 17.57,
+					"denoiseSec": 158.17,
+					"steps": 9,
+					"schedulerSteps": 9,
+					"denoiserCalls": 9
+				},
+				{
+					"prompt": "text",
+					"file": "z-image-turbo_text.png",
+					"warmup": false,
+					"imageSec": 189.98,
+					"stepSec": 18.57,
+					"denoiseSec": 167.14,
+					"steps": 9,
+					"schedulerSteps": 9,
+					"denoiserCalls": 9
+				},
+				{
+					"prompt": "layout",
+					"file": "z-image-turbo_layout.png",
+					"warmup": false,
+					"imageSec": 182.06,
+					"stepSec": 17.57,
+					"denoiseSec": 158.16,
+					"steps": 9,
+					"schedulerSteps": 9,
+					"denoiserCalls": 9
+				}
+			],
+			"detail": {
+				"packages": {
+					"torch": "2.15.0",
+					"diffusers": "0.43.0",
+					"transformers": "5.27.0"
+				},
+				"weightsBytes": {
+					"vae": 167639366,
+					"text_encoder": 8044936704,
+					"transformer": 12309817472
+				},
+				"denoiser": "ZImageTransformer2DModel",
+				"scheduler": "FlowMatchEulerDiscreteScheduler",
+				"mpsDriverPeakBytes": 29066444800,
+				"wallSec": 586.2,
+				"returncode": 0,
+				"peakFootprintBytes": 29379348136,
+				"maxRssBytes": 16198778880,
+				"swapStartBytes": 2506620928,
+				"swapPeakBytes": 6981481922,
+				"swapEndBytes": 2186155130,
+				"swapDeltaBytes": 4474860994,
+				"log": "z-image-turbo.log"
+			}
+		},
+		{
+			"id": "flux2-klein-4b",
+			"status": "ok",
+			"error": null,
+			"date": "2026-12-16T09:44:07Z",
+			"runtime": "diffusers",
+			"precision": "bfloat16",
+			"repo": "black-forest-labs/FLUX.2-klein-4B",
+			"device": "mps",
+			"steps": 4,
+			"guidance": 1.0,
+			"seed": 42,
+			"width": 1024,
+			"height": 1024,
+			"overrides": false,
+			"loadSec": 16.13,
+			"stepSec": 11.56,
+			"imageSec": 83.38,
+			"generateSec": null,
+			"medianExcludesWarmup": true,
+			"imageIncludesLoad": false,
+			"weightsGb": 14.87,
+			"peakGb": 22.47,
+			"swapDeltaGb": 4.83,
+			"images": [
+				{
+					"prompt": "portrait",
+					"file": "flux2-klein-4b_portrait.png",
+					"warmup": true,
+					"imageSec": 57.93,
+					"stepSec": 10.22,
+					"denoiseSec": 40.89,
+					"steps": 4,
+					"schedulerSteps": 4,
+					"denoiserCalls": 4
+				},
+				{
+					"prompt": "text",
+					"file": "flux2-klein-4b_text.png",
+					"warmup": false,
+					"imageSec": 68.86,
+					"stepSec": 11.04,
+					"denoiseSec": 44.15,
+					"steps": 4,
+					"schedulerSteps": 4,
+					"denoiserCalls": 4
+				},
+				{
+					"prompt": "layout",
+					"file": "flux2-klein-4b_layout.png",
+					"warmup": false,
+					"imageSec": 97.91,
+					"stepSec": 12.09,
+					"denoiseSec": 48.35,
+					"steps": 4,
+					"schedulerSteps": 4,
+					"denoiserCalls": 4
+				}
+			],
+			"detail": {
+				"packages": {
+					"torch": "2.15.0",
+					"diffusers": "0.43.0",
+					"transformers": "5.27.0"
+				},
+				"weightsBytes": {
+					"vae": 168092750,
+					"text_encoder": 8044936704,
+					"transformer": 7751089152
+				},
+				"denoiser": "Flux2Transformer2DModel",
+				"scheduler": "FlowMatchEulerDiscreteScheduler",
+				"mpsDriverPeakBytes": 24440127488,
+				"wallSec": 245.92,
+				"returncode": 0,
+				"peakFootprintBytes": 24132273664,
+				"maxRssBytes": 587022336,
+				"swapStartBytes": 2688485949,
+				"swapPeakBytes": 7874407301,
+				"swapEndBytes": 2157644349,
+				"swapDeltaBytes": 5185921352,
+				"log": "flux2-klein-4b.log"
+			}
+		},
+		{
+			"id": "z-image",
+			"status": "ok",
+			"error": null,
+			"date": "2026-12-16T10:22:26Z",
+			"runtime": "diffusers",
+			"precision": "bfloat16",
+			"repo": "Tongyi-MAI/Z-Image",
+			"device": "mps",
+			"steps": 50,
+			"guidance": 4.0,
+			"seed": 42,
+			"width": 1024,
+			"height": 1024,
+			"overrides": false,
+			"loadSec": 25.8,
+			"stepSec": 36.0,
+			"imageSec": 1836.66,
+			"generateSec": null,
+			"medianExcludesWarmup": true,
+			"imageIncludesLoad": false,
+			"weightsGb": 19.11,
+			"peakGb": 28.07,
+			"swapDeltaGb": 9.57,
+			"images": [
+				{
+					"prompt": "portrait",
+					"file": "z-image_portrait.png",
+					"warmup": true,
+					"imageSec": 2910.8,
+					"stepSec": 57.87,
+					"denoiseSec": 2893.26,
+					"steps": 50,
+					"schedulerSteps": 50,
+					"denoiserCalls": 50
+				},
+				{
+					"prompt": "text",
+					"file": "z-image_text.png",
+					"warmup": false,
+					"imageSec": 1869.99,
+					"stepSec": 36.63,
+					"denoiseSec": 1831.39,
+					"steps": 50,
+					"schedulerSteps": 50,
+					"denoiserCalls": 50
+				},
+				{
+					"prompt": "layout",
+					"file": "z-image_layout.png",
+					"warmup": false,
+					"imageSec": 1803.33,
+					"stepSec": 35.37,
+					"denoiseSec": 1768.42,
+					"steps": 50,
+					"schedulerSteps": 50,
+					"denoiserCalls": 50
+				}
+			],
+			"detail": {
+				"packages": {
+					"torch": "2.15.0",
+					"diffusers": "0.43.0",
+					"transformers": "5.27.0"
+				},
+				"weightsBytes": {
+					"vae": 167639366,
+					"text_encoder": 8044936704,
+					"transformer": 12309817472
+				},
+				"denoiser": "ZImageTransformer2DModel",
+				"scheduler": "FlowMatchEulerDiscreteScheduler",
+				"mpsDriverPeakBytes": 29345447936,
+				"wallSec": 6615.69,
+				"returncode": 0,
+				"peakFootprintBytes": 30139745888,
+				"maxRssBytes": 594640896,
+				"swapStartBytes": 1657473597,
+				"swapPeakBytes": 11932469821,
+				"swapEndBytes": 1423179776,
+				"swapDeltaBytes": 10274996224,
+				"log": "z-image.log"
+			}
+		},
+		{
+			"id": "lumina2",
+			"status": "ok",
+			"error": null,
+			"date": "2026-12-16T10:07:39Z",
+			"runtime": "diffusers",
+			"precision": "float16",
+			"repo": "Alpha-VLLM/Lumina-Image-2.0",
+			"device": "mps",
+			"steps": 50,
+			"guidance": 4.0,
+			"seed": 42,
+			"width": 1024,
+			"height": 1024,
+			"overrides": false,
+			"loadSec": 17.4,
+			"stepSec": 5.61,
+			"imageSec": 282.11,
+			"generateSec": null,
+			"medianExcludesWarmup": true,
+			"imageIncludesLoad": false,
+			"weightsGb": 9.89,
+			"peakGb": 19.41,
+			"swapDeltaGb": 0.0,
+			"images": [
+				{
+					"prompt": "portrait",
+					"file": "lumina2_portrait.png",
+					"warmup": true,
+					"imageSec": 292.0,
+					"stepSec": 5.8,
+					"denoiseSec": 289.79,
+					"steps": 50,
+					"schedulerSteps": 50,
+					"denoiserCalls": 62
+				},
+				{
+					"prompt": "text",
+					"file": "lumina2_text.png",
+					"warmup": false,
+					"imageSec": 282.48,
+					"stepSec": 5.61,
+					"denoiseSec": 280.52,
+					"steps": 50,
+					"schedulerSteps": 50,
+					"denoiserCalls": 62
+				},
+				{
+					"prompt": "layout",
+					"file": "lumina2_layout.png",
+					"warmup": false,
+					"imageSec": 281.73,
+					"stepSec": 5.6,
+					"denoiseSec": 279.77,
+					"steps": 50,
+					"schedulerSteps": 50,
+					"denoiserCalls": 62
+				}
+			],
+			"detail": {
+				"packages": {
+					"torch": "2.15.0",
+					"diffusers": "0.43.0",
+					"transformers": "5.27.0"
+				},
+				"weightsBytes": {
+					"vae": 167639366,
+					"text_encoder": 5228684802,
+					"transformer": 5219538304
+				},
+				"denoiser": "Lumina2Transformer2DModel",
+				"scheduler": "FlowMatchEulerDiscreteScheduler",
+				"mpsDriverPeakBytes": 19313737728,
+				"wallSec": 878.19,
+				"returncode": 0,
+				"peakFootprintBytes": 20838517376,
+				"maxRssBytes": 15761375232,
+				"swapStartBytes": 2160989306,
+				"swapPeakBytes": 2160989306,
+				"swapEndBytes": 1657473597,
+				"swapDeltaBytes": 0,
+				"log": "lumina2.log"
+			}
+		}
+	]
+}
