@@ -1,0 +1,12 @@
+{
+  "id": "go-ttl-lru-cache",
+  "lang": "go",
+  "kind": "idiom",
+  "common_id": null,
+  "title": "만료 시간이 있는 LRU 캐시",
+  "summary": "주입받은 시계로 만료를 판단하고 여러 고루틴이 함께 써도 안전한 제네릭 LRU 캐시",
+  "difficulty": "medium",
+  "solution_file": "solution.go",
+  "total_checks": 9,
+  "timeout_s": 120
+}

@@ -1,0 +1,12 @@
+{
+  "id": "common-log-agg",
+  "lang": "python",
+  "kind": "common",
+  "common_id": "log-agg",
+  "title": "서비스별 로그 통계 집계",
+  "summary": "로그 줄에서 잘못된 줄을 걸러 내고 서비스별 요청 수, 오류율, p95 지연 시간을 정해진 순서와 형식으로 출력한다",
+  "difficulty": "medium",
+  "solution_file": "solution.py",
+  "total_checks": 10,
+  "timeout_s": 120
+}

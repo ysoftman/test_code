@@ -1,0 +1,12 @@
+{
+  "id": "cpp-ring-buffer",
+  "lang": "cpp",
+  "kind": "idiom",
+  "common_id": null,
+  "title": "반복자를 갖춘 링 버퍼 템플릿",
+  "summary": "가득 차면 가장 오래된 원소를 덮어쓰는 고정 용량 링 버퍼에 양방향 반복자를 달아 범위 기반 for 와 <algorithm> 에서 쓰게 한다",
+  "difficulty": "medium",
+  "solution_file": "solution.cpp",
+  "total_checks": 10,
+  "timeout_s": 120
+}

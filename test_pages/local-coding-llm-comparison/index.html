@@ -1,0 +1,4152 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Local Coding LLM Comparison</title>
+    <script>
+      (() => {
+        let saved = null;
+        try {
+          saved = localStorage.getItem("theme");
+        } catch {}
+        const os = matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.dataset.theme =
+          saved || (os ? "dark" : "light");
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;800&display=swap"
+    />
+    <link rel="stylesheet" href="../common/doc.css" />
+    <style>
+      /* 계열색은 모델이 아니라 런타임을 따른다. 값은 정본(js-server-framework-comparison)의 Node.js · Bun 색과 같다.
+         모델은 6~10개라 모델마다 색을 주지 않고 이름을 직접 적는다 */
+      /* 상태 칩은 색과 함께 모양도 다르다(꽉 참 · 반 · 빗금 · 점). 초록 · 주황 · 빨강은 색각 이상에서 서로 가까워 색만으로는 가를 수 없다 */
+      :root {
+        --series-mlx: #2a78d6;
+        --series-ollama: #eb6834;
+        --series-other: #8b919c;
+        --st-partial: #b07a00;
+        --nav-h: 57px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          --series-mlx: #3987e5;
+          --series-ollama: #d95926;
+          --series-other: #6b717d;
+          --st-partial: #c9a700;
+        }
+      }
+      :root[data-theme="dark"] {
+        --series-mlx: #3987e5;
+        --series-ollama: #d95926;
+        --series-other: #6b717d;
+        --st-partial: #c9a700;
+      }
+      .s-mlx {
+        background: var(--series-mlx);
+      }
+      .s-ollama {
+        background: var(--series-ollama);
+      }
+      .s-other {
+        background: var(--series-other);
+      }
+      .st-pass {
+        background: var(--pro);
+      }
+      .st-partial {
+        background: linear-gradient(
+          90deg,
+          var(--st-partial) 50%,
+          transparent 50%
+        );
+        box-shadow: inset 0 0 0 1px var(--axis);
+      }
+      .st-fail {
+        background: repeating-linear-gradient(
+          135deg,
+          var(--con) 0 2px,
+          transparent 2px 4px
+        );
+      }
+      .st-none {
+        box-shadow: inset 0 0 0 1px var(--axis);
+      }
+      /* 기준선(클라우드 모델)이 results.json 에 있을 때만 보이는 글과 칸 */
+      .base-only[hidden] {
+        display: none !important;
+      }
+
+      /* navbar 가 두 줄로 접히는 폭에서도 제목이 가려지지 않게 실제 높이(--nav-h)를 쓴다 */
+      section[id],
+      .block[id],
+      th[id] {
+        scroll-margin-top: calc(var(--nav-h) + 19px);
+      }
+      /* results.json 을 그리기 전에는 값이 들어갈 자리를 감춘다 */
+      .nodata [data-live] {
+        display: none;
+      }
+      a.term {
+        color: inherit;
+        text-decoration: underline dotted;
+        text-underline-offset: 3px;
+      }
+      a.term:hover {
+        color: var(--link);
+      }
+      pre.cmd {
+        margin: 0;
+        padding: 12px 14px;
+        background: var(--code-bg);
+        border-radius: 8px;
+        font: 12.5px/1.6 var(--f-mono);
+        overflow-x: auto;
+      }
+      pre.wrap {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+
+      /* 모델 이름: 런타임 색 칩 + 이름 + 둘째 줄(런타임 · 양자화 · 생각) */
+      .rowname {
+        display: inline-flex;
+        align-items: baseline;
+        gap: 8px;
+        min-width: 0;
+      }
+      .mname {
+        display: grid;
+        min-width: 0;
+      }
+      /* 이름 옆의 생각 켬/끔 표시: doc.css 의 회색 테두리 chip 을 쓰고, 켠 쪽은 음영으로 구분한다 */
+      .chip.think {
+        margin-left: 2px;
+        padding: 0 6px;
+        font-size: 11px;
+        font-weight: 500;
+        vertical-align: 1px;
+      }
+      .chip.think.on {
+        background: var(--code-bg);
+        color: var(--ink);
+      }
+      .mname small {
+        font-family: var(--f-mono);
+        font-size: 11.5px;
+        font-weight: 400;
+        line-height: 1.5;
+        color: var(--muted);
+      }
+      /* 주 값 + 보조 값: 칸에 들어가면 한 줄, 안 들어가면 보조 값만 아래로 내려간다 */
+      .mv {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 2px 8px;
+      }
+      .mv .num {
+        color: var(--ink);
+        font-weight: 600;
+      }
+      .mv small {
+        color: var(--muted);
+        font-family: var(--f-mono);
+        font-size: 12px;
+        line-height: 1.5;
+        white-space: nowrap;
+      }
+      /* 보조 값이 둘이면 둘째는 줄을 바꿔 아래에 둔다 */
+      .mv small.below {
+        flex-basis: 100%;
+      }
+
+      /* tables */
+      .data {
+        font-size: 13px;
+      }
+      .data th,
+      .data td {
+        padding: 8px 12px;
+      }
+      .data td.num {
+        color: var(--ink-2);
+      }
+      .data td.best {
+        color: var(--ink);
+        font-weight: 800;
+      }
+      .data td.none {
+        color: var(--muted);
+      }
+      .data .gs {
+        border-left: 1px solid var(--line);
+      }
+      .data th.grp {
+        text-align: center;
+      }
+      .data thead th[rowspan] {
+        vertical-align: bottom;
+      }
+      .data tbody th {
+        white-space: nowrap;
+      }
+      .data td code {
+        font-size: 12px;
+      }
+      /* 머리 둘째 줄의 첫 칸은 이름 열이 아니므로 doc.css 의 첫 열 고정을 풀어 준다 */
+      .data thead tr + tr th:first-child {
+        position: static;
+        box-shadow: none;
+      }
+      /* 추천 순위 표: 순위 하나가 tbody 하나다. 첫 줄에 한 줄 요약과 이유, 그 아래에 모델을 한 줄씩 둔다 */
+      #rank-table {
+        min-width: 800px;
+        font-size: 14px;
+      }
+      #rank-table td.rank {
+        width: 4.5rem;
+        font-family: var(--f-display);
+        font-size: 20px;
+        font-weight: 800;
+        line-height: 1.3;
+        color: var(--ink);
+        text-align: center;
+      }
+      #rank-table tbody th {
+        font-weight: 600;
+      }
+      /* 같은 순위 안에서는 줄 사이에 선을 긋지 않는다 */
+      #rank-table tbody tr:not(:last-child) > :not(.rank),
+      #rank-table tbody:last-child td.rank {
+        border-bottom: 0;
+      }
+      #rank-table td.why {
+        padding-bottom: 2px;
+        color: var(--ink-2);
+        font-size: 14.5px;
+        line-height: 1.6;
+      }
+      #rank-table td.why strong {
+        display: block;
+        color: var(--ink);
+        font-size: 15.5px;
+      }
+      #rank-table td.why span {
+        display: block;
+      }
+      #task-table td small {
+        display: block;
+        color: var(--muted);
+        font-family: var(--f-body);
+        font-size: 12px;
+        line-height: 1.5;
+        white-space: nowrap;
+      }
+      #model-table td.id code {
+        white-space: nowrap;
+      }
+      #source-table {
+        min-width: 920px;
+      }
+      #sampling-table {
+        min-width: 1000px;
+      }
+      #sampling-table td.src {
+        min-width: 15rem;
+        line-height: 1.6;
+      }
+      #source-table td {
+        line-height: 1.6;
+      }
+      /* 만든 곳과 라이선스 이름은 짧으므로 중간에서 꺾이지 않게 한다 */
+      #source-table td:nth-child(2),
+      #source-table td:last-child {
+        white-space: nowrap;
+      }
+      #task-table {
+        min-width: 860px;
+      }
+      #task-table tbody th small,
+      #grid tbody th small {
+        display: block;
+        font-family: var(--f-mono);
+        font-size: 11.5px;
+        font-weight: 400;
+        color: var(--muted);
+      }
+      #task-table td.sum {
+        min-width: 20rem;
+        color: var(--ink-2);
+        font-size: 13.5px;
+        line-height: 1.6;
+      }
+      .terms {
+        font-size: 14.5px;
+      }
+      .terms tbody th {
+        white-space: nowrap;
+        width: 1%;
+      }
+      .terms tbody th small {
+        display: block;
+        font-family: var(--f-mono);
+        font-size: 11.5px;
+        font-weight: 400;
+        color: var(--muted);
+      }
+      .terms td {
+        color: var(--ink-2);
+        line-height: 1.65;
+      }
+      .terms th:target,
+      .terms th:target + td {
+        background: var(--code-bg);
+      }
+
+      /* 언어별 체크 통과율: 칸마다 작은 막대 + 통과율, 아래에 체크 수와 과제 수 */
+      .cellbar {
+        display: grid;
+        grid-template-columns: minmax(2.5rem, 1fr) auto;
+        align-items: center;
+        gap: 2px 8px;
+        min-width: 6.5rem;
+      }
+      .cellbar .btrack,
+      .cellbar .bar {
+        height: 8px;
+      }
+      .cellbar .num {
+        color: var(--ink);
+        font-weight: 600;
+      }
+      .cellbar small {
+        grid-column: 1 / -1;
+        color: var(--muted);
+        font-family: var(--f-mono);
+        font-size: 11.5px;
+        line-height: 1.5;
+        white-space: nowrap;
+      }
+
+      /* 모델 × 과제 격자 */
+      /* 모델 열의 폭이 모두 같도록 고정 배치를 쓰고 첫 열 폭만 정한다 */
+      #grid {
+        font-size: 12.5px;
+        table-layout: fixed;
+      }
+      #grid col:first-child {
+        width: 16.5rem;
+      }
+      #grid th,
+      #grid td {
+        padding: 7px 10px;
+      }
+      #grid thead th {
+        white-space: normal;
+        vertical-align: bottom;
+        line-height: 1.35;
+        letter-spacing: 0;
+      }
+      #grid thead th:not(:first-child) {
+        color: var(--ink);
+      }
+      #grid thead th small {
+        display: block;
+        font-family: var(--f-mono);
+        font-size: 11px;
+        font-weight: 400;
+        color: var(--muted);
+      }
+      #grid td {
+        color: var(--ink-2);
+      }
+      /* 표가 가로 스크롤 상자 안에 있으면 머리행이 따라 내려오지 않는다.
+         그때는 언어 묶음 줄마다 모델 이름을 한 번 더 적고, 머리행이 따라오는 넓은 화면에서는 숨긴다 */
+      #grid tr.rg > th {
+        position: sticky;
+        left: 0;
+        z-index: 2;
+        vertical-align: bottom;
+      }
+      #grid tr.rg > td {
+        background: var(--bg);
+        padding-block: 6px;
+        vertical-align: bottom;
+        font-size: 11.5px;
+        font-weight: 600;
+        line-height: 1.35;
+        color: var(--ink);
+      }
+      /* 머리행 바로 아래의 첫 묶음과, 머리행이 따라오는 넓은 화면에서는 되풀이하지 않는다 */
+      #grid tbody:first-of-type tr.rg > td > span,
+      .scroll.free #grid tr.rg > td > span {
+        display: none;
+      }
+      #grid thead .swatch,
+      #grid tr.rg .swatch {
+        margin-right: 6px;
+      }
+      #grid tbody th small {
+        overflow-wrap: anywhere;
+      }
+      #grid td.partial,
+      #grid td.over,
+      #grid td.zero,
+      #grid td.build,
+      #grid td.unknown {
+        background: var(--code-bg);
+        color: var(--ink);
+        font-weight: 600;
+      }
+      #grid td.none {
+        color: var(--muted);
+      }
+      #grid td small {
+        display: block;
+        font-size: 11px;
+        font-weight: 400;
+        color: var(--muted);
+      }
+      .cell-state {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      /* 격자가 화면에 다 들어오면 스크롤 상자를 풀고 머리행을 navbar 아래에 붙인다(스크립트가 .free 를 붙인다) */
+      .scroll.free {
+        overflow: visible;
+      }
+      .scroll.free thead th {
+        position: sticky;
+        top: var(--nav-h);
+        z-index: 3;
+      }
+      .scroll.free thead th:first-child {
+        border-top-left-radius: 10px;
+      }
+      .scroll.free thead th:last-child {
+        border-top-right-radius: 10px;
+      }
+      .scroll.free tbody:last-child tr:last-child > :first-child {
+        border-bottom-left-radius: 10px;
+      }
+      .scroll.free tbody:last-child tr:last-child > :last-child {
+        border-bottom-right-radius: 10px;
+      }
+
+      /* environment */
+      .envs {
+        display: grid;
+        gap: 8px;
+      }
+      .env {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1px;
+        background: var(--line);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        overflow: hidden;
+      }
+      .env > div {
+        flex: 1 1 auto;
+        background: var(--surface);
+        padding: 10px 14px;
+        display: grid;
+        gap: 2px;
+        align-content: start;
+      }
+      .env dt {
+        font-size: 11.5px;
+        color: var(--muted);
+        line-height: 1.4;
+      }
+      .env dd {
+        font-family: var(--f-mono);
+        font-size: 13px;
+        font-weight: 600;
+        line-height: 1.5;
+        white-space: nowrap;
+      }
+      .prompts p {
+        font-size: 14.5px;
+        line-height: 1.6;
+        color: var(--ink-2);
+      }
+
+      /* bars */
+      .bhead,
+      .cap {
+        font-family: var(--f-mono);
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--ink);
+      }
+      .bars {
+        display: grid;
+        gap: 2px;
+      }
+      .brow {
+        display: grid;
+        grid-template-columns: 15rem repeat(var(--n), minmax(0, 1fr));
+        align-items: center;
+        gap: 2px 24px;
+        padding: 6px 8px;
+        margin-inline: -8px;
+        border-radius: 6px;
+      }
+      .brow:not(.bhead):hover {
+        background: var(--row-hover);
+      }
+      .bhead {
+        padding-bottom: 4px;
+      }
+      .blabel {
+        font-size: 13.5px;
+        font-weight: 500;
+        line-height: 1.35;
+        min-width: 0;
+      }
+      .bcell {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) var(--valw, 4.6rem);
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+      }
+      .cap {
+        display: none;
+        font-weight: 400;
+        color: var(--muted);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .btrack {
+        position: relative;
+        display: block;
+        height: 12px;
+        box-shadow: inset 1px 0 0 var(--axis);
+      }
+      .bar {
+        position: relative;
+        display: block;
+        height: 12px;
+        min-width: 2px;
+        border-radius: 0 4px 4px 0;
+      }
+      .val {
+        font-family: var(--f-mono);
+        font-size: 12.5px;
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+        white-space: nowrap;
+      }
+      .val.none {
+        color: var(--muted);
+      }
+      /* 값 옆의 보조 값(과제 n/N). 폭을 맞춰 두어 앞의 값이 줄마다 같은 자리에 온다 */
+      .val small {
+        display: inline-block;
+        min-width: 5.2rem;
+        margin-left: 6px;
+        color: var(--muted);
+        font-size: 11.5px;
+      }
+
+      /* scatter */
+      /* 높이를 CSS 로 정해 두어 그림을 다시 그려도 상자 크기가 변하지 않는다 */
+      .scatter {
+        min-width: 0;
+        height: clamp(280px, 42vw, 440px);
+      }
+      .scatter svg {
+        display: block;
+        overflow: visible;
+      }
+      .scatter text {
+        font-family: var(--f-mono);
+        font-size: 11.5px;
+        fill: var(--muted);
+      }
+      .scatter .gl {
+        stroke: var(--line);
+        stroke-width: 1;
+      }
+      .scatter .ax {
+        stroke: var(--axis);
+        stroke-width: 1;
+      }
+      .scatter .ttl {
+        fill: var(--ink-2);
+        font-weight: 600;
+      }
+      .scatter .pt circle {
+        fill: var(--surface);
+        stroke-width: 2.5;
+      }
+      .scatter .pt text {
+        fill: var(--ink);
+        font-size: 12px;
+        font-weight: 800;
+      }
+      .scatter .k-mlx circle {
+        stroke: var(--series-mlx);
+      }
+      .scatter .k-ollama circle {
+        stroke: var(--series-ollama);
+      }
+      .scatter .k-other circle {
+        stroke: var(--series-other);
+      }
+      td.letter {
+        font-family: var(--f-mono);
+        font-weight: 800;
+        color: var(--ink);
+        text-align: center;
+      }
+
+      @media (max-width: 767px) {
+        section[id],
+        .block[id],
+        th[id] {
+          scroll-margin-top: calc(var(--nav-h) + 12px);
+        }
+        .bhead {
+          display: none;
+        }
+        .brow {
+          grid-template-columns: minmax(0, 1fr);
+          padding-block: 8px;
+        }
+        .bcell {
+          grid-template-columns: 6.4rem minmax(0, 1fr) var(--valw, 4.6rem);
+        }
+        .cap {
+          display: block;
+        }
+        /* 가로로 밀어야 보이는 표에서 묶음 머리글이 가운데에 있으면 화면 밖으로 나간다 */
+        .data th.grp {
+          text-align: left;
+        }
+        /* 좁은 화면에서는 고정된 첫 열이 화면을 다 차지하지 않게 이름을 두 줄로 접는다 */
+        .data tbody th {
+          white-space: normal;
+        }
+        .data .rowname {
+          width: 9.5rem;
+        }
+        #grid col:first-child {
+          width: 9.75rem;
+        }
+        #task-table tbody th .tname {
+          display: block;
+          width: 8.5rem;
+        }
+        /* 추천 순위 표는 가로로 밀지 않아도 읽히도록 순위마다 한 묶음으로 쌓는다. 머리행 대신 칸마다 이름(data-label)을 적는다 */
+        #rank-table,
+        #rank-table tbody,
+        #rank-table td.why {
+          display: block;
+          min-width: 0;
+        }
+        #rank-table thead {
+          display: none;
+        }
+        #rank-table tbody {
+          padding: 14px 12px;
+          border-bottom: 1px solid var(--line);
+        }
+        #rank-table tbody:last-child {
+          border-bottom: 0;
+        }
+        #rank-table tr {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 6px 8px;
+          margin: 14px 0 0 2.75rem;
+        }
+        #rank-table tr.pick {
+          grid-template-columns: 2.25rem minmax(0, 1fr);
+          gap: 0 8px;
+          margin: 0;
+        }
+        #rank-table th,
+        #rank-table td,
+        #rank-table tbody tr > td.rank {
+          padding: 0;
+          border-bottom: 0;
+          background: none;
+          text-align: left;
+        }
+        #rank-table td.rank {
+          width: auto;
+        }
+        /* 모델 이름과 체크 통과율 칸은 한 줄을 다 쓴다 */
+        #rank-table tbody th,
+        #rank-table td.rate {
+          grid-column: 1 / -1;
+          min-width: 0;
+        }
+        #rank-table td[data-label] {
+          display: grid;
+          gap: 2px;
+          align-content: start;
+          font-size: 13px;
+        }
+        #rank-table td[data-label]::before {
+          content: attr(data-label);
+          font-family: var(--f-body);
+          font-size: 11.5px;
+          color: var(--muted);
+        }
+        .terms tbody th {
+          white-space: normal;
+          width: auto;
+          min-width: 6.5rem;
+        }
+        .callout code,
+        .facts code {
+          white-space: normal;
+          overflow-wrap: anywhere;
+        }
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .brow {
+          transition:
+            background-color 0.15s ease-out,
+            border-color 0.15s ease-out,
+            color 0.15s ease-out;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <a class="skip" href="#main">본문으로 건너뛰기</a>
+    <header class="navbar">
+      <div class="nav-inner">
+        <div class="nav-brand">
+          <a class="nav-back" href="../">← test_pages</a>
+          <span class="nav-sep">/</span>
+          <span class="nav-title">local coding llms</span>
+        </div>
+        <div class="nav-actions">
+          <nav class="section-nav" aria-label="Sections">
+            <a href="#summary">요약</a>
+            <a href="#models">모델</a>
+            <a href="#speed">속도</a>
+            <a href="#quality">품질</a>
+            <a href="#tradeoff">속도·품질</a>
+            <a href="#tasks">과제</a>
+            <a href="#method">방법</a>
+            <a href="#glossary">용어</a>
+            <a href="#repro">재현</a>
+          </nav>
+          <button
+            class="theme-btn"
+            id="theme-btn"
+            type="button"
+            aria-label="Toggle theme"
+          >
+            <span id="theme-icon" aria-hidden="true"></span>
+            <span id="theme-text">Dark</span>
+          </button>
+        </div>
+      </div>
+    </header>
+    <main class="page nodata" id="main">
+      <header>
+        <div class="eyebrow">
+          로컬 코딩 모델 실측<span data-live>
+            · <span id="eyebrow-date"></span
+          ></span>
+        </div>
+        <h1>Local Coding LLM Comparison</h1>
+        <p class="lede">
+          Apple M1 Max 32GB 맥 한 대에 받아 둔 로컬 LLM을
+          <strong>Ollama</strong>와 <strong>mlx-lm</strong>으로 실행해
+          <strong>Go · Rust · C++ · Python · JavaScript</strong> 코딩 과제를
+          풀게 하고, 답이 나오는 속도와 코드가 테스트를 통과하는 비율을 직접
+          재서 비교합니다. LLM 용어가 낯설다면
+          <a href="#glossary">용어 설명</a>부터 보세요.
+        </p>
+        <div class="meta" data-live id="page-meta"></div>
+      </header>
+
+      <section id="summary">
+        <h2><small>01 · 요약</small>추천 순위</h2>
+        <p class="callout">
+          <strong>읽기 전에</strong>
+          이 맥 한 대에서 모델마다 과제를 한 번씩만 풀게 한 결과입니다. 답을
+          만들 때 무작위성이 있는
+          <a class="term" href="#g-sampling">샘플링</a>을 썼고 과제 수도 적어서,
+          <a class="term" href="#g-check">체크 통과율</a> 몇 %p 차이는 우연일 수
+          있고 다시 돌리면 결과가 조금 달라질 수 있습니다.<span
+            class="build-drop"
+          ></span>
+          같은 모델도 <a class="term" href="#g-quant">양자화</a>와 실행 도구에
+          따라 속도와 답이 달라집니다. 순위는 이 머신과 이 과제에 한정된
+          참고값으로 읽어 주세요.
+        </p>
+        <p id="verdict" data-live></p>
+        <p id="verdict-caution" data-live></p>
+        <p class="note" id="data-status" role="status">
+          results.json 을 불러오는 중입니다.
+        </p>
+        <div class="block" data-live>
+          <p class="note" id="rank-basis" hidden>
+            순위는 <a class="term" href="#g-check">체크 통과율</a>을 먼저 보고,
+            차이가 작으면 과제 풀이 속도와 메모리로 갈랐습니다.
+          </p>
+          <div
+            class="scroll"
+            tabindex="0"
+            role="region"
+            aria-label="추천 순위 표"
+          >
+            <table id="rank-table">
+              <thead>
+                <tr>
+                  <th scope="col">순위</th>
+                  <th scope="col">모델</th>
+                  <th scope="col">
+                    <a class="term" href="#g-check">체크 통과율</a>
+                  </th>
+                  <th scope="col" class="num">과제당 시간</th>
+                  <th scope="col" class="num">
+                    <a class="term" href="#g-tps">생성 속도</a>
+                  </th>
+                  <th scope="col" class="num">
+                    <a class="term" href="#g-mem">최대 메모리</a>
+                  </th>
+                </tr>
+              </thead>
+            </table>
+          </div>
+          <p class="note" id="rank-note">
+            순위마다 첫 줄에 한 줄 요약과 이유를, 그 아래에 모델을 적었습니다.
+            체크 통과율은 모든 과제의 체크를 합쳐 통과한 비율입니다. 옆의 작은
+            글씨는 통과한 체크 수와 전체 체크 수이고, 그 아래는 체크를 하나도
+            빠짐없이 통과한 과제 수입니다. 과제당 시간은 과제 하나의 답을 쓰는
+            데 걸린 시간의 중앙값입니다. 생성 속도는 짧은 프롬프트로 잰
+            <a class="term" href="#g-tps">tok/s</a>, 최대 메모리는 속도 측정
+            동안 모델이 쓴 메모리의 최댓값입니다.
+          </p>
+        </div>
+      </section>
+
+      <section id="models">
+        <h2><small>02 · 대상</small>측정한 모델</h2>
+        <p>
+          모델 이름 앞의 색 칩은 실행 도구(런타임)를 나타냅니다. 같은 모델을
+          <a class="term" href="#g-mlx">mlx-lm</a>과
+          <a class="term" href="#g-ollama">Ollama</a> 양쪽으로 받은 경우에는 두
+          줄로 따로 실었습니다. <a class="term" href="#g-think">생각 모드</a>가
+          있는 모델은 끈 상태로 재서 비교했고 이름 옆에 “생각 끔”으로
+          표시했습니다. 모든 모델은 4비트급으로
+          <a class="term" href="#g-quant">양자화</a>된 파일입니다.<span
+            class="base-only"
+            hidden
+          >
+            참고 <a class="term" href="#g-baseline">기준선</a>으로 같은 과제를
+            풀게 한 클라우드 모델(<span data-base="name"></span>)은 로컬 모델이
+            아니어서 이 절의 표에 없습니다.</span
+          >
+        </p>
+        <div class="legend" data-live id="legend-models"></div>
+        <div
+          class="scroll"
+          data-live
+          tabindex="0"
+          role="region"
+          aria-label="측정한 모델 표"
+        >
+          <table id="model-table" class="pin data">
+            <thead>
+              <tr>
+                <th scope="col">모델</th>
+                <th scope="col">계열</th>
+                <th scope="col">런타임</th>
+                <th scope="col">
+                  <a class="term" href="#g-runner">실행 엔진</a>
+                </th>
+                <th scope="col" class="num">
+                  <a class="term" href="#g-params">파라미터 수</a>
+                </th>
+                <th scope="col">
+                  <a class="term" href="#g-quant">양자화</a>
+                </th>
+                <th scope="col" class="num">파일 크기</th>
+                <th scope="col">
+                  <a class="term" href="#g-think">생각 기능</a>
+                </th>
+                <th scope="col" class="num">
+                  <a class="term" href="#g-maxtok">최대 생성 토큰</a>
+                </th>
+                <th scope="col">내려받은 이름</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="block" data-live id="source-block">
+          <h3>출처와 라이선스</h3>
+          <p>
+            모델 파일을 실제로 내려받은 곳과 라이선스입니다. 같은 파일을 쓰는
+            항목은 한 줄로 묶었습니다.<span class="base-only" hidden>
+              기준선(<span data-base="name"></span>)은 클라우드 API로 쓰는
+              모델이고 가중치가 공개되지 않아 이 표에 없습니다.</span
+            >
+            mlx-lm용 파일은 원본 모델을 커뮤니티(mlx-community,
+            lmstudio-community)가 MLX 형식으로 변환해 Hugging Face에 올린
+            것입니다.
+          </p>
+          <div
+            class="scroll"
+            tabindex="0"
+            role="region"
+            aria-label="모델 출처와 라이선스 표"
+          >
+            <table id="source-table" class="pin data">
+              <thead>
+                <tr>
+                  <th scope="col">모델</th>
+                  <th scope="col">만든 곳</th>
+                  <th scope="col">내려받은 곳</th>
+                  <th scope="col">원본 모델</th>
+                  <th scope="col">
+                    <a class="term" href="#g-license">라이선스</a>
+                  </th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <p class="note">
+            라이선스는 Ollama가 모델에 함께 넣은 라이선스 본문(<code
+              >ollama show --license</code
+            >)과 Hugging Face 모델 카드의 표기를 확인해 적었습니다. 측정
+            시점<span id="license-date"></span> 기준이므로, 모델을 쓰기 전에
+            링크한 원문을 직접 확인하세요.
+          </p>
+        </div>
+        <div class="block">
+          <h3>같은 계열이지만 뺀 모델</h3>
+          <ul class="facts" id="excluded-list">
+            <li>
+              <strong>Qwen3-Coder-Next 80B-A3B</strong>
+              (<code>qwen3-coder-next:q4_K_M</code>, 52GB): Qwen3-Coder의 이름상
+              후속이지만 32GB 메모리에 올릴 수 없습니다.
+            </li>
+            <li>
+              <strong>Qwen4 35B-A3B</strong> (<code>qwen4:35b-a3b</code>, 37GB):
+              가장 새 Qwen이지만 같은 이유로 뺐습니다.
+            </li>
+            <li>
+              <strong>Gemma 4 31B</strong> (<code>gemma4:31b</code>, 약 20GB):
+              받지 않았습니다. 이 측정에서 Ollama의 nvfp4 모델은
+              <span id="nvfp4-mem">파일 크기보다 메모리를 더 썼고</span>(위의
+              모델 표와 <a href="#speed">메모리 막대</a> 참고), 20GB 파일이면
+              32GB에서 여유가 부족하다고 판단했습니다. 실제로 올려 보지는
+              않았습니다.
+            </li>
+            <li>
+              <strong>Ollama의 Qwen3.8 27B</strong> (<code>qwen3.8:27b</code>):
+              Ollama 0.40.12 이상을 요구해, 설치된 0.40.11로는 받을 수
+              없었습니다. 같은 모델의 MLX
+              변환본(<code>mlx-community/Qwen3.8-27B-4bit</code>)으로 쟀습니다.
+            </li>
+            <li>
+              <strong>Qwen3.6 27B의 기본 태그</strong>
+              (<code>qwen3.6:27b</code>): <code>qwen3.6:27b-coding</code>과
+              가중치 파일이 같고(레지스트리의 모델 레이어 해시가 같습니다) 기본
+              샘플링 값만 다른 태그입니다. 그래서 한 번만 쟀습니다.
+            </li>
+            <li>
+              <strong>갱신 전 Gemma 4 빌드</strong>:
+              <code>gemma4:latest</code>와 <code>gemma4:26b</code> 태그가 새
+              빌드로 바뀌어 있어, 새로 받은 빌드만 쟀습니다.
+            </li>
+          </ul>
+        </div>
+        <div class="block">
+          <h3>재지 않은 다른 계열 후보</h3>
+          <p>
+            이 페이지는 이 머신에 이미 있던 계열(Qwen, Gemma)의 최신 버전만
+            비교합니다. 아래는 같은 체급에서 자주 언급되는 다른 후보이고, 받거나
+            재지 않았습니다.
+          </p>
+          <ul class="links">
+            <li>
+              <a href="https://ollama.com/library/devstral-small-2"
+                >Devstral Small 2 24B</a
+              >
+              (<code>devstral-small-2:24b</code>, 15GB)
+            </li>
+            <li>
+              <a href="https://ollama.com/library/gpt-oss">gpt-oss 20B</a>
+              (<code>gpt-oss:20b</code>, 14GB)
+            </li>
+            <li>
+              <a href="https://ollama.com/library/qwen3.6">Qwen3.6 35B-A3B</a>
+              (<code>qwen3.6:35b</code>, 23GB)
+            </li>
+          </ul>
+          <p class="note">두 목록의 크기는 Ollama 태그 페이지의 표기입니다.</p>
+        </div>
+      </section>
+
+      <section id="speed">
+        <h2><small>03 · 속도</small>생성 속도와 메모리</h2>
+        <p>
+          같은 지시문을 짧은 프롬프트<span id="short-tokens"></span>와 긴
+          프롬프트<span id="long-tokens"></span>로 보내 정해진 길이만큼 답을
+          쓰게 하고 속도를 쟀습니다. <a class="term" href="#g-token">토큰</a>은
+          모델이 글을 읽고 쓰는 단위이고, 답을 쓰는 속도는 1초에 만든 토큰 수인
+          <a class="term" href="#g-tps">tok/s</a>로 적습니다.
+        </p>
+        <div class="block" data-live>
+          <h3>생성 속도</h3>
+          <p class="note">
+            단위는 tok/s이고 클수록 좋습니다. 두 열이 같은 눈금을 쓰며, 짧은
+            프롬프트의 값이 큰 순서로 놓았습니다. 프롬프트가 길어지면 생성
+            속도가 얼마나 떨어지는지도 함께 볼 수 있습니다.
+          </p>
+          <figure class="chart">
+            <div
+              class="legend"
+              id="legend-speed"
+              role="group"
+              aria-label="범례"
+            ></div>
+            <div class="bars" id="chart-gen"></div>
+          </figure>
+        </div>
+        <div class="block" data-live>
+          <h3>프롬프트 처리 속도와 첫 토큰까지 시간</h3>
+          <p class="note">
+            <a class="term" href="#g-ptps">프롬프트 처리 속도</a>는 모델이
+            입력을 읽는 속도(tok/s, 클수록 좋음)이고,
+            <a class="term" href="#g-ttft">첫 토큰까지 시간(TTFT)</a>은 요청을
+            보낸 뒤 답의 첫 글자가 나올 때까지 걸린 시간(초, 작을수록
+            좋음)입니다. 긴 파일을 붙여 넣고 질문할 때 기다리는 시간은 주로 이
+            두 값이 정합니다. 프롬프트 처리 속도는 두 열이 같은 눈금을, 첫
+            토큰까지 시간은 열마다 다른 눈금을 씁니다.
+          </p>
+          <figure class="chart">
+            <h4>프롬프트 처리 속도 (tok/s)</h4>
+            <div class="bars" id="chart-prompt"></div>
+          </figure>
+          <figure class="chart">
+            <h4>첫 토큰까지 시간 (초)</h4>
+            <div class="bars" id="chart-ttft"></div>
+          </figure>
+        </div>
+        <div class="block" data-live>
+          <h3>메모리와 로딩 시간</h3>
+          <p class="note">
+            둘 다 작을수록 좋습니다.
+            <a class="term" href="#g-mem">최대 메모리</a>는 눈금의 끝을 이
+            머신의 장착 메모리<span id="ram-note"></span>로 잡아, 막대가 길수록
+            다른 프로그램이 쓸 메모리가 적게 남는다는 뜻입니다. 메모리가 모자라
+            <a class="term" href="#g-swap">스왑</a>이 시작되면 생성 속도가 크게
+            떨어집니다. <a class="term" href="#g-load">로딩 시간</a>은 모델을
+            메모리에 처음 올릴 때 한 번만 듭니다.
+          </p>
+          <figure class="chart">
+            <div class="bars" id="chart-mem"></div>
+          </figure>
+          <p class="note">
+            최대 메모리는 런타임마다 재는 방법이 달라 mlx-lm과 Ollama의 수치를
+            그대로 맞비교하기는 어렵습니다. 같은 런타임 안에서의 비교와 대략적인
+            크기를 보는 데 쓰세요. Ollama는 모델을 실행하는 프로세스의 상주
+            메모리와 물리 메모리를 함께 재서 큰 쪽을 적었습니다.
+            <a class="term" href="#g-gguf">GGUF</a> 모델은 가중치 파일을
+            디스크에서 그대로 매핑해 쓰기 때문에 추론에 실제로 읽힌 부분만
+            메모리에 잡혀 값이 파일 크기보다 작게 나올 수 있고, 그 밖의 모델은
+            파일 크기보다 크게 나올 수 있습니다.<span id="mem-sources"></span>
+          </p>
+        </div>
+        <div class="block" data-live>
+          <h3>속도 전체 수치</h3>
+          <div
+            class="scroll"
+            tabindex="0"
+            role="region"
+            aria-label="속도 전체 수치 표"
+          >
+            <table id="speed-table" class="pin data">
+              <thead></thead>
+            </table>
+          </div>
+          <p class="note">
+            굵은 값은 각 열에서 가장 좋은 값입니다. 입력 토큰 수는 같은 글이어도
+            모델의 토큰 분할 방식에 따라 조금씩 다릅니다. 메모리 측정 방식은
+            <a href="#method">측정 방법</a>에 적었습니다.
+          </p>
+          <p class="note" id="speed-flags" hidden></p>
+        </div>
+      </section>
+
+      <section id="quality">
+        <h2><small>04 · 품질</small>코딩 과제 채점 결과</h2>
+        <p>
+          과제마다 모델의 답을 파일로 저장해 빌드하고 테스트를 돌렸습니다.
+          <a class="term" href="#g-check">체크 통과율</a>은 모든 과제의 체크를
+          합쳐 통과한 비율(부분 점수),
+          <a class="term" href="#g-build">빌드 성공률</a>은 답이 컴파일이나 문법
+          검사를 통과한 과제의 비율,
+          <a class="term" href="#g-pass">과제 통과율</a>은 체크를 하나도
+          빠짐없이 통과한 과제의 비율(엄격한 기준)입니다.
+        </p>
+        <p>
+          이 페이지는 체크 통과율을 주 지표로 봅니다. 과제 통과율은 체크가
+          하나만 틀려도 그 과제를 통과로 세지 않고, 체크 통과율은 답이 정답에
+          얼마나 가까이 갔는지를 보여 줍니다.<span id="quality-why"></span>
+        </p>
+        <div class="block" data-live>
+          <h3>전체 통과율</h3>
+          <p class="note">
+            세 열 모두 0~100% 눈금이고 클수록 좋습니다. 체크 통과율이 큰 순서로
+            놓았습니다.
+          </p>
+          <figure class="chart">
+            <div
+              class="legend"
+              id="legend-quality"
+              role="group"
+              aria-label="범례"
+            ></div>
+            <div class="bars" id="chart-quality" style="--valw: 3.2rem"></div>
+          </figure>
+        </div>
+        <div class="block base-only" data-live id="baseline-block" hidden>
+          <h3>기준선 (클라우드)</h3>
+          <p class="note">
+            <a class="term" href="#g-baseline">기준선</a>은 같은 과제를 클라우드
+            모델에 한 번씩 풀게 해, 로컬 모델의 결과를 견주어 볼 참고로 둔
+            것입니다. 로컬 모델이 아니어서 순위와 다른 표에는 넣지 않았습니다.
+          </p>
+          <div
+            class="scroll"
+            tabindex="0"
+            role="region"
+            aria-label="기준선 결과 표"
+          >
+            <table id="baseline-table" class="pin data">
+              <thead>
+                <tr>
+                  <th scope="col">모델</th>
+                  <th scope="col">체크 통과율</th>
+                  <th scope="col">전부 통과한 과제</th>
+                  <th scope="col">빌드 성공</th>
+                  <th scope="col" class="num">과제당 시간 (중앙값)</th>
+                  <th scope="col" class="num">전체 과제 생성 시간</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="block" data-live>
+          <h3>언어별 체크 통과율</h3>
+          <p class="note">
+            칸의 숫자는 그 언어의 체크 통과율이고, 아래 작은 글씨는 통과한 체크
+            수와 전체 체크 수, 그리고 체크를 하나도 빠짐없이 통과한 과제 수와
+            과제 수입니다. 언어마다 과제가 몇 개뿐이라, 과제 하나가 빌드에
+            실패해 체크가 한꺼번에 빠지면 통과율이 크게 움직입니다.
+          </p>
+          <div
+            class="scroll"
+            tabindex="0"
+            role="region"
+            aria-label="언어별 체크 통과율 표"
+          >
+            <table id="lang-table" class="pin data">
+              <thead></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="block" data-live>
+          <h3>언어 고유 과제와 공통 과제</h3>
+          <p class="note">
+            <a class="term" href="#g-kind">언어 고유 과제</a>는 그 언어의 관용
+            표현과 표준 라이브러리를 제대로 쓰는지 보고, 공통 과제는 다섯 언어가
+            같은 문제를 풉니다. 두 열 모두 체크 통과율(0~100%)이고, 옆의 작은
+            글씨는 체크를 하나도 빠짐없이 통과한 과제 수와 과제 수입니다.
+          </p>
+          <figure class="chart">
+            <div class="bars" id="chart-kind" style="--valw: 7.6rem"></div>
+          </figure>
+        </div>
+        <div class="block" data-live>
+          <h3>품질 전체 수치와 실패 유형</h3>
+          <div
+            class="scroll"
+            tabindex="0"
+            role="region"
+            aria-label="품질 전체 수치 표"
+          >
+            <table id="quality-table" class="pin data">
+              <thead></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <p class="note">
+            실패 유형의 숫자는 과제 수입니다.
+            <a class="term" href="#g-lint">정적 검사 경고</a>는 빌드에 성공한
+            답에서 나온 경고의 합이고 통과 여부에는 넣지 않았습니다.
+            <a class="term" href="#g-trunc">잘림</a>은 답이 최대 생성 토큰에
+            닿아 중간에 끊긴 경우, 코드 블록 없음은 답에서 코드를 꺼내지 못한
+            경우입니다. <a class="term" href="#g-contended">간섭 감지</a>는 다른
+            무거운 GPU 작업과 겹쳤거나 배터리 전원 또는 심한 발열 상태에서 잰
+            값이라는 표시로, 시간과 속도 수치만 믿기 어렵고 통과 여부는 그대로
+            유효합니다. 한 번도 나오지 않은 유형은 열을 두지 않았습니다.
+          </p>
+        </div>
+        <div class="block" data-live>
+          <h3>모델 × 과제 전체 결과</h3>
+          <p class="note">
+            칸의 숫자는 통과한 체크 수와 전체 체크 수입니다. 모두 통과하지 못한
+            칸은 음영으로 표시했습니다. 칸에 마우스를 올리면 생성 토큰 수와 걸린
+            시간이 보입니다.
+          </p>
+          <div class="legend" role="group" aria-label="범례">
+            <span><i class="swatch st-pass"></i>통과 (체크 모두 통과)</span>
+            <span
+              ><i class="swatch st-partial"></i>부분 (일부 체크만 통과)</span
+            >
+            <span
+              ><i class="swatch st-fail"></i>실패 (통과한 체크 없음, 빌드 실패,
+              채점 결과 없음)</span
+            >
+            <span>— 측정하지 않음</span>
+          </div>
+          <div
+            class="scroll"
+            data-free
+            tabindex="0"
+            role="region"
+            aria-label="모델 × 과제 전체 결과 표"
+          >
+            <table id="grid" class="pin">
+              <thead></thead>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="tradeoff">
+        <h2><small>05 · 함께 보기</small>속도와 품질</h2>
+        <p>
+          가로는 과제 하나의 답을 쓰는 데 걸린 시간의 중앙값, 세로는
+          <a class="term" href="#g-check">체크 통과율</a>입니다. 왼쪽 위에
+          있을수록 빠르고 정확합니다.
+        </p>
+        <div class="block" data-live>
+          <figure class="chart">
+            <div
+              class="legend"
+              id="legend-scatter"
+              role="group"
+              aria-label="범례"
+            ></div>
+            <div class="scatter" id="scatter"></div>
+          </figure>
+          <p class="note">
+            점 안의 글자는 아래 표의 글자와 같습니다. 점이 겹치면 글자가
+            보이도록 가로로 조금 벌려 그렸으니 정확한 값은 표로 확인하세요.<span
+              id="scatter-missing"
+            ></span>
+          </p>
+          <div
+            class="scroll"
+            tabindex="0"
+            role="region"
+            aria-label="속도와 품질 표"
+          >
+            <table id="tradeoff-table" class="data">
+              <thead>
+                <tr>
+                  <th scope="col">글자</th>
+                  <th scope="col">모델</th>
+                  <th scope="col" class="num">체크 통과율</th>
+                  <th scope="col" class="num">과제당 시간 (중앙값)</th>
+                  <th scope="col" class="num">전체 과제 생성 시간</th>
+                  <th scope="col" class="num">과제 중 생성 속도 (tok/s)</th>
+                  <th scope="col" class="num">과제당 생성 토큰 (중앙값)</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <p class="note">
+            시간은 요청을 보낸 뒤 답의 마지막 토큰이 나올 때까지이고 채점 시간은
+            넣지 않았습니다.
+          </p>
+        </div>
+      </section>
+
+      <section id="tasks">
+        <h2><small>06 · 과제</small>과제 목록</h2>
+        <p>
+          <span data-live id="task-count"></span>
+          언어 고유 과제는 그 언어에서 자주 틀리는 관용 표현과 경계 조건을, 공통
+          과제는 표준 입력을 읽어 표준 출력으로 답하는 같은 문제를 다섯 언어로
+          풀게 합니다. 지시문은 모두 영어이고 표준 라이브러리만 쓰도록 했습니다.
+        </p>
+        <div
+          class="scroll"
+          data-live
+          tabindex="0"
+          role="region"
+          aria-label="과제 목록 표"
+        >
+          <table id="task-table" class="pin data">
+            <thead>
+              <tr>
+                <th scope="col">과제</th>
+                <th scope="col">내용</th>
+                <th scope="col">종류</th>
+                <th scope="col">난이도</th>
+                <th scope="col" class="num">체크 수</th>
+                <th scope="col" class="num">모두 통과한 모델</th>
+              </tr>
+            </thead>
+          </table>
+        </div>
+      </section>
+
+      <section id="method">
+        <h2><small>07 · 방법</small>측정 방법과 한계</h2>
+        <div class="block" data-live>
+          <h3>측정 환경</h3>
+          <div class="envs">
+            <dl class="env" id="env-machine"></dl>
+            <dl class="env" id="env-tools" aria-label="언어 도구 버전"></dl>
+            <dl class="env" id="env-settings" aria-label="생성 설정"></dl>
+          </div>
+        </div>
+        <div class="block">
+          <h3>과제를 풀게 한 방법</h3>
+          <ul class="facts">
+            <li>
+              모든 모델에 같은
+              <a class="term" href="#g-system">시스템 프롬프트</a>와 같은 과제
+              지시문을 주고, 지시문 끝에 “파일 전체를 코드 블록 하나로 답하라”는
+              같은 문장을 붙였습니다. 대화를 이어 가거나 고쳐 달라고 다시 묻지
+              않고 첫 답만 채점했습니다.
+            </li>
+            <li>
+              모델마다 개발사가 권장한
+              <a class="term" href="#g-sampling">샘플링</a> 값을 썼습니다.
+              <a class="term" href="#g-seed">seed</a>는 같은 값<span
+                id="seed-value"
+              ></span
+              >으로 고정했고, 과제마다 한 번만 생성했습니다. 항목마다 쓴 값과
+              근거는 아래 “모델별 샘플링 값” 표에, 모든 모델에 똑같이 준 값은 위
+              측정 환경에 있습니다.
+            </li>
+            <li>
+              모든 모델을 <a class="term" href="#g-temp">temperature</a> 0으로
+              맞추지 않은 이유는 두 가지입니다. 첫째, 개발사 지침입니다. Qwen3
+              모델 카드는 생각 모드에 탐욕적 디코딩을 쓰지 말라고 적고 있고(“DO
+              NOT use greedy decoding, as it can lead to performance degradation
+              and endless repetitions”), Gemma 4 모델 카드는 모든 용도에 같은
+              샘플링 값을 쓰라고 합니다. 둘째, temperature 0으로도 완전한 재현은
+              되지 않았습니다. 확인 측정에서 Ollama의 mlx
+              <a class="term" href="#g-runner">실행 엔진</a>은 temperature 0,
+              seed 고정에서도 실행할 때마다 출력이 조금 달랐습니다(같은 과제의
+              생성 토큰 수가 1,688개와 1,721개로 달랐고, 통과 여부는
+              같았습니다). 그래서 각 모델을 개발사가 권장한 값으로 쟀습니다.
+            </li>
+            <li>
+              <a class="term" href="#g-think">생각 모드</a>가 있는 모델은 끈
+              상태로 재서 비교했습니다. 모델마다 준
+              <a class="term" href="#g-maxtok">최대 생성 토큰</a>은 모델 표에
+              있습니다.
+            </li>
+            <li>
+              답에서 코드 블록을 꺼내 과제가 정한 파일 이름으로 저장한 뒤,
+              저장소 밖의 빈 임시 디렉터리에서 과제의 채점 스크립트로 빌드와
+              테스트를 실행했습니다. 테스트는 서로 독립인 체크 여러 개로 되어
+              있어 일부만 통과해도 부분 점수가 남습니다.
+            </li>
+            <li>
+              빌드와 실행에는 아래 표의 도구를 썼습니다.
+              <a class="term" href="#g-lint">정적 검사</a> 경고는 Go는
+              <code>go vet</code>, Rust는 clippy, C++는
+              <code>-Wall -Wextra</code>, Python은 <code>ruff check</code>,
+              JavaScript는 <code>biome lint</code>로 셌습니다.
+            </li>
+            <li>
+              과제마다 모든 체크를 통과하는 정답과, 빌드는 되지만 일부 체크가
+              실패하는 오답을 함께 두고, 채점 스크립트가 둘을 올바르게 가르는지
+              먼저 확인했습니다.
+            </li>
+          </ul>
+        </div>
+        <div class="block base-only" data-live id="baseline-method" hidden>
+          <h3>참고 기준선</h3>
+          <ul class="facts">
+            <li>
+              로컬 모델의 결과를 견주어 보려고 같은 과제를
+              <span data-base="name"></span>(클라우드 모델<span
+                data-base="effort"
+              ></span
+              >)에 한 번씩 풀게 했습니다. 이것이
+              <a class="term" href="#g-baseline">기준선</a>입니다. 로컬 모델이
+              아니어서 순위와 다른 표에는 넣지 않고
+              <a href="#baseline-block">품질 절</a>에 따로 적었습니다.
+            </li>
+            <li>
+              기준선은 Claude Code를 화면 없이(헤드리스) 과제마다 한 번씩 호출해
+              도구 없이 한 번에 답하게 했습니다. 로컬 모델과 같은
+              <a class="term" href="#g-system">시스템 프롬프트</a>와 과제
+              지시문을 주었고, 여기에 Claude Code가 요청마다 스스로 붙이는
+              머리말(Claude Code를 소개하는 문장, 조직 지침, 실행 환경 블록 등
+              약 750토큰)이 함께 들어갔습니다.<span id="base-input"></span>
+            </li>
+            <li>
+              <span id="base-think"
+                >기준선은 답하면서 생각(thinking) 토큰을 썼습니다.</span
+              >
+              기준선의 시간은 Claude Code가 알려 준 API 호출 시간이라 생각에 쓴
+              시간은 들어가고 프로그램을 띄우는 시간은 들어가지 않습니다.
+              클라우드 모델이라 네트워크와 서버 상태에 따라 걸리는 시간이 달라질
+              수 있습니다.
+            </li>
+          </ul>
+        </div>
+        <div class="block" data-live id="sampling-block">
+          <h3>모델별 샘플링 값</h3>
+          <p class="note">
+            과제를 풀게 할 때 항목마다 쓴 값입니다. repeat_penalty 1과
+            presence_penalty 0은 그
+            <a class="term" href="#g-penalty">벌점</a>을 쓰지 않는다는 뜻입니다.
+          </p>
+          <div
+            class="scroll"
+            tabindex="0"
+            role="region"
+            aria-label="모델별 샘플링 값 표"
+          >
+            <table id="sampling-table" class="pin data">
+              <thead></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="block">
+          <h3>속도를 잰 방법</h3>
+          <ul class="facts">
+            <li>
+              모델은 한 번 올린 뒤 그 모델의 과제를 모두 풀 때까지 내리지
+              않았습니다. 로딩 시간은 과제 시간과 생성 속도에 들어가지 않고,
+              모델을 메모리에서 내린 뒤 새로 올리는 시간을
+              <a class="term" href="#g-load">로딩 시간</a>으로 따로 적었습니다.
+              이 값은 과제 풀이 직후, 파일이 이미 디스크 캐시에 있는 상태에서 잰
+              것이라 재부팅 뒤 첫 로딩은 이보다 오래 걸립니다.
+            </li>
+            <li>
+              짧은 프롬프트와 긴 프롬프트 각각에 대해 준비 실행 1회를 버린 뒤 본
+              측정을 <span id="speed-trials">반복하고</span> 중앙값을
+              적었습니다. 반복 횟수는 속도 전체 수치 표에도 있습니다. 답의
+              길이는 모든 모델이 같도록 고정했습니다.
+            </li>
+            <li id="speed-greedy" hidden>
+              속도 측정은 과제 풀이와 달리
+              <a class="term" href="#g-temp">temperature</a> 0(탐욕적
+              디코딩)으로 했습니다. 과제를 푸는 동안의 생성 속도(<a
+                href="#tradeoff"
+                >속도와 품질</a
+              >
+              표의 과제 중 생성 속도)는 모델별 권장 샘플링 값으로 잰 값이어서,
+              같은 모델이어도 두 값이 다를 수 있습니다. 권장 샘플링 값을 쓰면
+              토큰마다 샘플링과 벌점 계산이 더 붙습니다.
+            </li>
+            <li>
+              <a class="term" href="#g-mem">최대 메모리</a>는 속도 측정 동안의
+              최댓값입니다. mlx-lm은 MLX 프레임워크가 보고한 최대 할당량을
+              썼습니다. Ollama는 모델을 실행하는 프로세스의 상주 메모리와 물리
+              메모리를 측정 동안 주기적으로 읽어 둘 중 큰 쪽을 썼습니다. GGUF
+              모델은 가중치 파일을 디스크에서 그대로 매핑해 쓰므로 가중치가 물리
+              메모리에는 잡히지 않고 상주 메모리에는 실제로 읽힌 부분만 잡히는
+              반면, 그 밖의 모델은 물리 메모리 쪽이 더 크게 잡히기도 하기
+              때문입니다. 재는 방법이 달라 두 런타임의 메모리 값은 그대로
+              맞비교하기 어렵습니다. 모델마다 쓴 방법은 속도 전체 수치 표에
+              있습니다.
+            </li>
+            <li>
+              이 머신에서 다른 무거운 GPU 작업이 돌고 있으면 끝날 때까지
+              기다렸습니다. 배터리 전원에서는 생성 속도가 크게 떨어졌습니다.
+              측정 준비 중 같은 모델이 어댑터 전원에서 65~67 tok/s, 배터리
+              전원에서 7~15 tok/s로 나왔습니다. 그래서 배터리로 바뀌면 어댑터가
+              다시 연결될 때까지 측정을 멈췄습니다.
+            </li>
+            <li>
+              기기 발열 수준은 어댑터 전원에서는 속도에 차이를 만들지
+              않았습니다. 같은 모델이 발열 수준 0, 1, 2에서 모두 65~67 tok/s로
+              나왔습니다.
+            </li>
+            <li>
+              과제를 푸는 도중에 전원이 바뀌었거나, 다른 GPU 작업과 겹쳤거나,
+              심한 발열 상태에서 잰 결과에는
+              <a class="term" href="#g-contended">간섭 감지</a> 표시를
+              남겼습니다.<span id="contended-count"></span> 이 표시가 있는
+              결과는 시간과 속도 수치만 믿기 어렵고 통과 여부는 그대로
+              유효합니다.
+            </li>
+          </ul>
+        </div>
+        <div class="block">
+          <h3>측정 중 특이사항</h3>
+          <ul class="facts">
+            <li>
+              <a class="term" href="#g-seed">seed</a>를 고정해도 Ollama의 mlx
+              실행 엔진은 실행할 때마다 출력이 달랐습니다(같은 요청 3회가 모두
+              달랐습니다). mlx-lm은 같은 출력이 나왔습니다(모델을 다시 올린
+              경우를 포함해 5회). 그래서 Ollama로 잰 항목은 다시 재면 점수가
+              달라질 수 있습니다.
+            </li>
+            <li>
+              <code>qwen3.6:27b-coding</code> 태그는 <code>qwen3.6:27b</code>와
+              같은 가중치에 기본 샘플링 값만 다릅니다. 이 측정은 태그의 기본값이
+              아니라 <a href="#sampling-block">모델별 샘플링 값</a> 표의 값을
+              보냈습니다.
+            </li>
+            <li id="runtime-pairs" hidden>
+              같은 모델을 두 런타임으로 잰 항목(<span
+                id="runtime-pairs-names"
+              ></span
+              >)의 점수 차이에는
+              <a class="term" href="#g-quant">양자화</a> 형식(<span
+                id="runtime-pairs-quants"
+              ></span
+              >)과 런타임의 <a class="term" href="#g-penalty">벌점</a> 구현
+              차이, 샘플링의 무작위성이 섞여 있습니다. 어느 것 때문인지는
+              가려내지 못했습니다.
+            </li>
+            <li>
+              답이 <a class="term" href="#g-trunc">잘림</a>으로 표시된 과제는
+              토큰 한도 안에 답을 끝내지 못한 것입니다.
+              <span id="trunc-limit"
+                >한도는 항목마다 정해 둔
+                <a class="term" href="#g-maxtok">최대 생성 토큰</a>입니다.</span
+              >
+              Qwen3.5 9B의 잘린 답 두 개를 직접 읽어 보니, 주석으로 길게 따져
+              쓰거나 요청하지 않은 테스트 코드를 덧붙이다 한도에 걸린
+              경우였습니다.
+            </li>
+            <li id="speed-lower" hidden>
+              짧은 프롬프트로 잰 속도 측정값이 과제 풀이 중 생성 속도보다 낮게
+              나온 항목은 <span id="speed-lower-list"></span> 원인은 가려내지
+              못했습니다.
+            </li>
+            <li id="swap-note" data-model="qwen36-27b-coding-ollama" hidden>
+              <span id="swap-name"></span>은 메모리를
+              <span id="swap-mem"></span> 써서 측정 중
+              <a class="term" href="#g-swap">스왑</a> 사용량이 4GB에서 10GB로
+              늘었습니다(과제별 기록 기준).
+            </li>
+            <li id="allfail-note" hidden>
+              <span id="allfail-list"></span>는 측정한 모델
+              <span id="allfail-n"></span>개가 모두 빌드에 실패했습니다. 오류
+              내용은 모델마다 달랐고(모델마다 첫 오류 줄을 읽어 확인), 정답
+              풀이는 통과합니다.
+            </li>
+            <li id="rerun-note" data-model="qwen38-27b-mlx" hidden>
+              <span id="rerun-name"></span>의 과제 6개를 다시 쟀을 때 답의 토큰
+              수와 채점 결과는 처음과 같았고, 생성 속도는 과제에 따라
+              달랐습니다(같은 과제가 13.6 → 17.1 tok/s, 다른 과제는 15.8 → 15.3
+              tok/s). 이 모델의 과제 풀이 속도는 측정 내내
+              <span id="rerun-range"></span> tok/s 사이에서 움직였고 원인은
+              가려내지 못했습니다.
+            </li>
+          </ul>
+        </div>
+        <div class="block" data-live>
+          <h3>모델에 준 지시문</h3>
+          <ul class="cols-2 prompts">
+            <li class="card">
+              <h4>시스템 프롬프트</h4>
+              <pre class="cmd wrap" id="system-prompt"></pre>
+            </li>
+            <li class="card">
+              <h4>과제 지시문 끝에 붙인 문장</h4>
+              <pre class="cmd wrap" id="prompt-suffix"></pre>
+              <p>
+                <code>&lt;solution_file&gt;</code> 자리에는 과제가 정한 파일
+                이름이 들어갑니다.
+              </p>
+            </li>
+          </ul>
+        </div>
+        <div class="block">
+          <h3>한계</h3>
+          <ul class="facts">
+            <li>
+              <a class="term" href="#g-sampling">샘플링</a>에는 무작위성이 있고
+              과제마다 한 번씩만 생성했으므로,
+              <a class="term" href="#g-check">체크 통과율</a> 몇 %p 차이는
+              우연일 수 있고 다시 돌리면 결과가 조금 달라질 수 있습니다.<span
+                class="build-drop"
+              ></span>
+              몇 %p 차이는 순위로 읽지 마세요.
+            </li>
+            <li>
+              같은 모델도 <a class="term" href="#g-quant">양자화</a> 방식과
+              런타임에 따라 속도와 답이 달라집니다. 여기서 잰 것은 표에 적은 그
+              파일과 그 런타임의 조합입니다.
+            </li>
+            <li>
+              과제는 파일 하나로 끝나는 작은 문제입니다. 큰 저장소를 읽고 여러
+              파일을 고치거나 도구를 호출하는 에이전트 작업에서의 실력은 이
+              결과로 알 수 없습니다.
+            </li>
+            <li>
+              지시문이 영어이고 대화 없이 첫 답만 채점했습니다. 한국어로 묻거나
+              오류 메시지를 보여 주며 고치게 하면 결과가 달라질 수 있습니다.
+            </li>
+            <li>
+              <a class="term" href="#g-ctx">컨텍스트 길이</a>와 최대 생성 토큰을
+              고정했습니다. 한도를 늘리면 잘린 답이 줄어들 수 있지만 메모리를 더
+              씁니다.
+            </li>
+            <li>
+              이 머신 한 대의 값입니다. 메모리가 더 작은 맥에서는 큰 모델이
+              스왑을 일으켜 훨씬 느려지고, 칩이 다르면 속도도 달라집니다.
+            </li>
+            <li>
+              <a class="term" href="#g-think">생각 모드</a>를 켠 상태도 6개 모델
+              × 5과제로 시범 삼아 쟀지만, 30건 가운데 24건이 답을 끝내기 전에
+              중단돼 비교에 넣지 않았습니다. 이 페이지의 모든 결과는 생각 모드를
+              끈 상태입니다.
+            </li>
+            <li>
+              로컬 모델과 실행 도구는 빠르게 바뀝니다. 측정일 이후에 나온 버전은
+              결과가 다를 수 있습니다.
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section id="glossary">
+        <h2><small>08 · 용어</small>용어 설명</h2>
+        <p>
+          이 페이지를 읽는 데 필요한 만큼만 쉬운 말로 풀었습니다. 본문에서 점선
+          밑줄이 있는 낱말을 누르면 이 표의 해당 줄로 옵니다.
+        </p>
+        <div
+          class="scroll"
+          tabindex="0"
+          role="region"
+          aria-label="용어 설명 표"
+        >
+          <table class="terms">
+            <thead>
+              <tr>
+                <th scope="col">용어</th>
+                <th scope="col">뜻</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="rg">
+                <th colspan="2" scope="rowgroup">모델과 파일</th>
+              </tr>
+              <tr>
+                <th scope="row" id="g-params">
+                  파라미터 수<small>8B, 30B</small>
+                </th>
+                <td>
+                  모델이 학습으로 얻은 숫자(가중치)의 개수입니다. B는
+                  10억(billion)이라 30B는 300억 개입니다. 대체로 클수록 답이
+                  정확하지만 파일이 크고 메모리를 많이 쓰며 느립니다.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row" id="g-quant">
+                  양자화<small>4bit, Q4_K_M, nvfp4</small>
+                </th>
+                <td>
+                  가중치 하나를 원래의 16비트 대신 4비트 안팎으로 줄여 저장하는
+                  압축입니다. 파일과 메모리가 3분의 1 이하로 줄고 품질은 조금
+                  떨어집니다. <code>Q4_K_M</code>은 GGUF에서 널리 쓰는 4비트급
+                  설정의 이름이고, MLX 4bit는 MLX 형식의 4비트 양자화입니다.
+                  <code>nvfp4</code>는 4비트 부동소수점 양자화 형식으로,
+                  Ollama가 최근 배포하는 모델 일부가 이 형식을 씁니다.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row" id="g-gguf">GGUF</th>
+                <td>
+                  Ollama와 llama.cpp 계열 도구가 쓰는 모델 파일 형식입니다.
+                  가중치와 실행에 필요한 정보가 파일 하나에 들어 있습니다.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row" id="g-moe">MoE<small>30B-A3B</small></th>
+                <td>
+                  Mixture of Experts의 줄임말입니다. 모델 안에 여러 전문가
+                  묶음을 두고 토큰마다 그중 일부만 골라 계산하는 구조입니다.
+                  <code>30B-A3B</code>는 전체 파라미터는 300억 개지만 토큰
+                  하나를 만들 때는 약 30억 개(Active 3B)만 쓴다는 뜻입니다.
+                  그래서 메모리는 30B만큼 쓰고 속도는 훨씬 작은 모델에
+                  가깝습니다.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row" id="g-license">
+                  라이선스<small>Apache-2.0</small>
+                </th>
+                <td>
+                  모델을 어떤 조건으로 쓸 수 있는지 정한 이용 허락입니다.
+                  Apache-2.0은 상업적 이용과 수정, 재배포를 허용하고 저작권과
+                  라이선스 고지를 유지하도록 요구하는 허용적 오픈소스 라이선스로
+                  알려져 있습니다. 실제 조건은 모델마다 붙은 라이선스 원문을
+                  따릅니다.
+                </td>
+              </tr>
+              <tr class="rg">
+                <th colspan="2" scope="rowgroup">실행 도구</th>
+              </tr>
+              <tr>
+                <th scope="row" id="g-ollama">Ollama</th>
+                <td>
+                  로컬에서 LLM을 내려받아 실행하는 도구입니다. 명령 한 줄로
+                  모델을 받고 실행할 수 있습니다. GGUF 형식의 모델을 써 왔고,
+                  최근 배포하는 모델 일부는 nvfp4 형식입니다. 모델을 실제로
+                  계산하는 <a class="term" href="#g-runner">실행 엔진</a>은
+                  모델에 따라 다를 수 있으며, 이 측정에서 표시된 값은 모델 표에
+                  있습니다.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row" id="g-mlx">mlx-lm<small>MLX</small></th>
+                <td>
+                  MLX는 Apple이 만든 Apple Silicon용 머신러닝 프레임워크이고,
+                  mlx-lm은 그 위에서 LLM을 실행하는 도구입니다. 이 페이지에서
+                  런타임이 mlx-lm인 모델은 MLX 형식으로 변환된 모델을 mlx-lm으로
+                  직접 실행한 것입니다.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row" id="g-runner">
+                  실행 엔진<small>runner</small>
+                </th>
+                <td>
+                  런타임 안에서 모델 계산을 실제로 맡는 부분입니다. Ollama
+                  항목에는 <code>ollama ps</code>가 알려 주는 값을, mlx-lm
+                  항목에는 <code>mlx_lm</code>을 적었습니다.<span
+                    id="runner-summary"
+                  ></span>
+                </td>
+              </tr>
+              <tr class="rg">
+                <th colspan="2" scope="rowgroup">속도와 메모리</th>
+              </tr>
+              <tr>
+                <th scope="row" id="g-token">토큰</th>
+                <td>
+                  모델이 글을 읽고 쓰는 단위입니다. 낱말보다 조금 작은 조각으로,
+                  코드에서는 식별자의 일부나 기호 하나가 토큰 하나가 됩니다.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row" id="g-tps">생성 속도<small>tok/s</small></th>
+                <td>
+                  1초에 만들어 내는 토큰 수입니다. 클수록 답이 빨리 써집니다.
+                  코드 한 줄을 10~15토큰으로 잡으면 50 tok/s는 1초에 서너
+                  줄입니다.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row" id="g-ptps">프롬프트 처리 속도</th>
+                <td>
+                  모델이 입력(질문, 붙여 넣은 코드)을 읽는 속도입니다. 생성보다
+                  훨씬 빠르지만, 입력이 길면 이 속도가 답이 시작되기까지의 대기
+                  시간을 정합니다.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row" id="g-ttft">
+                  첫 토큰까지 시간<small>TTFT</small>
+                </th>
+                <td>
+                  요청을 보낸 뒤 답의 첫 토큰이 나올 때까지 걸린 시간입니다(time
+                  to first token). 입력이 길수록 늘어납니다.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row" id="g-load">로딩 시간</th>
+                <td>
+                  모델 파일을 디스크에서 메모리로 올리는 데 걸린 시간입니다.
+                  모델이 메모리에 남아 있는 동안에는 다시 들지 않습니다.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row" id="g-mem">최대 메모리</th>
+                <td>
+                  측정하는 동안 모델 실행에 쓴 메모리의 최댓값입니다. 이 값에
+                  에디터, 브라우저 같은 다른 프로그램의 메모리를 더한 것이 장착
+                  메모리 안에 들어와야 합니다. 런타임마다 재는 방법이 달라
+                  mlx-lm과 Ollama의 값을 그대로 맞비교하기는 어렵습니다. GGUF
+                  모델은 가중치 파일을 디스크에서 매핑해 읽힌 부분만 메모리에
+                  잡히므로 파일 크기보다 작게 나올 수 있고, 그 밖의 모델은 파일
+                  크기보다 크게 나올 수 있습니다.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row" id="g-swap">스왑</th>
+                <td>
+                  메모리가 모자랄 때 운영체제가 메모리 내용을 디스크로 내보내는
+                  동작입니다. 모델이 스왑에 걸리면 생성 속도가 몇 분의 일로
+                  떨어집니다.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row" id="g-contended">간섭 감지</th>
+                <td>
+                  측정 중 속도를 떨어뜨릴 만한 일이 있었다는 표시입니다. 다른
+                  무거운 GPU 작업과 겹쳤거나 배터리 전원 또는 심한 발열 상태에서
+                  잰 값에 붙습니다. 이 표시가 있는 결과는 시간과 속도 수치를
+                  믿기 어렵지만 통과 여부는 그대로 유효합니다.
+                </td>
+              </tr>
+              <tr class="rg">
+                <th colspan="2" scope="rowgroup">생성 설정</th>
+              </tr>
+              <tr>
+                <th scope="row" id="g-ctx">
+                  컨텍스트 길이<small>num_ctx</small>
+                </th>
+                <td>
+                  모델이 한 번에 볼 수 있는 토큰 수의 한도입니다. 입력과 답을
+                  합쳐서 세며, 넘치면 앞부분이 잘리거나 오류가 납니다. 크게
+                  잡을수록 메모리를 더 씁니다.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row" id="g-maxtok">
+                  최대 생성 토큰<small>max_tokens</small>
+                </th>
+                <td>
+                  답 하나에 쓸 수 있는 토큰 수의 한도입니다. 생각 모드의 생각도
+                  여기에 들어갑니다.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row" id="g-trunc">잘림</th>
+                <td>
+                  답이 최대 생성 토큰에 닿아 중간에 끊긴 경우입니다. 코드가
+                  끝까지 나오지 않아 대개 빌드에 실패합니다.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row" id="g-think">
+                  생각 모드<small>thinking</small>
+                </th>
+                <td>
+                  답을 쓰기 전에 풀이 과정을 먼저 길게 적는 기능입니다. 어려운
+                  문제의 정답률이 오를 수 있지만, 생각도 토큰으로 생성하므로 그
+                  길이만큼 답이 늦게 나옵니다. 이 기능이 있는 모델은 끈 상태로
+                  쟀습니다.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row" id="g-sampling">
+                  샘플링<small>sampling</small>
+                </th>
+                <td>
+                  다음 토큰을 확률에 따라 뽑는 것입니다. 얼마나 다양하게
+                  뽑을지는 temperature, top_p, top_k 같은 값으로 정합니다.
+                  무작위성이 있어 같은 입력에도 답이 달라질 수 있습니다.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row" id="g-temp">temperature</th>
+                <td>
+                  다음 토큰을 고를 때의 무작위성입니다. 값이 클수록 다음 토큰을
+                  더 다양하게 고르고, 0이면 항상 가장 확률이 높은 토큰만
+                  고릅니다. 0으로 두는 것을 탐욕적 디코딩(greedy decoding)이라고
+                  합니다.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row" id="g-topp">top_p, top_k</th>
+                <td>
+                  다음 토큰의 후보를 확률이 높은 쪽으로 좁히는 방법입니다.
+                  top_k는 확률이 높은 순서로 k개까지만, top_p는 확률을 높은
+                  것부터 더해 p에 이를 때까지의 토큰만 후보로 남깁니다.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row" id="g-penalty">
+                  벌점<small>repeat_penalty 등</small>
+                </th>
+                <td>
+                  이미 나온 토큰을 덜 고르게 하는
+                  설정입니다(<code>repeat_penalty</code>,
+                  <code>presence_penalty</code>,
+                  <code>frequency_penalty</code>). 같은 말을 되풀이하는 것을
+                  줄이려고 씁니다. <code>repeat_penalty</code>는 1,
+                  <code>presence_penalty</code>와
+                  <code>frequency_penalty</code>는 0이면 쓰지 않는다는 뜻입니다.
+                  <code>repeat_last_n</code>은 벌점을 매길 때 돌아보는 최근 토큰
+                  수입니다.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row" id="g-seed">seed</th>
+                <td>
+                  무작위 선택의 시작값입니다. 같은 값으로 고정하면 같은 순서로
+                  뽑으므로, 다시 돌려도 같은 결과가 나오게 하려고 고정합니다.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row" id="g-system">시스템 프롬프트</th>
+                <td>
+                  질문보다 앞에 두는 공통 지시문입니다. 모델의 역할과 답하는
+                  형식을 정합니다.
+                </td>
+              </tr>
+              <tr class="rg">
+                <th colspan="2" scope="rowgroup">품질 지표</th>
+              </tr>
+              <tr>
+                <th scope="row" id="g-kind">언어 고유 과제 · 공통 과제</th>
+                <td>
+                  언어 고유 과제는 한 언어의 관용 표현과 표준 라이브러리를 묻는
+                  과제이고, 공통 과제는 같은 문제를 다섯 언어로 각각 풀게 하는
+                  과제입니다.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row" id="g-check">체크 통과율</th>
+                <td>
+                  이 페이지의 주 지표입니다. 모든 과제의 체크를 합쳐 통과한
+                  체크의 비율입니다. 체크는 테스트 한 개에 해당하며, 일부만 맞힌
+                  과제도 맞힌 만큼 반영되어 답이 정답에 얼마나 가까이 갔는지를
+                  보여 줍니다.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row" id="g-build">빌드 성공률</th>
+                <td>
+                  답이 컴파일, 문법 검사, import 단계를 통과한 과제의
+                  비율입니다. 빌드에 실패하면 그 과제의 체크는 모두 실패로
+                  셉니다.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row" id="g-pass">과제 통과율</th>
+                <td>
+                  체크를 하나도 빠짐없이 통과한 과제의 비율입니다. 하나라도
+                  틀리면 통과로 세지 않는 엄격한 기준이라 보조 지표로 함께
+                  적었습니다. 표에서는 통과한 과제 수와 전체 과제 수로 적기도
+                  합니다.
+                </td>
+              </tr>
+              <tr class="base-only" hidden>
+                <th scope="row" id="g-baseline">
+                  기준선<small>baseline</small>
+                </th>
+                <td>
+                  로컬 모델의 결과를 견주어 보려고 같은 과제를 풀게 한 클라우드
+                  모델(<span data-base="name"></span>)의 결과입니다. 참고로만
+                  싣고, 로컬 모델이 아니어서 순위에는 넣지 않았습니다.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row" id="g-lint">정적 검사<small>lint</small></th>
+                <td>
+                  코드를 실행하지 않고 읽어서 의심스러운 부분을 찾아 주는
+                  도구입니다. 경고가 적을수록 손볼 곳이 적은 코드입니다.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="repro">
+        <h2><small>09 · 재현</small>재현 방법</h2>
+        <p>
+          측정 스크립트는 Python 표준 라이브러리만 씁니다. Ollama 서버가 떠
+          있어야 하고, mlx-lm으로 돌리는 모델을 재려면 <code>mlx-lm</code>이
+          설치되어 있어야 합니다. 측정할 모델은 <code>bench/models.json</code>에
+          적습니다.
+        </p>
+        <p class="callout">
+          <strong>주의</strong>
+          이 측정 스크립트는 모델이 만든 코드를 채점하려고 로컬에서 그대로
+          컴파일하고 실행합니다(임시 디렉터리에서, 사용자 권한으로). 신뢰할 수
+          없는 모델로 돌릴 때는 격리된 환경에서 실행하세요.
+        </p>
+        <pre class="cmd">
+cd test_pages/local-coding-llm-comparison
+
+# 정답과 오답으로 과제와 채점 스크립트가 맞는지 확인
+python3 bench/run.py selftest
+
+# 모델 하나로 코딩 과제 풀기 (key 는 bench/models.json 참고)
+python3 bench/run.py bench --model qwen3-coder-30b-mlx
+
+# 같은 모델의 속도 측정
+python3 bench/run.py speed --model qwen3-coder-30b-mlx
+
+# 모델별 결과(bench/results/*.json)를 합쳐 results.json 생성
+python3 bench/run.py aggregate
+
+# 페이지 보기: results.json 을 fetch 하므로 정적 서버로 연다
+cd ..
+python3 -m http.server 8000</pre>
+        <p class="note">
+          과제 형식과 채점 규약은
+          <a
+            href="https://github.com/ysoftman/test_code/tree/main/test_pages/local-coding-llm-comparison"
+            target="_blank"
+            rel="noopener"
+            >저장소</a
+          >의 <code>bench/tasks/README.md</code>에 있습니다.
+        </p>
+      </section>
+
+      <footer>
+        <span data-live>측정일 <span id="footer-date"></span> · </span>한 대의
+        개발용 머신에서 과제마다 한 번씩 잰 값이라 다른 환경에서는 수치가 달라질
+        수 있습니다. · Source:
+        <a
+          href="https://github.com/ysoftman/test_code/tree/main/test_pages/local-coding-llm-comparison"
+          target="_blank"
+          rel="noopener"
+          >github.com/ysoftman/test_code</a
+        >
+      </footer>
+    </main>
+    <script>
+      (() => {
+        const root = document.documentElement;
+        const icon = document.getElementById("theme-icon");
+        const text = document.getElementById("theme-text");
+        const apply = (theme) => {
+          root.dataset.theme = theme;
+          icon.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="${theme === "dark" ? "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" : "M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"}"/></svg>`;
+          text.textContent = theme === "dark" ? "Light" : "Dark";
+        };
+        apply(root.dataset.theme);
+        document.getElementById("theme-btn").addEventListener("click", () => {
+          const next = root.dataset.theme === "dark" ? "light" : "dark";
+          apply(next);
+          try {
+            localStorage.setItem("theme", next);
+          } catch {}
+        });
+
+        // navbar 가 두 줄로 접히는 폭에서도 고정 머리행과 앵커 위치가 맞도록 실제 높이를 CSS 에 알린다
+        const bar = document.querySelector(".navbar");
+        new ResizeObserver(() => {
+          root.style.setProperty(
+            "--nav-h",
+            `${Math.round(bar.getBoundingClientRect().height)}px`,
+          );
+        }).observe(bar);
+
+        // 지금 읽는 절을 navbar 에 표시한다. 기준선(화면 위에서 30%)을 지난 마지막 절이 지금 읽는 절이다.
+        // 페이지 끝이 가까워지면 기준선을 화면 아래쪽으로 내린다. 뒤쪽 절은 끝까지 스크롤해도
+        // 화면 위쪽에 닿지 못해, 기준선이 그대로면 영영 표시되지 않는다.
+        // 숨긴 절이 있으면 보이는 절만 후보로 삼는다
+        const nav = document.querySelector(".section-nav");
+        const links = new Map(
+          [...nav.querySelectorAll("a")].map((a) => [
+            a.getAttribute("href").slice(1),
+            a,
+          ]),
+        );
+        const sections = [...links.keys()].map((id) =>
+          document.getElementById(id),
+        );
+        const shown = (s) => s.getClientRects().length > 0;
+        const byHash = () =>
+          sections.find((s) => s.id === location.hash.slice(1)) ?? null;
+        // 링크로 이동한 절. 짧은 절이나 뒤쪽 절은 이동해도 기준선으로는 고를 수 없으므로,
+        // 사용자가 직접 스크롤하기 전까지는 이동한 절을 그대로 표시한다.
+        // 주소의 #절 로 바로 들어온 경우도 같다(데이터를 그린 뒤 그 절로 다시 맞춘다)
+        let pinned = byHash();
+        let current = null;
+        const spy = () => {
+          const rest =
+            document.documentElement.scrollHeight - scrollY - innerHeight;
+          const line = Math.max(innerHeight * 0.3, innerHeight - rest);
+          let cur = pinned && shown(pinned) ? pinned : null;
+          if (!cur) {
+            for (const s of sections) {
+              if (shown(s) && s.getBoundingClientRect().top <= line) cur = s;
+            }
+          }
+          if (cur === current) return;
+          current = cur;
+          for (const a of links.values()) a.removeAttribute("aria-current");
+          if (!cur) return;
+          const a = links.get(cur.id);
+          a.setAttribute("aria-current", "true");
+          nav.scrollLeft = a.offsetLeft - nav.offsetLeft - 16;
+        };
+        document.addEventListener("click", (e) => {
+          const a = e.target.closest('a[href^="#"]');
+          if (!a) return;
+          const id = a.getAttribute("href").slice(1);
+          pinned = sections.find((s) => s.id === id) ?? null;
+          spy();
+        });
+        // 사용자가 직접 움직이면 다시 기준선으로 고른다
+        const unpin = () => {
+          pinned = null;
+        };
+        for (const type of ["wheel", "keydown", "pointerdown"]) {
+          addEventListener(type, unpin, { passive: true });
+        }
+        // 브라우저의 뒤로 · 앞으로 가기는 이동 전 스크롤 위치로 돌아간다
+        addEventListener("hashchange", () => {
+          if (location.hash.slice(1) === pinned?.id) return;
+          unpin();
+          spy();
+        });
+        // 스크롤과 크기 변화에는 한 프레임에 한 번만 계산한다
+        let queued = false;
+        const schedule = () => {
+          if (queued) return;
+          queued = true;
+          requestAnimationFrame(() => {
+            queued = false;
+            spy();
+          });
+        };
+        addEventListener("scroll", schedule, { passive: true });
+        addEventListener("resize", schedule);
+        // results.json 을 그리거나 절이 숨고 나타나 본문 높이가 바뀌면 다시 고른다
+        new ResizeObserver(schedule).observe(document.querySelector("main"));
+        spy();
+      })();
+    </script>
+    <script>
+      // 추천 순위와 결론 문단. 측정이 끝난 뒤 사람이 정한 내용이고, 문장 속 수치는 results.json 에서 읽는다.
+      // RANKING 은 순위마다 한 묶음이다. keys 는 results.json 의 models[].key 이고, 여럿이면 같은 순위로 묶여
+      // 체크 통과율이 높은 순서로 나온다. label 은 한 줄 요약, why 는 이유 문장을 돌려주는 함수다.
+      // why 와 VERDICT 는 v(아래 valuesOf)로 수치를 읽는다. 물은 모델이나 값이 results.json 에 없으면 그 문장은 통째로 빠진다.
+      // RANKING 에 없는 모델은 표 끝에 순위 없이 나온다. 표와 격자의 모델 순서도 이 순서를 따른다.
+      const TOP = "gemma4-26b-ollama";
+      const ACCURATE = "qwen38-27b-mlx";
+      const CODER = ["qwen3-coder-30b-ollama", "qwen3-coder-30b-mlx"];
+      const MID = "gemma4-12b-ollama";
+      const HEAVY = "qwen36-27b-coding-ollama";
+      const SMALL_TOP = "gemma4-e4b-ollama";
+      const SMALL = [
+        SMALL_TOP,
+        "qwen35-9b-ollama",
+        "qwen3-8b-mlx",
+        "qwen25-coder-7b-mlx",
+        "qwen35-9b-mlx",
+      ];
+      const RANKING = [
+        {
+          keys: [TOP],
+          label: "하나만 고른다면",
+          why: (v) => {
+            const others = ["go", "cpp", "python", "javascript"].map((l) =>
+              v.lang(TOP, l),
+            );
+            const near = v.near(TOP, ACCURATE);
+            const first = v.best(TOP, v.check)
+              ? `체크 통과율이 ${fmtPct(v.check(TOP))}로 가장 높고`
+              : `체크 통과율은 ${fmtPct(v.check(TOP))}로 가장 정확한 ${v.name(ACCURATE)}(${fmtPct(v.check(ACCURATE))})${near ? "와 거의 같고" : "보다 낮지만"}`;
+            const passed = v.best(TOP, v.passed)
+              ? `전부 통과한 과제는 ${v.passed(TOP)}개로 가장 많습니다`
+              : `전부 통과한 과제는 ${v.passed(TOP)}개입니다`;
+            return `${first}, ${passed}. 과제당 중앙값은 ${v.sec(TOP)}로 ${v.name(ACCURATE)}(${v.sec(ACCURATE)})의 ${v.share(ACCURATE, TOP)}입니다. Rust를 뺀 네 언어에서 ${v.span(others)}%로 고르게 높고, Rust는 ${fmtPct(v.lang(TOP, "rust"))}로 약합니다.`;
+          },
+        },
+        {
+          keys: [ACCURATE],
+          label: "가장 정확하지만 느림",
+          why: (v) => {
+            const top = v.best(ACCURATE, v.check);
+            const gap = Math.abs(v.checks(ACCURATE) - v.checks(TOP));
+            const rust = v.best(ACCURATE, (key) => v.lang(key, "rust"));
+            const lead = top ? "로컬 모델 가운데 가장 높지만 " : "";
+            return `체크 통과율 ${fmtPct(v.check(ACCURATE))}로 ${lead}${v.name(TOP)}(${fmtPct(v.check(TOP))})와는 체크 ${gap}개 차이이고, 전부 통과한 과제는 ${v.passed(ACCURATE)}개로 1위(${v.passed(TOP)}개)${v.passed(ACCURATE) < v.passed(TOP) ? "보다 적습니다" : "와 비슷합니다"}. 과제 풀이 중 생성 속도가 약 ${Math.round(v.tps(ACCURATE))} tok/s라 과제 하나에 ${fmtDur(v.wall(ACCURATE))}가 걸립니다(중앙값).${rust ? ` Rust는 ${fmtPct(v.lang(ACCURATE, "rust"))}로 로컬 모델 가운데 가장 높습니다.` : ""} 답을 기다려도 되는 일, 예를 들어 1위의 답이 틀렸을 때 다시 물어보는 용도에 맞습니다.`;
+          },
+        },
+        {
+          keys: CODER,
+          label: "가장 빠른 대형 모델",
+          why: (v) => {
+            const [lean, fat] = [...CODER].sort((a, b) => v.mem(a) - v.mem(b));
+            return `과제당 중앙값 ${v.span(CODER.map(v.wall))}초, 과제 풀이 중 생성 속도 ${v.span(CODER.map(v.tps))} tok/s로 대형 모델 가운데 가장 빠릅니다. 체크 통과율은 ${v.span(CODER.map(v.check))}%지만 전부 통과한 과제는 ${v.span(CODER.map(v.passed))}개뿐이고, 체크 하나만 틀린 답이 ${v.span(CODER.map(v.oneOff))}개씩 있습니다. 빠르게 초안을 받아 직접 고쳐 쓰는 용도에 맞습니다. 두 런타임의 점수 차는 한 번씩 잰 값의 오차 안이고, 메모리는 ${v.runtime(lean)} 쪽이 ${fmt1(v.mem(fat) - v.mem(lean))}GB 적습니다.`;
+          },
+        },
+        {
+          keys: [MID],
+          label: "메모리 16GB급이라면",
+          why: (v) => {
+            const more = CODER.every((key) => v.passed(MID) > v.passed(key));
+            return `최대 메모리 ${fmt1(v.mem(MID))}GB로 체크 통과율 ${fmtPct(v.check(MID))}, 전부 통과한 과제 ${v.passed(MID)}개입니다${more ? `(전부 통과한 과제 수는 ${v.name(CODER[0])}보다 많습니다)` : ""}. 과제 풀이 중 생성 속도가 약 ${Math.round(v.tps(MID))} tok/s로 느린 편이라 과제 하나에 ${v.sec(MID)}가 걸립니다(중앙값). Rust는 ${fmtPct(v.lang(MID, "rust"))}로 거의 풀지 못했습니다.`;
+          },
+        },
+        {
+          keys: [HEAVY],
+          label: "권하지 않음",
+          why: (v) => {
+            const slower = v.wall(HEAVY) > v.wall(ACCURATE);
+            return `${v.name(ACCURATE)}와 같은 27B급인데 체크 통과율이 낮고(${fmtPct(v.check(HEAVY))} 대 ${fmtPct(v.check(ACCURATE))}), 과제당 중앙값도 ${v.sec(HEAVY)}로 ${slower ? "더 깁니다" : "비슷합니다"}(${v.sec(ACCURATE)}). ${v.runtime(HEAVY)}에서 메모리를 ${fmt1(v.mem(HEAVY))}GB 써서 ${v.ram()} 머신에서 여유가 거의 없습니다.`;
+          },
+        },
+        {
+          keys: SMALL,
+          label: "이 난이도에는 권하지 않음",
+          why: (v) => {
+            const light = SMALL.filter((key) => v.backend(key) === "mlx");
+            return `체크 통과율이 ${v.span(SMALL.map(v.check))}%입니다. 이 가운데 ${v.name(SMALL_TOP)}가 가장 높지만 ${v.runtime(SMALL_TOP)}에서 ${fmt1(v.mem(SMALL_TOP))}GB를 써서 ${v.name(MID)}(${fmt1(v.mem(MID))}GB)와 메모리 차이가 약 ${Math.round(v.mem(MID) - v.mem(SMALL_TOP))}GB뿐이라, 그 메모리면 ${v.name(MID)}를 쓰는 편이 낫습니다. ${Math.ceil(Math.max(...light.map(v.mem)))}GB 안쪽으로 돌려야 하면 mlx-lm의 ${light.length}개 모델뿐이고 체크 통과율은 ${v.span(light.map(v.check))}%입니다.`;
+          },
+        },
+      ];
+      // 결론 문단은 문장마다 함수 하나다. 값이 없어 실패한 문장만 빠지고 나머지는 그대로 이어 붙는다
+      const VERDICT = [
+        (v) =>
+          `32GB M1 Max에서 하나만 고른다면 ${v.name(TOP)}(${v.runtime(TOP)})입니다.`,
+        (v) => {
+          const rate = v.best(TOP, v.check)
+            ? `체크 통과율이 가장 높고(${fmtPct(v.check(TOP))})`
+            : `체크 통과율이 가장 정확한 ${v.name(ACCURATE)}${v.near(TOP, ACCURATE) ? "와 거의 같고" : "보다 조금 낮지만"}(${fmtPct(v.check(TOP))} 대 ${fmtPct(v.check(ACCURATE))})`;
+          const passed =
+            v.passed(TOP) > v.passed(ACCURATE)
+              ? `전부 통과한 과제는 더 많으며(${v.passed(TOP)}개 대 ${v.passed(ACCURATE)}개)`
+              : `전부 통과한 과제는 ${v.passed(TOP)}개 대 ${v.passed(ACCURATE)}개이고`;
+          return `${rate}, ${passed}, 과제당 시간은 ${v.share(ACCURATE, TOP)}입니다.`;
+        },
+        (v) =>
+          `빠른 초안이 필요하면 ${v.name(CODER[0])}, 메모리가 16GB급이면 ${v.name(MID)}를 고르면 됩니다.`,
+        (v) =>
+          `과제 하나에 ${fmtDur(v.wall(ACCURATE))}씩 기다려도 괜찮다면 ${v.name(ACCURATE)}도 좋습니다.`,
+        (v) => {
+          const slower = v.wall(HEAVY) > v.wall(ACCURATE);
+          const worse = v.check(HEAVY) < v.check(ACCURATE);
+          const why =
+            slower && worse
+              ? "느리고 덜 정확해"
+              : worse
+                ? "덜 정확해"
+                : slower
+                  ? "느려"
+                  : "메모리 여유가 없어";
+          return `${v.name(HEAVY)}(${v.runtime(HEAVY)})는 ${v.name(ACCURATE)}보다 ${why} 권하지 않습니다.`;
+        },
+        () => "9B 이하 소형 모델은 이 페이지의 과제를 대부분 풀지 못했습니다.",
+        (v) =>
+          `참고 기준선으로 같은 과제를 풀게 한 ${v.base.name()}는 체크 통과율 ${fmtPct(v.base.check())}, 과제당 중앙값 ${fmtDur(v.base.wall())}로 로컬 모델과 아직 차이가 큽니다.`,
+        (v) =>
+          `언어별로는 Python과 JavaScript가 쉽고 Rust가 가장 어려웠습니다. Rust의 체크 통과율은 가장 높은 로컬 모델도 ${fmtPct(v.bestLang("rust"))}입니다.`,
+      ];
+
+      const LANGS = {
+        go: "Go",
+        rust: "Rust",
+        cpp: "C++",
+        python: "Python",
+        javascript: "JavaScript",
+      };
+      const BACKENDS = { mlx: "mlx-lm", ollama: "Ollama" };
+      // 범례에 쓰는 말. 이름마다 조사가 달라 따로 적는다
+      const LEGEND = {
+        mlx: "mlx-lm으로 실행",
+        ollama: "Ollama로 실행",
+        other: "그 밖의 런타임",
+      };
+      const KINDS = { idiom: "언어 고유", common: "공통" };
+      const DIFFICULTY = { easy: "쉬움", medium: "보통", hard: "어려움" };
+      const TOOLCHAINS = {
+        go: "Go",
+        rust: "Rust",
+        cpp: "C++ 컴파일러",
+        python: "Python",
+        node: "Node.js",
+      };
+      const FLAGS = {
+        truncated: "잘림",
+        no_fence: "코드 블록 없음",
+        gen_timeout: "생성 시간 초과",
+        timeout: "채점 시간 초과",
+        error: "생성 실패",
+        contended: "간섭 감지",
+      };
+      const MEM_SOURCE = {
+        mlx_peak: "MLX 최대 할당",
+        phys_footprint: "프로세스 물리 메모리",
+        runner_rss: "프로세스 상주 메모리",
+        api_ps: "Ollama 가 보고한 크기",
+      };
+      const POWER = {
+        ac: "어댑터",
+        battery: "배터리",
+        mixed: "어댑터와 배터리 섞임",
+      };
+      // 측정 환경에 이름을 바꿔 보여 줄 설정. 여기에 없는 키는 이름과 값을 그대로 보여 준다
+      const SETTINGS = {
+        // 하니스가 답 하나의 생성을 기다리는 최대 시간. 이 시간을 넘긴 답에는 생성 시간 초과 표시가 남는다
+        gen_timeout_s: ["생성 대기 한도", (v) => `${v}초`],
+        speed_sampling: [
+          "속도 측정의 샘플링",
+          (v) => (v === "greedy" ? "temperature 0 (greedy)" : v),
+        ],
+      };
+      // 모델별 샘플링 값 표의 열과 용어 설명 위치
+      const SAMPLING_COLS = {
+        temperature: "g-temp",
+        top_p: "g-topp",
+        top_k: "g-topp",
+        repeat_penalty: "g-penalty",
+        presence_penalty: "g-penalty",
+      };
+      // 과제 한 칸의 상태. chip 은 범례와 같은 칩 모양, word 는 칩 옆이나 툴팁에 쓰는 말
+      const STATUS = {
+        pass: { chip: "st-pass", word: "통과" },
+        partial: { chip: "st-partial", word: "부분" },
+        zero: { chip: "st-fail", word: "실패" },
+        build: { chip: "st-fail", word: "빌드 실패" },
+        unknown: { chip: "st-fail", word: "결과 없음" },
+        none: { chip: null, word: "측정하지 않음" },
+      };
+
+      const byId = (id) => document.getElementById(id);
+      const isNum = (v) => typeof v === "number" && Number.isFinite(v);
+      const fmtInt = (v) =>
+        isNum(v) ? Math.round(v).toLocaleString("ko-KR") : "—";
+      const fmtFix = (v, digits) =>
+        isNum(v)
+          ? v.toLocaleString("ko-KR", {
+              minimumFractionDigits: digits,
+              maximumFractionDigits: digits,
+            })
+          : "—";
+      const fmt1 = (v) => fmtFix(v, 1);
+      // 초: 10초 미만은 소수 2자리, 그 이상은 1자리
+      const fmtSec = (v) => (isNum(v) && v < 10 ? fmtFix(v, 2) : fmtFix(v, 1));
+      // 숫자와 단위가 줄바꿈으로 갈라지지 않게 사이에 줄바꿈 없는 공백(NBSP)을 둔다
+      const unit = (text, u) => (text === "—" ? text : `${text} ${u}`);
+      function fmtDur(v) {
+        if (!isNum(v)) return "—";
+        if (v < 60) return `${fmtFix(v, 1)}초`;
+        const total = Math.round(v);
+        return `${Math.floor(total / 60)}분 ${total % 60}초`;
+      }
+      const pct = (a, b) =>
+        isNum(a) && isNum(b) && b > 0 ? (a / b) * 100 : null;
+      const fmtPct = (v) => (isNum(v) ? `${Math.round(v)}%` : "—");
+      const fmtFrac = (a, b) =>
+        isNum(a) && isNum(b) ? `${fmtInt(a)}/${fmtInt(b)}` : "—";
+      function median(values) {
+        const v = values.filter(isNum).sort((a, b) => a - b);
+        if (!v.length) return null;
+        const mid = v.length >> 1;
+        return v.length % 2 ? v[mid] : (v[mid - 1] + v[mid]) / 2;
+      }
+      const sum = (values) => values.filter(isNum).reduce((a, b) => a + b, 0);
+
+      function el(tag, cls, text) {
+        const e = document.createElement(tag);
+        if (cls) e.className = cls;
+        if (text != null) e.textContent = text;
+        return e;
+      }
+      function th(text, cls, scope = "col") {
+        const e = el("th", cls, typeof text === "string" ? text : null);
+        if (typeof text !== "string") e.append(text);
+        e.scope = scope;
+        return e;
+      }
+      function term(id, text) {
+        const a = el("a", "term", text);
+        a.href = `#${id}`;
+        return a;
+      }
+
+      const backendName = (m) =>
+        BACKENDS[m.backend] ?? String(m.backend ?? "?");
+      const seriesKey = (m) => (BACKENDS[m.backend] ? m.backend : "other");
+      const seriesClass = (m) => `s-${seriesKey(m)}`;
+      // 기준선(클라우드 모델)은 think 값과 상관없이 생각 켬/끔을 적지 않는다
+      const thinkText = (m) =>
+        m.reference === true || m.backend === "claude_cli"
+          ? null
+          : m.think === true
+            ? "생각 켬"
+            : m.think === false
+              ? "생각 끔"
+              : null;
+      // 이름 둘째 줄: 런타임 · 양자화. mlx-lm 모델의 양자화 이름 앞에 붙은 "MLX"는 런타임과 겹치는 말이라 뺀다
+      function modelSub(m) {
+        // 기준선(클라우드 모델)은 런타임과 양자화가 없다
+        if (m.reference === true)
+          return ["클라우드", m.effort ? `effort ${m.effort}` : null]
+            .filter(Boolean)
+            .join(" · ");
+        const quant = String(m.quant ?? "");
+        return [
+          backendName(m),
+          m.backend === "mlx" ? quant.replace(/^MLX\s+/i, "") : quant,
+        ]
+          .filter(Boolean)
+          .join(" · ");
+      }
+      const modelLabel = (m) => String(m.label ?? m.key);
+      // 툴팁과 문장에 쓰는 한 줄 이름. think 를 false 로 주면 생각 켬/끔을 뺀다
+      const modelText = (m, think = true) =>
+        `${modelLabel(m)} (${[modelSub(m), think ? thinkText(m) : null].filter(Boolean).join(" · ")})`;
+      // 이름 첫 줄: 이름 + 생각 켬/끔 표시. 생각 기능이 없는 모델(think 가 null)은 이름만 나온다
+      function modelTitle(m, think = true) {
+        const line = el("span", null, modelLabel(m));
+        const state = think ? thinkText(m) : null;
+        if (state)
+          line.append(
+            " ",
+            el("span", m.think ? "chip think on" : "chip think", state),
+          );
+        return line;
+      }
+      function modelName(m, think = true) {
+        const wrap = el("span", "rowname");
+        const name = el("span", "mname");
+        name.append(modelTitle(m, think), el("small", null, modelSub(m)));
+        wrap.append(el("i", `swatch ${seriesClass(m)}`), name);
+        return wrap;
+      }
+
+      function statusOf(r) {
+        if (!r) return "none";
+        if (r.build === "fail") return "build";
+        if (r.build !== "ok" || !isNum(r.passed) || !isNum(r.total))
+          return "unknown";
+        if (r.total > 0 && r.passed >= r.total) return "pass";
+        return r.passed > 0 ? "partial" : "zero";
+      }
+
+      function prepare(data) {
+        if (!data || !Array.isArray(data.models) || !data.models.length)
+          throw new Error("models 가 비어 있음");
+        const listed = data.models.filter((m) => m && m.key);
+        if (!listed.length) throw new Error("key 가 있는 모델이 없음");
+        const tasks = (Array.isArray(data.tasks) ? data.tasks : []).filter(
+          (t) => t && t.id,
+        );
+
+        const result = (m, t) => m.tasks?.[t.id] ?? null;
+
+        // summary 에 값이 없으면 과제별 결과에서 다시 센다
+        function count(m, pick) {
+          const rows = tasks
+            .filter(pick)
+            .map((t) => [t, result(m, t)])
+            .filter(([, r]) => r);
+          return {
+            tasks_total: rows.length,
+            tasks_passed: rows.filter(([, r]) => statusOf(r) === "pass").length,
+            checks_total: sum(
+              rows.map(([t, r]) => (isNum(r.total) ? r.total : t.total_checks)),
+            ),
+            checks_passed: sum(rows.map(([, r]) => r.passed)),
+            build_ok: rows.filter(([, r]) => r.build === "ok").length,
+          };
+        }
+        const valid = (s) => s && isNum(s.tasks_total) && isNum(s.checks_total);
+        // 범위: summary 안에서 값을 읽을 자리와, 그 범위에 드는 과제를 고르는 함수
+        const score = (m, scope, pick) => {
+          const x = scope(m.summary);
+          return valid(x) ? x : count(m, pick);
+        };
+        const total = (m) =>
+          score(
+            m,
+            (x) => x,
+            () => true,
+          );
+        const byLang = (m, lang) =>
+          score(
+            m,
+            (x) => x?.by_lang?.[lang],
+            (t) => t.lang === lang,
+          );
+        const byKind = (m, kind) =>
+          score(
+            m,
+            (x) => x?.by_kind?.[kind],
+            (t) => t.kind === kind,
+          );
+        // 참고 기준선(클라우드 모델): 로컬 모델과 견주어 보려고 같은 과제를 풀게 했고, 순위와 다른 표에는 넣지 않는다
+        const baseline =
+          listed.find(
+            (m) => m.reference === true || m.backend === "claude_cli",
+          ) ?? null;
+
+        // 생각 모드를 켠 항목(옛 results.json 의 -think 시범 측정)은 페이지 어디에도 넣지 않는다
+        const main = listed.filter((m) => m.think !== true && m !== baseline);
+        // 순위에 든 모델을 순위 순서로 먼저, 나머지는 체크 통과율이 높은 순서로 둔다.
+        // 체크 통과율이 같으면 통과한 과제가 많은 쪽, 그래도 같으면 results.json 순서
+        const byKey = new Map(listed.map((m) => [m.key, m]));
+        const checkRate = (m) =>
+          pct(total(m).checks_passed, total(m).checks_total);
+        const byCheck = (a, b) => {
+          const x = checkRate(a);
+          const y = checkRate(b);
+          if (!isNum(x) || !isNum(y)) return isNum(y) - isNum(x);
+          return (
+            y - x || (total(b).tasks_passed ?? 0) - (total(a).tasks_passed ?? 0)
+          );
+        };
+        const unknownKeys = [];
+        const ordered = [];
+        const groups = [];
+        for (const g of RANKING) {
+          const members = [];
+          for (const key of g.keys ?? []) {
+            const m = byKey.get(key);
+            if (!m) unknownKeys.push(String(key));
+            else if (
+              main.includes(m) &&
+              !ordered.includes(m) &&
+              !members.includes(m)
+            )
+              members.push(m);
+          }
+          if (!members.length) continue;
+          members.sort(byCheck);
+          ordered.push(...members);
+          groups.push({
+            rank: groups.length + 1,
+            label: g.label,
+            why: g.why,
+            models: members,
+          });
+        }
+        const rest = main.filter((m) => !ordered.includes(m)).sort(byCheck);
+        ordered.push(...rest);
+        if (rest.length)
+          groups.push({
+            rank: null,
+            label: groups.length
+              ? "순위에 넣지 않은 항목"
+              : "아직 순위를 정하지 않았습니다",
+            why: null,
+            models: rest,
+          });
+        const letters = new Map(
+          ordered.map((m, i) => [
+            m.key,
+            i < 26 ? String.fromCharCode(65 + i) : String(i + 1),
+          ]),
+        );
+
+        const langs = Object.keys(LANGS).filter((l) =>
+          tasks.some((t) => t.lang === l),
+        );
+        for (const t of tasks)
+          if (t.lang && !langs.includes(t.lang)) langs.push(t.lang);
+
+        return {
+          env: data.env ?? {},
+          settings: data.settings ?? {},
+          generatedAt: data.generated_at,
+          models: ordered,
+          tasks,
+          langs,
+          groups,
+          unknownKeys,
+          letter: (m) => letters.get(m.key),
+          result,
+          total,
+          byLang,
+          byKind,
+          baseline,
+        };
+      }
+
+      function fmtDate(iso) {
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return null;
+        return `${d.toLocaleString("sv-SE", { timeZone: "Asia/Seoul", dateStyle: "short", timeStyle: "short" })} KST`;
+      }
+
+      function renderMeta(P) {
+        const date = fmtDate(P.generatedAt);
+        byId("eyebrow-date").textContent = date ? date.slice(0, 10) : "";
+        byId("footer-date").textContent = date ? date.slice(0, 10) : "—";
+        const meta = byId("page-meta");
+        const add = (label, value) => {
+          if (value == null || value === "") return;
+          const s = el("span", null, `${label} `);
+          s.append(el("b", null, String(value)));
+          meta.append(s);
+        };
+        add("측정 일시", date);
+        add(
+          "머신",
+          [P.env.machine, isNum(P.env.ram_gb) ? `${P.env.ram_gb} GB` : null]
+            .filter(Boolean)
+            .join(" · "),
+        );
+        add("모델", `${P.models.length}개`);
+        add("과제", `${P.tasks.length}개`);
+        if (P.baseline) add("기준선", modelLabel(P.baseline));
+      }
+
+      function renderLegend(P, id, models = P.models) {
+        const box = byId(id);
+        const keys = [...new Set(models.map(seriesKey))];
+        for (const key of keys) {
+          const s = el("span");
+          s.append(el("i", `swatch s-${key}`), LEGEND[key]);
+          box.append(s);
+        }
+      }
+
+      // 순위 이유와 결론 문단에 넣을 수치를 results.json 에서 읽는 도우미.
+      // 없는 모델이나 값을 물으면 예외를 던져, 부른 쪽이 그 문장을 통째로 빼게 한다
+      function valuesOf(P) {
+        const of = (key) => {
+          const m = P.models.find((x) => x.key === key);
+          if (!m) throw new Error(`모델 없음: ${key}`);
+          return m;
+        };
+        const need = (x) => {
+          if (!isNum(x)) throw new Error("값 없음");
+          return x;
+        };
+        const have = (x) => {
+          if (!x) throw new Error("값 없음");
+          return x;
+        };
+        const rate = (s) => pct(s.checks_passed, s.checks_total);
+        const v = {
+          name: (key) => modelLabel(of(key)),
+          backend: (key) => of(key).backend,
+          runtime: (key) => backendName(of(key)),
+          // 체크 통과율(%), 통과한 체크 수, 체크를 모두 통과한 과제 수, 과제 수, 언어별 체크 통과율(%)
+          check: (key) => need(rate(P.total(of(key)))),
+          checks: (key) => need(P.total(of(key)).checks_passed),
+          passed: (key) => need(P.total(of(key)).tasks_passed),
+          tasks: (key) => need(P.total(of(key)).tasks_total),
+          lang: (key, lang) => need(rate(P.byLang(of(key), lang))),
+          // 참고 기준선(클라우드 모델). 기준선이 없으면 그 문장은 빠진다
+          base: {
+            name: () => modelLabel(have(P.baseline)),
+            check: () => need(rate(P.total(have(P.baseline)))),
+            passed: () => need(P.total(have(P.baseline)).tasks_passed),
+            wall: () => need(have(P.baseline).summary?.median_wall_s),
+          },
+          wall: (key) => need(of(key).summary?.median_wall_s),
+          tps: (key) => need(of(key).summary?.median_gen_tps),
+          mem: (key) => need(of(key).speed?.peak_mem_gb),
+          ttftLong: (key) => need(of(key).speed?.long?.ttft_s),
+          sec: (key) => `${Math.round(v.wall(key))}초`,
+          times: (slow, fast) => Math.round(v.wall(slow) / v.wall(fast)),
+          // 과제당 시간이 slow 의 몇 분의 1인가 (예: "약 3분의 1"). 1.5배가 안 되면 그 문장은 빠진다
+          share: (slow, fast) => {
+            const r = v.wall(slow) / v.wall(fast);
+            if (!(r >= 1.5)) throw new Error("차이 작음");
+            return `약 ${Math.round(r)}분의 1`;
+          },
+          // 두 모델의 체크 통과율 차이가 2%p 안쪽인가
+          near: (a, b) => Math.abs(v.check(a) - v.check(b)) < 2,
+          // 체크를 하나만 놓친 과제 수
+          oneOff: (key) =>
+            P.tasks.filter((t) => {
+              const r = P.result(of(key), t);
+              return (
+                r?.build === "ok" && r.total > 0 && r.passed === r.total - 1
+              );
+            }).length,
+          // 체크를 모두 통과한 과제의 id
+          solved: (key, lang) =>
+            P.tasks
+              .filter(
+                (t) =>
+                  (!lang || t.lang === lang) &&
+                  statusOf(P.result(of(key), t)) === "pass",
+              )
+              .map((t) => t.id),
+          // 순위에 드는 모델 가운데 f 값이 가장 큰가 (값이 없는 항목은 견주지 않는다)
+          best: (key, f) => {
+            const mine = f(key);
+            return P.models.every((m) => {
+              try {
+                return mine >= f(m.key);
+              } catch {
+                return true;
+              }
+            });
+          },
+          bestLang: (lang) =>
+            need(
+              Math.max(
+                ...P.models.map((m) => rate(P.byLang(m, lang))).filter(isNum),
+              ),
+            ),
+          // 반올림한 값의 범위. 양끝이 같으면 하나만 적는다
+          span: (values) => {
+            const a = Math.round(Math.min(...values));
+            const b = Math.round(Math.max(...values));
+            return a === b ? String(a) : `${a}~${b}`;
+          },
+          taskChecks: () => {
+            const share = taskShare(P);
+            if (!share) throw new Error("값 없음");
+            return share.count;
+          },
+          ram: () => (isNum(P.env.ram_gb) ? `${P.env.ram_gb}GB` : "이"),
+        };
+        return v;
+      }
+      // 한글 본문은 띄어쓰기에서만 줄을 바꾸지만 % 와 닫는 괄호 뒤는 예외라 "40%" 와 "로" 가 갈린다.
+      // 그 사이에 줄바꿈 금지 문자(U+2060)를 넣어 붙여 둔다
+      const glue = (text) => text.replace(/([%)])(?=[가-힣])/g, "$1\u2060");
+      const sentence = (fn, v) => {
+        try {
+          return fn ? glue(fn(v)) : "";
+        } catch {
+          return "";
+        }
+      };
+
+      function renderRank(P) {
+        const table = byId("rank-table");
+        const v = valuesOf(P);
+        const ranked = P.groups.some((g) => g.rank);
+        byId("rank-basis").hidden = !ranked;
+        // 좁은 화면에서는 머리행 대신 칸마다 이름(data-label)을 적는다
+        const cell = (label, cls, text) => {
+          const td = el("td", cls, text);
+          td.dataset.label = label;
+          return td;
+        };
+        for (const g of P.groups) {
+          const body = table.createTBody();
+          const head = el("tr", "pick");
+          const rank = el("td", "rank", g.rank ? String(g.rank) : "—");
+          rank.rowSpan = g.models.length + 1;
+          const why = el("td", "why");
+          why.colSpan = 5;
+          why.append(el("strong", null, g.label));
+          const reason = sentence(g.why, v);
+          if (reason) why.append(el("span", null, reason));
+          head.append(rank, why);
+          body.append(head);
+          for (const m of g.models) {
+            const s = P.total(m);
+            const tr = document.createElement("tr");
+            const rate = cell("체크 통과율", "rate");
+            const mv = el("span", "mv");
+            mv.append(
+              el("span", "num", fmtPct(pct(s.checks_passed, s.checks_total))),
+              el(
+                "small",
+                null,
+                `체크 ${fmtFrac(s.checks_passed, s.checks_total)}`,
+              ),
+              el(
+                "small",
+                "below",
+                `과제 ${fmtFrac(s.tasks_passed, s.tasks_total)} 전부 통과`,
+              ),
+            );
+            rate.append(mv);
+            tr.append(
+              th(modelName(m), null, "row"),
+              rate,
+              cell("과제당 시간", "num", fmtDur(m.summary?.median_wall_s)),
+              cell(
+                "생성 속도",
+                "num",
+                unit(fmt1(m.speed?.short?.gen_tps), "tok/s"),
+              ),
+              cell(
+                "최대 메모리",
+                "num",
+                unit(fmt1(m.speed?.peak_mem_gb), "GB"),
+              ),
+            );
+            body.append(tr);
+          }
+        }
+        const note = byId("rank-note");
+        note.append(
+          ranked
+            ? " 이 페이지의 표와 격자는 모두 이 순위 순서로 모델을 늘어놓고, 같은 순위로 묶인 모델은 체크 통과율이 높은 순서로 둡니다."
+            : " 아직 순위를 정하지 않아 모델은 체크 통과율이 높은 순서로 나옵니다.",
+        );
+        if (P.unknownKeys.length)
+          note.append(
+            ` RANKING 에 results.json 에 없는 key 가 있습니다: ${P.unknownKeys.join(", ")}.`,
+          );
+      }
+
+      // 결론 문단. 문장마다 따로 만들어, 값이 없는 문장만 빼고 이어 붙인다. 모든 문장이 빠지면 문단을 비워 둔다
+      function renderVerdict(P) {
+        const v = valuesOf(P);
+        const text = (Array.isArray(VERDICT) ? VERDICT : [VERDICT])
+          .map((fn) => sentence(fn, v))
+          .filter(Boolean)
+          .join(" ");
+        const box = byId("verdict");
+        const caution = byId("verdict-caution");
+        box.hidden = !text;
+        caution.hidden = !text;
+        if (!text) return;
+        box.textContent = text;
+        const share = taskShare(P);
+        caution.append(
+          glue(
+            `모델마다 과제를 한 번씩만 풀었고 Ollama로 잰 항목은 다시 재면 답이 달라질 수 있습니다.${share ? ` 그래서 과제 하나 분량(체크 ${share.count}, 약 ${share.pct})보다 작은 차이는 순위로 읽지 않습니다.` : ""} 모든 결과는 생각 모드를 끈 상태로 잰 값입니다.`,
+          ),
+        );
+      }
+
+      function renderModels(P) {
+        const body = byId("model-table").tBodies[0];
+        for (const m of P.models) {
+          const tr = document.createElement("tr");
+          const id = el("td", "id");
+          if (m.model) id.append(el("code", null, String(m.model)));
+          else id.textContent = "—";
+          const think =
+            m.think === true
+              ? "있음 · 켜고 측정"
+              : m.think === false
+                ? "있음 · 끄고 측정"
+                : "없음";
+          // 실행 엔진은 하니스가 적어 준 값을 그대로 보여 준다
+          const runner = el("td");
+          if (m.runner != null && m.runner !== "")
+            runner.append(el("code", null, String(m.runner)));
+          else runner.textContent = "—";
+          tr.append(
+            th(modelName(m), null, "row"),
+            el("td", null, m.family ?? "—"),
+            el("td", null, backendName(m)),
+            runner,
+            el("td", "num", isNum(m.params_b) ? `${fmt1(m.params_b)}B` : "—"),
+            el("td", null, m.quant ?? "—"),
+            el("td", "num", unit(fmt1(m.size_gb), "GB")),
+            el("td", null, think),
+            el("td", "num", fmtInt(m.max_tokens)),
+            id,
+          );
+          body.append(tr);
+        }
+      }
+
+      // 데이터에서 온 주소는 http(s) 일 때만 링크로 만든다
+      function extLink(text, url) {
+        if (text == null || text === "") text = url;
+        if (text == null || text === "") return "—";
+        let ok = false;
+        try {
+          ok = /^https?:$/.test(new URL(String(url)).protocol);
+        } catch {
+          ok = false;
+        }
+        if (!ok) return String(text);
+        const a = el("a", null, String(text));
+        a.href = String(url);
+        return a;
+      }
+
+      // 출처와 라이선스: 런타임과 내려받은 이름이 같은 항목은 같은 파일이므로 한 줄로 묶는다
+      function renderSources(P) {
+        const keys = [
+          "developer",
+          "source",
+          "source_url",
+          "base_model",
+          "base_model_url",
+          "license",
+          "license_url",
+        ];
+        const has = (m, k) => m[k] != null && m[k] !== "";
+        const block = byId("source-block");
+        if (!P.models.some((m) => keys.some((k) => has(m, k)))) {
+          block.hidden = true;
+          return;
+        }
+        const files = new Map();
+        for (const m of P.models) {
+          const id = m.model ? `${m.backend}\n${m.model}` : `key\n${m.key}`;
+          if (!files.has(id)) files.set(id, []);
+          files.get(id).push(m);
+        }
+        const body = byId("source-table").tBodies[0];
+        for (const group of files.values()) {
+          const pick = (k) => group.find((m) => has(m, k))?.[k];
+          const cell = (content) => {
+            const td = el("td");
+            td.append(content);
+            return td;
+          };
+          const tr = document.createElement("tr");
+          tr.append(
+            th(modelName(group[0], false), null, "row"),
+            el("td", null, pick("developer") ?? "—"),
+            cell(extLink(pick("source"), pick("source_url"))),
+            cell(extLink(pick("base_model"), pick("base_model_url"))),
+            cell(extLink(pick("license"), pick("license_url"))),
+          );
+          body.append(tr);
+        }
+        const date = fmtDate(P.generatedAt);
+        byId("license-date").textContent = date ? `(${date.slice(0, 10)})` : "";
+      }
+
+      // 행 = 모델, 열 = 지표. shared 면 모든 열이 같은 눈금을 쓰고, 아니면 열마다 눈금을 따로 잡는다.
+      // by 번째 열의 값으로 줄을 세우고 값이 없는 모델은 맨 뒤로 보낸다
+      // order 가 none 이면 준 순서 그대로 둔다. 열에 sub 가 있으면 그 값을 숫자 옆에 작은 글씨로 덧붙인다
+      function renderBars(
+        id,
+        P,
+        cols,
+        { shared = false, order = "desc", by = 0 } = {},
+      ) {
+        const items = P.models;
+        const target = byId(id);
+        target.style.setProperty("--n", cols.length);
+        const values = (c) => items.map((m) => c.value(m)).filter(isNum);
+        if (!cols.some((c) => values(c).length)) {
+          target.append(el("p", "note", "측정값이 없습니다."));
+          return;
+        }
+        const sharedMax = Math.max(0, ...cols.flatMap(values));
+        const top = (c) =>
+          isNum(c.max) ? c.max : shared ? sharedMax : Math.max(0, ...values(c));
+        const head = el("div", "brow bhead");
+        head.setAttribute("aria-hidden", "true");
+        head.append(el("span"));
+        for (const c of cols) head.append(el("span", null, c.label));
+        target.append(head);
+        const key = cols[by].value;
+        const rows =
+          order === "none"
+            ? items
+            : [...items].sort((a, b) => {
+                const x = key(a);
+                const y = key(b);
+                if (!isNum(x) || !isNum(y)) return isNum(y) - isNum(x);
+                return order === "asc" ? x - y : y - x;
+              });
+        const said = (c, m) => {
+          if (!isNum(c.value(m))) return "값 없음";
+          const more = c.sub?.(m);
+          return more ? `${c.text(m)} (${more})` : c.text(m);
+        };
+        for (const m of rows) {
+          const summary = `${modelText(m)}: ${cols.map((c) => `${c.label} ${said(c, m)}`).join(", ")}`;
+          const row = el("div", "brow");
+          row.setAttribute("role", "img");
+          row.setAttribute("aria-label", summary);
+          row.title = summary;
+          const label = el("div", "blabel");
+          label.append(modelName(m));
+          row.append(label);
+          for (const c of cols) {
+            const v = c.value(m);
+            const cell = el("div", "bcell");
+            const track = el("span", "btrack");
+            const max = top(c);
+            if (isNum(v) && max > 0) {
+              const bar = el("span", `bar ${seriesClass(m)}`);
+              bar.style.width = `${Math.min(100, (v / max) * 100)}%`;
+              track.append(bar);
+            }
+            const val = el(
+              "span",
+              isNum(v) ? "val" : "val none",
+              isNum(v) ? c.text(m) : "—",
+            );
+            // 보조 값(sub)이 있는 열은 값 옆에 작은 글씨로 붙인다
+            if (isNum(v) && c.sub) val.append(el("small", null, c.sub(m)));
+            cell.append(el("span", "cap", c.label), track, val);
+            row.append(cell);
+          }
+          target.append(row);
+        }
+      }
+
+      const speedCol = (kind, label, field, fmt) => ({
+        label,
+        value: (m) => m.speed?.[kind]?.[field],
+        text: (m) => fmt(m.speed?.[kind]?.[field]),
+      });
+
+      function renderSpeed(P) {
+        const tokens = (kind) =>
+          median(P.models.map((m) => m.speed?.[kind]?.prompt_tokens));
+        for (const kind of ["short", "long"]) {
+          const n = tokens(kind);
+          byId(`${kind}-tokens`).textContent = isNum(n)
+            ? `(약 ${fmtInt(n)}토큰)`
+            : "";
+        }
+        if (isNum(P.env.ram_gb))
+          byId("ram-note").textContent = `(${P.env.ram_gb} GB)`;
+        // 런타임별로 실제로 쓴 측정 방법을 적는다
+        const sources = [...new Set(P.models.map(seriesKey))]
+          .map((key) => {
+            const used = [
+              ...new Set(
+                P.models
+                  .filter((m) => seriesKey(m) === key)
+                  .map((m) => m.speed?.peak_mem_source)
+                  .filter(Boolean),
+              ),
+            ].map((src) => `“${MEM_SOURCE[src] ?? src}”`);
+            const who = key === "other" ? "그 밖의 런타임" : BACKENDS[key];
+            return used.length ? `${who} 모델은 ${used.join(", ")}` : null;
+          })
+          .filter(Boolean);
+        if (sources.length)
+          byId("mem-sources").textContent =
+            ` 이번 측정에서 ${sources.join(", ")} 방법으로 쟀습니다.`;
+
+        renderBars(
+          "chart-gen",
+          P,
+          [
+            speedCol("short", "짧은 프롬프트", "gen_tps", fmt1),
+            speedCol("long", "긴 프롬프트", "gen_tps", fmt1),
+          ],
+          { shared: true },
+        );
+        renderBars(
+          "chart-prompt",
+          P,
+          [
+            speedCol("short", "짧은 프롬프트", "prompt_tps", fmtInt),
+            speedCol("long", "긴 프롬프트", "prompt_tps", fmtInt),
+          ],
+          { shared: true, by: 1 },
+        );
+        renderBars(
+          "chart-ttft",
+          P,
+          [
+            speedCol("short", "짧은 프롬프트", "ttft_s", fmtSec),
+            speedCol("long", "긴 프롬프트", "ttft_s", fmtSec),
+          ],
+          { order: "asc", by: 1 },
+        );
+        const peak = Math.max(
+          0,
+          ...P.models.map((m) => m.speed?.peak_mem_gb).filter(isNum),
+        );
+        renderBars(
+          "chart-mem",
+          P,
+          [
+            {
+              label: "최대 메모리 (GB)",
+              value: (m) => m.speed?.peak_mem_gb,
+              text: (m) => fmt1(m.speed?.peak_mem_gb),
+              // 장착 메모리를 넘는 값이 있으면 눈금을 그 값에 맞춘다
+              max: isNum(P.env.ram_gb) ? Math.max(P.env.ram_gb, peak) : null,
+            },
+            {
+              label: "로딩 시간 (초)",
+              value: (m) => m.speed?.load_s,
+              text: (m) => fmtSec(m.speed?.load_s),
+            },
+          ],
+          { order: "asc" },
+        );
+      }
+
+      const SPEED_COLS = [
+        ["prompt_tokens", "입력 토큰", fmtInt, null],
+        ["ttft_s", "TTFT (초)", fmtSec, "min"],
+        ["prompt_tps", "프롬프트 tok/s", fmt1, "max"],
+        ["gen_tps", "생성 tok/s", fmt1, "max"],
+        ["trials", "반복", fmtInt, null],
+      ];
+
+      function renderSpeedTable(P) {
+        const table = byId("speed-table");
+        const top = document.createElement("tr");
+        const sub = document.createElement("tr");
+        const fixed = [
+          ["모델", null],
+          ["로딩 (초)", "num"],
+          ["최대 메모리 (GB)", "num"],
+          ["메모리 측정 방식", null],
+        ];
+        for (const [name, cls] of fixed) {
+          const h = th(name, cls);
+          h.rowSpan = 2;
+          top.append(h);
+        }
+        for (const [, name] of [
+          ["short", "짧은 프롬프트"],
+          ["long", "긴 프롬프트"],
+        ]) {
+          const g = th(name, "grp gs", "colgroup");
+          g.colSpan = SPEED_COLS.length;
+          top.append(g);
+          SPEED_COLS.forEach(([, label], i) => {
+            sub.append(th(label, i ? "num" : "num gs"));
+          });
+        }
+        table.tHead.append(top, sub);
+
+        const best = (pick, mode) => {
+          const v = P.models.map(pick).filter(isNum);
+          if (v.length < 2) return null;
+          return mode === "min" ? Math.min(...v) : Math.max(...v);
+        };
+        const body = table.createTBody();
+        const cell = (v, fmt, mark, cls = "num") => {
+          const td = el("td", cls, fmt(v));
+          if (isNum(v) && v === mark) td.classList.add("best");
+          return td;
+        };
+        const bestLoad = best((m) => m.speed?.load_s, "min");
+        const bestMem = best((m) => m.speed?.peak_mem_gb, "min");
+        for (const m of P.models) {
+          const tr = document.createElement("tr");
+          tr.append(
+            th(modelName(m), null, "row"),
+            cell(m.speed?.load_s, fmtSec, bestLoad),
+            cell(m.speed?.peak_mem_gb, fmt1, bestMem),
+            el(
+              "td",
+              "nw",
+              MEM_SOURCE[m.speed?.peak_mem_source] ??
+                m.speed?.peak_mem_source ??
+                "—",
+            ),
+          );
+          for (const kind of ["short", "long"])
+            SPEED_COLS.forEach(([key, , fmt, mode], i) => {
+              const mark = mode
+                ? best((x) => x.speed?.[kind]?.[key], mode)
+                : null;
+              tr.append(
+                cell(m.speed?.[kind]?.[key], fmt, mark, i ? "num" : "num gs"),
+              );
+            });
+          body.append(tr);
+        }
+      }
+
+      // 통과율 열
+      const rateCol = (label, stat, passed, totalKey) => {
+        const of = (s) => (s ? pct(s[passed], s[totalKey]) : null);
+        return {
+          label,
+          max: 100,
+          value: (m) => of(stat(m)),
+          text: (m) => fmtPct(of(stat(m))),
+        };
+      };
+
+      function renderQuality(P) {
+        renderBars("chart-quality", P, [
+          rateCol("체크 통과율", P.total, "checks_passed", "checks_total"),
+          rateCol("빌드 성공률", P.total, "build_ok", "tasks_total"),
+          rateCol("과제 통과율", P.total, "tasks_passed", "tasks_total"),
+        ]);
+        renderBars(
+          "chart-kind",
+          P,
+          Object.entries(KINDS)
+            .filter(([kind]) => P.tasks.some((t) => t.kind === kind))
+            .map(([kind, name]) => ({
+              ...rateCol(
+                `${name} 과제`,
+                (m) => P.byKind(m, kind),
+                "checks_passed",
+                "checks_total",
+              ),
+              sub: (m) =>
+                `과제 ${fmtFrac(P.byKind(m, kind).tasks_passed, P.byKind(m, kind).tasks_total)}`,
+            })),
+        );
+      }
+
+      // 체크 통과율을 주 지표로 둔 까닭을 이번 측정의 수치로 덧붙인다.
+      // "차이가 잘 드러나지 않았다"는 과제 통과율의 폭이 체크 통과율의 폭보다 좁을 때만,
+      // "대부분 손봐야 했다"는 과제를 가장 많이 통과한 모델도 절반을 못 넘겼을 때만 쓴다
+      function renderQualityWhy(P) {
+        const stats = P.models.map((m) => P.total(m));
+        const check = stats
+          .map((s) => pct(s.checks_passed, s.checks_total))
+          .filter(isNum);
+        const task = stats
+          .map((s) => pct(s.tasks_passed, s.tasks_total))
+          .filter(isNum);
+        if (check.length < 2 || task.length < 2) return;
+        const spread = (v) => Math.max(...v) - Math.min(...v);
+        const top = stats.find(
+          (s) => pct(s.tasks_passed, s.tasks_total) === Math.max(...task),
+        );
+        const best = `${fmtInt(top.tasks_total)}개 가운데 ${fmtInt(top.tasks_passed)}개(${fmtPct(Math.max(...task))})`;
+        const range = `${fmtPct(Math.min(...check))}에서 ${fmtPct(Math.max(...check))}까지`;
+        const low = Math.max(...task) < 50;
+        const rate = "체크 통과율";
+        const parts = [
+          low && spread(task) < spread(check)
+            ? `이번 측정에서는 과제를 가장 많이 통과한 모델도 ${best}에 그쳐 과제 통과율로는 모델 사이의 차이가 잘 드러나지 않았고, ${rate}은 ${range} 갈렸습니다.`
+            : `이번 측정에서 과제를 가장 많이 통과한 모델은 ${best}를 통과했고, ${rate}은 ${range} 나왔습니다.`,
+        ];
+        if (low)
+          parts.push(
+            "과제 통과가 적다는 점도 그대로 읽어야 합니다. 이 과제들은 경계 조건까지 맞아야 통과이므로, 로컬 모델이 낸 코드는 대부분 손봐야 쓸 수 있었다는 뜻입니다.",
+          );
+        byId("quality-why").textContent = ` ${parts.join(" ")}`;
+      }
+
+      // 과제 하나가 빌드에 실패하면 체크 통과율이 얼마나 빠지는지 과제 목록에서 계산해 적는다
+      function renderBuildDrop(P) {
+        const share = taskShare(P);
+        if (!share) return;
+        const text = ` 과제 하나가 통째로 빌드에 실패하면 체크 ${share.count}(약 ${share.pct})가 한꺼번에 빠집니다.`;
+        for (const box of document.querySelectorAll(".build-drop"))
+          box.textContent = text;
+      }
+
+      // 과제 하나의 체크 수와, 그것이 전체 체크에서 차지하는 비율 (예: 9~10개, 4%p)
+      function taskShare(P) {
+        const checks = P.tasks
+          .map((t) => t.total_checks)
+          .filter((n) => isNum(n) && n > 0);
+        if (!checks.length) return null;
+        const all = sum(checks);
+        const span = (a, b, unit) =>
+          a === b ? `${a}${unit}` : `${a}~${b}${unit}`;
+        const share = (n) => Math.round(pct(n, all));
+        const lo = Math.min(...checks);
+        const hi = Math.max(...checks);
+        return {
+          count: span(lo, hi, "개"),
+          pct: span(share(lo), share(hi), "%p"),
+        };
+      }
+
+      function renderLangTable(P) {
+        const table = byId("lang-table");
+        const head = document.createElement("tr");
+        head.append(th("모델"));
+        for (const lang of P.langs) head.append(th(LANGS[lang] ?? lang));
+        head.append(th("전체", "gs"));
+        table.tHead.append(head);
+        const body = table.tBodies[0];
+        const cell = (m, s, cls) => {
+          const td = el("td", cls);
+          if (!s.tasks_total) {
+            td.classList.add("none");
+            td.textContent = "—";
+            return td;
+          }
+          const box = el("div", "cellbar");
+          const track = el("span", "btrack");
+          const rate = pct(s.checks_passed, s.checks_total);
+          const bar = el("span", `bar ${seriesClass(m)}`);
+          bar.style.width = `${rate ?? 0}%`;
+          if (rate > 0) track.append(bar);
+          box.append(
+            track,
+            el("span", "num", fmtPct(rate)),
+            el(
+              "small",
+              null,
+              `${fmtFrac(s.checks_passed, s.checks_total)} · 과제 ${fmtFrac(s.tasks_passed, s.tasks_total)}`,
+            ),
+          );
+          td.append(box);
+          return td;
+        };
+        for (const m of P.models) {
+          const tr = document.createElement("tr");
+          tr.append(th(modelName(m), null, "row"));
+          for (const lang of P.langs) tr.append(cell(m, P.byLang(m, lang)));
+          tr.append(cell(m, P.total(m), "gs"));
+          body.append(tr);
+        }
+      }
+
+      function renderQualityTable(P) {
+        const table = byId("quality-table");
+        const top = document.createElement("tr");
+        const sub = document.createElement("tr");
+        const name = th("모델");
+        name.rowSpan = 2;
+        top.append(name);
+        const lint = [term("g-lint", "정적 검사 경고"), "num"];
+        const counts = () => [
+          [term("g-check", "체크 통과"), null],
+          [term("g-build", "빌드 성공"), null],
+          [term("g-pass", "과제 통과"), null],
+        ];
+        const sums = [["합계", [...counts(), lint]]];
+        const kinds = [
+          ["partial", "부분 통과"],
+          ["zero", "통과 0"],
+          ["build", "빌드 실패"],
+          ["unknown", "결과 없음"],
+        ];
+        // 실패 유형과 측정 중 표시는 데이터에 한 번이라도 나온 것만 열로 만든다.
+        // 이름을 모르는 표시가 오면 온 그대로 열 이름으로 쓴다
+        const rowsOf = (m) =>
+          P.tasks.map((t) => P.result(m, t)).filter(Boolean);
+        const flagsOf = (r) => (Array.isArray(r.flags) ? r.flags : []);
+        const all = P.models.flatMap(rowsOf);
+        const seen = new Set(all.flatMap(flagsOf));
+        const cols = [
+          ...kinds
+            .filter(([kind]) => all.some((r) => statusOf(r) === kind))
+            .map(([kind, label]) => [label, (r) => statusOf(r) === kind]),
+          ...[
+            ...Object.keys(FLAGS).filter((f) => seen.has(f)),
+            ...[...seen].filter((f) => !(f in FLAGS)),
+          ].map((f) => [FLAGS[f] ?? f, (r) => flagsOf(r).includes(f)]),
+        ];
+        sums.forEach(([label, heads], g) => {
+          const group = th(label, g ? "grp gs" : "grp", "colgroup");
+          group.colSpan = heads.length;
+          top.append(group);
+          heads.forEach(([text, cls], i) =>
+            sub.append(
+              th(text, [cls, g && !i ? "gs" : null].filter(Boolean).join(" ")),
+            ),
+          );
+        });
+        if (cols.length) {
+          const g2 = th(
+            "실패 유형과 측정 중 표시 (과제 수)",
+            "grp gs",
+            "colgroup",
+          );
+          g2.colSpan = cols.length;
+          top.append(g2);
+        }
+        cols.forEach(([label], i) =>
+          sub.append(th(label, i ? "num" : "num gs")),
+        );
+        table.tHead.append(top, sub);
+
+        const body = table.tBodies[0];
+        const zero = (n) => el("td", n ? "num" : "num none", fmtInt(n));
+        const frac = (a, b, cls) => {
+          const td = el("td", cls);
+          if (!isNum(a) || !isNum(b)) {
+            td.classList.add("none");
+            td.textContent = "—";
+            return td;
+          }
+          const mv = el("span", "mv");
+          mv.append(
+            el("span", "num", fmtFrac(a, b)),
+            el("small", null, fmtPct(pct(a, b))),
+          );
+          td.append(mv);
+          return td;
+        };
+        const three = (s, cls) => [
+          frac(s?.checks_passed, s?.checks_total, cls),
+          frac(s?.build_ok, s?.tasks_total),
+          frac(s?.tasks_passed, s?.tasks_total),
+        ];
+        for (const m of P.models) {
+          const rows = rowsOf(m);
+          const tr = document.createElement("tr");
+          tr.append(th(modelName(m), null, "row"), ...three(P.total(m)));
+          tr.append(el("td", "num", fmtInt(m.summary?.lint_warnings)));
+          cols.forEach(([, test], i) => {
+            const td = zero(rows.filter(test).length);
+            if (!i) td.classList.add("gs");
+            tr.append(td);
+          });
+          body.append(tr);
+        }
+      }
+
+      const taskTitle = (t) => String(t.title ?? t.id);
+      // 과제 디렉터리(지시문, 채점 스크립트, 정답)는 bench/tasks/<lang>/<dir_id>/ 에 있다
+      const TASKS_URL =
+        "https://github.com/ysoftman/test_code/tree/main/test_pages/local-coding-llm-comparison/bench/tasks";
+      const taskUrl = (t) =>
+        t.lang && t.dir_id
+          ? `${TASKS_URL}/${encodeURIComponent(t.lang)}/${encodeURIComponent(t.dir_id)}`
+          : null;
+      // link 를 주면 id 를 과제 디렉터리 링크로 만든다 (과제 목록 표에서만 쓴다)
+      function taskName(t, link = false) {
+        const name = el("span", "tname", taskTitle(t));
+        const id = el("small");
+        const url = link ? taskUrl(t) : null;
+        if (url) {
+          const a = el("a", null, String(t.id));
+          a.href = url;
+          id.append(a);
+        } else id.textContent = String(t.id);
+        name.append(id);
+        return name;
+      }
+
+      function renderGrid(P) {
+        const table = byId("grid");
+        table.style.minWidth = `${230 + P.models.length * 104}px`;
+        const cols = el("colgroup");
+        for (let i = 0; i <= P.models.length; i++) cols.append(el("col"));
+        table.prepend(cols);
+        const head = document.createElement("tr");
+        head.append(th("과제"));
+        // 칸이 좁아 색 칩을 이름과 같은 줄에 흘려 넣는다
+        const colTitle = (m) => {
+          const title = modelTitle(m);
+          title.prepend(el("i", `swatch ${seriesClass(m)}`));
+          return title;
+        };
+        for (const m of P.models) {
+          const h = th(colTitle(m));
+          h.append(el("small", null, modelSub(m)));
+          head.append(h);
+        }
+        table.tHead.append(head);
+        for (const lang of P.langs) {
+          const body = table.createTBody();
+          const gr = el("tr", "rg");
+          gr.append(th(LANGS[lang] ?? lang, null, "rowgroup"));
+          // 머리행을 되풀이하는 칸이라 보조 기술에는 숨긴다 (열 머리글은 thead 가 맡는다)
+          for (const m of P.models) {
+            const td = el("td");
+            td.setAttribute("aria-hidden", "true");
+            td.title = modelText(m);
+            td.append(colTitle(m));
+            gr.append(td);
+          }
+          body.append(gr);
+          for (const t of P.tasks.filter((x) => x.lang === lang)) {
+            const tr = document.createElement("tr");
+            tr.append(th(taskName(t), null, "row"));
+            for (const m of P.models) {
+              const r = P.result(m, t);
+              const st = statusOf(r);
+              const td = el("td", st);
+              if (st === "none") {
+                td.textContent = "—";
+                td.title = `${modelText(m)} · ${taskTitle(t)}: 측정하지 않음`;
+                tr.append(td);
+                continue;
+              }
+              const flags = (Array.isArray(r.flags) ? r.flags : []).map(
+                (f) => FLAGS[f] ?? f,
+              );
+              const counts = fmtFrac(r.passed, r.total);
+              // 빌드 실패, 결과 없음은 숫자 대신 이유를 적는다
+              const main =
+                st === "build"
+                  ? STATUS.build.word
+                  : st === "unknown"
+                    ? (flags.shift() ?? STATUS.unknown.word)
+                    : counts;
+              const box = el("span", "cell-state");
+              box.append(el("i", `swatch ${STATUS[st].chip}`), main);
+              td.append(box);
+              if (flags.length) td.append(el("small", null, flags.join(" · ")));
+              const detail = [
+                `${STATUS[st].word}, 체크 ${counts}`,
+                isNum(r.lint_warnings)
+                  ? `정적 검사 경고 ${r.lint_warnings}`
+                  : null,
+                isNum(r.gen_tokens)
+                  ? `생성 ${fmtInt(r.gen_tokens)}토큰${r.think_tokens > 0 ? ` (생각 ${fmtInt(r.think_tokens)})` : ""}`
+                  : null,
+                isNum(r.wall_s) ? fmtDur(r.wall_s) : null,
+                ...(Array.isArray(r.flags) ? r.flags : []).map(
+                  (f) => FLAGS[f] ?? f,
+                ),
+              ].filter(Boolean);
+              td.title = `${modelText(m)} · ${taskTitle(t)}: ${detail.join(", ")}`;
+              tr.append(td);
+            }
+            body.append(tr);
+          }
+        }
+      }
+
+      function renderTradeoff(P) {
+        const body = byId("tradeoff-table").tBodies[0];
+        const rowsOf = (m) =>
+          P.tasks.map((t) => P.result(m, t)).filter(Boolean);
+        for (const m of P.models) {
+          const s = P.total(m);
+          const tr = document.createElement("tr");
+          tr.append(
+            el("td", "letter", P.letter(m)),
+            th(modelName(m), null, "row"),
+            el("td", "num", fmtPct(pct(s.checks_passed, s.checks_total))),
+            el("td", "num", fmtDur(m.summary?.median_wall_s)),
+            el("td", "num", fmtDur(m.summary?.total_wall_s)),
+            el("td", "num", fmt1(m.summary?.median_gen_tps)),
+            el("td", "num", fmtInt(median(rowsOf(m).map((r) => r.gen_tokens)))),
+          );
+          body.append(tr);
+        }
+      }
+
+      const SVG = "http://www.w3.org/2000/svg";
+      function sv(tag, attrs, text) {
+        const e = document.createElementNS(SVG, tag);
+        for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+        if (text != null) e.textContent = text;
+        return e;
+      }
+      function niceStep(max, count) {
+        const raw = max / count;
+        const pow = 10 ** Math.floor(Math.log10(raw));
+        const f = raw / pow;
+        return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * pow;
+      }
+
+      // 가로 = 과제당 걸린 시간(중앙값), 세로 = 체크 통과율. 글자 크기를 지키려고 상자 폭에 맞춰 다시 그린다
+      function drawScatter(P) {
+        const box = byId("scatter");
+        const pts = P.models
+          .map((m) => {
+            const s = P.total(m);
+            return {
+              m,
+              x: m.summary?.median_wall_s,
+              y: pct(s.checks_passed, s.checks_total),
+            };
+          })
+          .filter((p) => isNum(p.x) && isNum(p.y));
+        if (!pts.length) {
+          box.replaceChildren(
+            el("p", "note", "과제당 걸린 시간이나 통과율 값이 없습니다."),
+          );
+          return;
+        }
+        const rateName = "체크 통과율";
+        const W = Math.floor(box.clientWidth);
+        const H = Math.floor(box.clientHeight);
+        if (W < 120 || H < 120) return;
+        const pad = { l: 44, r: 22, t: 34, b: 46 };
+        const iw = W - pad.l - pad.r;
+        const ih = H - pad.t - pad.b;
+        const far = Math.max(...pts.map((p) => p.x));
+        const step = niceStep(far > 0 ? far : 1, W < 560 ? 4 : 7);
+        const xmax = Math.max(step, Math.ceil(far / step - 1e-9) * step);
+        const X = (v) => pad.l + (v / xmax) * iw;
+        const Y = (v) => pad.t + (1 - v / 100) * ih;
+
+        const svg = sv("svg", {
+          viewBox: `0 0 ${W} ${H}`,
+          width: W,
+          height: H,
+          role: "img",
+          "aria-label": `과제당 걸린 시간과 ${rateName}. ${pts.map((p) => `${modelText(p.m)} ${fmtDur(p.x)}, ${fmtPct(p.y)}`).join("; ")}`,
+        });
+        for (let y = 0; y <= 100; y += 20) {
+          svg.append(
+            sv("line", {
+              class: y ? "gl" : "ax",
+              x1: pad.l,
+              x2: W - pad.r,
+              y1: Y(y),
+              y2: Y(y),
+            }),
+            sv(
+              "text",
+              { x: pad.l - 8, y: Y(y), dy: "0.32em", "text-anchor": "end" },
+              String(y),
+            ),
+          );
+        }
+        for (let i = 0; i * step <= xmax + 1e-9; i++) {
+          const x = i * step;
+          svg.append(
+            sv("line", {
+              class: i ? "gl" : "ax",
+              x1: X(x),
+              x2: X(x),
+              y1: pad.t,
+              y2: H - pad.b,
+            }),
+            sv(
+              "text",
+              { x: X(x), y: H - pad.b + 18, "text-anchor": "middle" },
+              fmtInt(x),
+            ),
+          );
+        }
+        svg.append(
+          sv("text", { class: "ttl", x: 0, y: 14 }, `${rateName} (%)`),
+          sv(
+            "text",
+            { class: "ttl", x: W - pad.r, y: H - 6, "text-anchor": "end" },
+            "과제당 걸린 시간, 중앙값 (초)",
+          ),
+        );
+
+        // 겹치는 점은 글자가 보이도록 가로로만 조금 벌린다
+        const R = 11;
+        const pos = pts.map((p) => ({ ...p, cx: X(p.x), cy: Y(p.y) }));
+        for (let pass = 0; pass < 12; pass++)
+          for (let i = 0; i < pos.length; i++)
+            for (let j = i + 1; j < pos.length; j++) {
+              const a = pos[i];
+              const b = pos[j];
+              const dy = Math.abs(a.cy - b.cy);
+              if (dy >= 2 * R) continue;
+              const need = Math.sqrt((2 * R) ** 2 - dy ** 2);
+              const dx = b.cx - a.cx;
+              if (Math.abs(dx) >= need) continue;
+              const push = (need - Math.abs(dx)) / 2;
+              const dir = dx >= 0 ? 1 : -1;
+              a.cx -= dir * push;
+              b.cx += dir * push;
+            }
+        for (const p of pos) {
+          const g = sv("g", {
+            class: `pt k-${seriesKey(p.m)}`,
+            transform: `translate(${p.cx.toFixed(1)} ${p.cy.toFixed(1)})`,
+          });
+          g.append(
+            sv(
+              "title",
+              {},
+              `${P.letter(p.m)} · ${modelText(p.m)}: 과제당 ${fmtDur(p.x)}, ${rateName} ${fmtPct(p.y)}`,
+            ),
+            sv("circle", { r: R }),
+            sv(
+              "text",
+              { dy: "0.35em", "text-anchor": "middle" },
+              P.letter(p.m),
+            ),
+          );
+          svg.append(g);
+        }
+        box.replaceChildren(svg);
+        const missing = P.models.filter((m) => !pts.some((p) => p.m === m));
+        byId("scatter-missing").textContent = missing.length
+          ? ` 값이 없어 그리지 못한 모델: ${missing.map((m) => modelText(m)).join(", ")}.`
+          : "";
+      }
+
+      function renderTasks(P) {
+        const problems = new Set(
+          P.tasks.filter((t) => t.common_id).map((t) => t.common_id),
+        ).size;
+        const kinds = Object.entries(KINDS)
+          .map(([kind, name]) => [
+            kind,
+            name,
+            P.tasks.filter((t) => t.kind === kind).length,
+          ])
+          .filter(([, , n]) => n > 0)
+          .map(
+            ([kind, name, n]) =>
+              `${name} 과제 ${n}개${kind === "common" && problems ? `(같은 문제 ${problems}가지)` : ""}`,
+          );
+        byId("task-count").textContent =
+          `과제는 모두 ${P.tasks.length}개이고 ${P.langs.length}개 언어에 걸쳐 있습니다.${kinds.length ? ` ${kinds.join(", ")}입니다.` : ""}${P.tasks.some(taskUrl) ? " 표의 과제 id를 누르면 지시문과 채점 스크립트가 있는 디렉터리로 갑니다." : ""}`;
+        const table = byId("task-table");
+        for (const lang of P.langs) {
+          const body = table.createTBody();
+          const gr = el("tr", "rg");
+          const gh = th(LANGS[lang] ?? lang, null, "rowgroup");
+          gh.colSpan = 6;
+          gr.append(gh);
+          body.append(gr);
+          for (const t of P.tasks.filter((x) => x.lang === lang)) {
+            const done = P.models.map((m) => P.result(m, t)).filter(Boolean);
+            const passed = done.filter((r) => statusOf(r) === "pass").length;
+            const solved = el(
+              "td",
+              "num",
+              done.length ? fmtFrac(passed, done.length) : "—",
+            );
+            // 어느 모델도 빌드하지 못한 과제는 그 사실을 칸에 적는다
+            if (done.length > 1 && done.every((r) => r.build === "fail"))
+              solved.append(el("small", null, "모두 빌드 실패"));
+            const tr = document.createElement("tr");
+            tr.append(
+              th(taskName(t, true), null, "row"),
+              el("td", "sum", t.summary ?? ""),
+              el("td", null, KINDS[t.kind] ?? t.kind ?? "—"),
+              el("td", null, DIFFICULTY[t.difficulty] ?? t.difficulty ?? "—"),
+              el("td", "num", fmtInt(t.total_checks)),
+            );
+            tr.append(solved);
+            body.append(tr);
+          }
+        }
+      }
+
+      function renderMethod(P) {
+        const add = (box, label, value) => {
+          if (value == null || value === "") return;
+          const item = el("div");
+          item.append(el("dt", null, label), el("dd", null, String(value)));
+          box.append(item);
+        };
+        const machine = byId("env-machine");
+        add(machine, "측정 일시", fmtDate(P.generatedAt));
+        add(machine, "머신", P.env.machine);
+        if (isNum(P.env.ram_gb)) add(machine, "메모리", `${P.env.ram_gb} GB`);
+        add(machine, "OS", P.env.os);
+        const power = P.env.power_source;
+        if (power != null && power !== "")
+          add(
+            machine,
+            "전원",
+            POWER[String(power).toLowerCase()] ?? String(power),
+          );
+        add(machine, "Ollama", P.env.ollama);
+        add(machine, "mlx-lm", P.env.mlx_lm);
+        add(machine, "mlx", P.env.mlx);
+        // 기준선을 부른 Claude Code 의 버전 (기준선이 있을 때만 results.json 에 있다)
+        add(machine, "Claude Code", P.env.claude_code);
+        if (!machine.children.length)
+          add(machine, "측정 환경", "results.json 에 정보가 없습니다.");
+        const tools = byId("env-tools");
+        for (const [key, version] of Object.entries(P.env.toolchains ?? {}))
+          add(tools, TOOLCHAINS[key] ?? key, version);
+        tools.hidden = !tools.children.length;
+        const settings = byId("env-settings");
+        const s = P.settings;
+        if (isNum(s.temperature)) add(settings, "temperature", s.temperature);
+        if (isNum(s.seed)) add(settings, "seed", s.seed);
+        if (isNum(s.num_ctx))
+          add(
+            settings,
+            "Ollama 컨텍스트 길이 (num_ctx)",
+            `${fmtInt(s.num_ctx)} 토큰`,
+          );
+        // 그 밖의 설정은 이름과 값을 그대로 보여 준다. 묶음(예: ollama_options)은 런타임 이름을 앞에 붙여 펼친다
+        // default_max_tokens 는 아래 "최대 생성 토큰"(모델마다 실제로 준 값)과 겹쳐 뺀다
+        const shown = [
+          "temperature",
+          "seed",
+          "num_ctx",
+          "default_max_tokens",
+          "system_prompt",
+          "prompt_suffix",
+        ];
+        const plain = (v) => (typeof v === "object" ? JSON.stringify(v) : v);
+        for (const [key, value] of Object.entries(s)) {
+          if (shown.includes(key) || value == null) continue;
+          if (typeof value !== "object" || Array.isArray(value)) {
+            const [label, fmt] = SETTINGS[key] ?? [key, plain];
+            add(settings, label, fmt(value));
+            continue;
+          }
+          const group = key.replace(/_options$/, "");
+          for (const [name, v] of Object.entries(value))
+            if (v != null)
+              add(settings, `${BACKENDS[group] ?? group} ${name}`, plain(v));
+        }
+        const limits = [
+          ...new Set(P.models.map((m) => m.max_tokens).filter(isNum)),
+        ].sort((a, b) => a - b);
+        if (limits.length)
+          add(
+            settings,
+            "최대 생성 토큰",
+            `${limits.map(fmtInt).join(" 또는 ")} 토큰`,
+          );
+        settings.hidden = !settings.children.length;
+        byId("seed-value").textContent = isNum(s.seed) ? `(${s.seed})` : "";
+        byId("speed-greedy").hidden =
+          s.speed_sampling !== "greedy" &&
+          !P.models.some((m) => m.speed?.sampling === "greedy");
+        // 속도 측정 중 간섭이 감지된 항목
+        const flagged = P.models
+          .filter((m) => Array.isArray(m.speed?.flags) && m.speed.flags.length)
+          .map(
+            (m) =>
+              `${modelText(m)}: ${m.speed.flags.map((f) => FLAGS[f] ?? f).join(", ")}`,
+          );
+        const note = byId("speed-flags");
+        note.hidden = !flagged.length;
+        if (flagged.length)
+          note.textContent = `속도 측정 중 표시가 남은 항목은 다음과 같습니다. ${flagged.join("; ")}. 이 항목의 속도 수치는 참고로만 보세요.`;
+        byId("system-prompt").textContent =
+          s.system_prompt ?? "results.json 에 정보가 없습니다.";
+        byId("prompt-suffix").textContent =
+          s.prompt_suffix ?? "results.json 에 정보가 없습니다.";
+      }
+
+      // 참고 기준선(클라우드 모델)이 있을 때만 보이는 글과 칸을 켜고, 이름과 방법 절의 수치를 데이터에서 채운다.
+      // 다른 그리기 함수보다 먼저 부른다
+      function renderBase(P) {
+        const m = P.baseline;
+        for (const e of document.querySelectorAll(".base-only")) e.hidden = !m;
+        if (!m) return;
+        const fill = (key, text) => {
+          for (const e of document.querySelectorAll(`[data-base="${key}"]`))
+            e.textContent = text ?? "";
+        };
+        fill("name", modelLabel(m));
+        fill("effort", m.effort ? `, effort ${m.effort}` : "");
+
+        // 기준선이 받은 입력과 생각에 쓴 토큰. 머리말이 붙은 입력 토큰의 범위, 생각 토큰을 쓴 과제 수,
+        // 출력 토큰(생각 포함) 가운데 생각의 비율, 과제당 생각 토큰의 중앙값(생각하지 않은 과제는 0으로 센다)
+        const rows = P.tasks.map((t) => P.result(m, t)).filter(Boolean);
+        const input = rows.map((r) => r.prompt_tokens).filter(isNum);
+        if (input.length)
+          byId("base-input").textContent =
+            ` 그래서 기준선이 받은 입력은 과제당 ${fmtRange(input)}토큰이었습니다.`;
+        const counted = rows.filter((r) => isNum(r.think_tokens));
+        const thought = counted.filter((r) => r.think_tokens > 0).length;
+        if (thought) {
+          const share = pct(
+            sum(counted.map((r) => r.think_tokens)),
+            sum(counted.map((r) => r.gen_tokens)),
+          );
+          const effort = m.effort ? `(effort ${m.effort})` : "";
+          byId("base-think").textContent =
+            `기준선${effort}은 과제 ${fmtInt(counted.length)}개 가운데 ${fmtInt(thought)}개에서 생각(thinking) 토큰을 썼습니다(출력 토큰의 ${fmtPct(share)}, 과제당 중앙값 ${fmtInt(median(counted.map((r) => r.think_tokens)))}토큰).`;
+        }
+      }
+
+      // 값 범위를 "작은값~큰값"으로 적는다 (양끝이 같으면 하나만)
+      function fmtRange(values) {
+        const lo = Math.min(...values);
+        const hi = Math.max(...values);
+        return lo === hi ? fmtInt(lo) : `${fmtInt(lo)}~${fmtInt(hi)}`;
+      }
+
+      // 참고 기준선(클라우드 모델)의 결과. 로컬 모델과 섞지 않고 따로 한 줄로 보여 준다
+      function renderBaseline(P) {
+        const m = P.baseline;
+        if (!m) return;
+        const s = P.total(m);
+        const pair = (main, small) => {
+          const td = el("td");
+          const mv = el("span", "mv");
+          mv.append(el("span", "num", main), el("small", null, small));
+          td.append(mv);
+          return td;
+        };
+        const share = (a, b) => pair(fmtFrac(a, b), fmtPct(pct(a, b)));
+        const walls = P.tasks.map((t) => P.result(m, t)?.wall_s).filter(isNum);
+        const tr = document.createElement("tr");
+        tr.append(
+          th(modelName(m), null, "row"),
+          pair(
+            fmtPct(pct(s.checks_passed, s.checks_total)),
+            `체크 ${fmtFrac(s.checks_passed, s.checks_total)}`,
+          ),
+          share(s.tasks_passed, s.tasks_total),
+          share(s.build_ok, s.tasks_total),
+          el("td", "num", fmtDur(m.summary?.median_wall_s ?? median(walls))),
+          el(
+            "td",
+            "num",
+            fmtDur(
+              m.summary?.total_wall_s ?? (walls.length ? sum(walls) : null),
+            ),
+          ),
+        );
+        byId("baseline-table").tBodies[0].append(tr);
+      }
+
+      // 제외한 모델과 측정 중 특이사항의 문장 가운데 데이터로 채우는 부분
+      function renderNotes(P) {
+        const flagsOf = (r) => (Array.isArray(r?.flags) ? r.flags : []);
+
+        // 속도 측정의 반복 횟수가 모든 모델에서 같으면 문장에 적는다
+        const trials = new Set(
+          P.models
+            .flatMap((m) => [m.speed?.short?.trials, m.speed?.long?.trials])
+            .filter(isNum),
+        );
+        if (trials.size === 1)
+          byId("speed-trials").textContent = `${[...trials][0]}회 반복하고`;
+
+        // 간섭 감지 표시가 남은 과제 수 (원인은 과제별로 가르지 않고 표시만 센다)
+        const hits = P.models
+          .map(
+            (m) =>
+              P.tasks.filter((t) =>
+                flagsOf(P.result(m, t)).includes("contended"),
+              ).length,
+          )
+          .filter((n) => n > 0);
+        byId("contended-count").textContent = hits.length
+          ? ` 이번 결과에서 이 표시가 남은 과제는 모델 ${hits.length}개에 걸쳐 ${sum(hits)}개입니다.`
+          : " 이번 결과에는 이 표시가 남은 과제가 없습니다.";
+
+        // Ollama nvfp4 파일 가운데 최대 메모리가 파일 크기보다 큰 것의 수 (같은 파일은 한 번만 센다)
+        const files = new Map();
+        for (const m of P.models)
+          if (
+            m.backend === "ollama" &&
+            /nvfp4/i.test(String(m.quant)) &&
+            isNum(m.size_gb) &&
+            isNum(m.speed?.peak_mem_gb) &&
+            !files.has(m.model)
+          )
+            files.set(m.model, m.speed.peak_mem_gb > m.size_gb);
+        const over = [...files.values()].filter(Boolean).length;
+        if (files.size > 1)
+          byId("nvfp4-mem").textContent =
+            over === files.size
+              ? `${files.size}개 모두 파일 크기보다 메모리를 더 썼고`
+              : `${files.size}개 가운데 ${over}개가 파일 크기보다 메모리를 더 썼고`;
+
+        // 같은 이름의 모델을 두 런타임으로 잰 항목
+        const byLabel = new Map();
+        for (const m of P.models)
+          byLabel.set(m.label, [...(byLabel.get(m.label) ?? []), m]);
+        const twice = [...byLabel.entries()].filter(
+          ([label, ms]) => label && new Set(ms.map((m) => m.backend)).size > 1,
+        );
+        byId("runtime-pairs").hidden = !twice.length;
+        byId("runtime-pairs-names").textContent = twice
+          .map(([label]) => label)
+          .join(", ");
+        byId("runtime-pairs-quants").textContent = [
+          ...new Set(
+            twice.flatMap(([, ms]) => ms.map((m) => m.quant)).filter(Boolean),
+          ),
+        ].join(", ");
+
+        // 답이 잘리는 한도
+        const cap = [
+          ...new Set(P.models.map((m) => m.max_tokens).filter(isNum)),
+        ]
+          .sort((a, b) => a - b)
+          .map(fmtInt)
+          .join(" 또는 ");
+        if (cap) byId("trunc-limit").textContent = `한도는 ${cap}토큰입니다.`;
+
+        // 속도 측정값(짧은 프롬프트)이 과제 풀이 중 생성 속도보다 낮게 나온 항목
+        const lower = P.models.filter(
+          (m) =>
+            isNum(m.speed?.short?.gen_tps) &&
+            isNum(m.summary?.median_gen_tps) &&
+            m.speed.short.gen_tps < m.summary.median_gen_tps,
+        );
+        byId("speed-lower").hidden = !lower.length;
+        if (lower.length) {
+          const kinds = [...new Set(lower.map(modelSub))];
+          const one = kinds.length === 1;
+          const list = lower
+            .map(
+              (m) =>
+                `${modelLabel(m)}${one ? "" : `(${backendName(m)})`} ${fmt1(m.speed.short.gen_tps)} 대 ${fmt1(m.summary.median_gen_tps)} tok/s`,
+            )
+            .join(", ");
+          byId("speed-lower-list").textContent =
+            `${lower.length}개입니다(${list}).${one ? ` 모두 ${kinds[0]} 항목입니다.` : ""}`;
+        }
+
+        // 스왑이 늘어난 모델: 이름과 메모리는 데이터에서 읽는다 (스왑 수치는 results.json 에 없는 과제별 기록이다)
+        const swap = byId("swap-note");
+        const heavy = P.models.find((m) => m.key === swap.dataset.model);
+        swap.hidden = !isNum(heavy?.speed?.peak_mem_gb);
+        if (!swap.hidden) {
+          byId("swap-name").textContent =
+            `${modelLabel(heavy)}(${backendName(heavy)})`;
+          byId("swap-mem").textContent = `${fmt1(heavy.speed.peak_mem_gb)}GB`;
+        }
+
+        // 다시 잰 모델: 이름과 과제별 생성 속도의 범위는 데이터에서 읽는다 (다시 잰 수치는 results.json 에 없는 재측정 기록이다)
+        const rerun = byId("rerun-note");
+        const again = P.models.find((m) => m.key === rerun.dataset.model);
+        const speeds = again
+          ? P.tasks.map((t) => P.result(again, t)?.gen_tps).filter(isNum)
+          : [];
+        rerun.hidden = speeds.length < 2;
+        if (!rerun.hidden) {
+          byId("rerun-name").textContent =
+            `${modelLabel(again)}(${backendName(again)})`;
+          byId("rerun-range").textContent =
+            `${Math.round(Math.min(...speeds))}~${Math.round(Math.max(...speeds))}`;
+        }
+
+        // 어느 모델도 빌드하지 못한 과제
+        const dead = P.tasks
+          .map((t) => ({
+            t,
+            done: P.models.map((m) => P.result(m, t)).filter(Boolean),
+          }))
+          .filter(
+            ({ done }) =>
+              done.length > 1 && done.every((r) => r.build === "fail"),
+          );
+        byId("allfail-note").hidden = !dead.length;
+        if (dead.length) {
+          const list = byId("allfail-list");
+          dead.forEach(({ t }, i) => {
+            if (i) list.append(i === dead.length - 1 ? "와 " : ", ");
+            list.append(el("code", null, String(t.id)));
+          });
+          byId("allfail-n").textContent = fmtInt(
+            Math.max(...dead.map(({ done }) => done.length)),
+          );
+        }
+      }
+
+      // 모델별 샘플링 값: 항목마다 한 줄. 정해 둔 열에 없는 키도 0 이 아닌 값이 있으면 열로 덧붙인다
+      function renderSampling(P) {
+        const of = (m) =>
+          m.sampling && typeof m.sampling === "object" ? m.sampling : null;
+        if (!P.models.some(of)) {
+          byId("sampling-block").hidden = true;
+          return;
+        }
+        const cols = Object.keys(SAMPLING_COLS);
+        for (const m of P.models)
+          for (const [key, value] of Object.entries(of(m) ?? {}))
+            if (!cols.includes(key) && value != null && value !== 0)
+              cols.push(key);
+        const table = byId("sampling-table");
+        const head = document.createElement("tr");
+        head.append(th("모델"));
+        for (const key of cols)
+          head.append(
+            th(SAMPLING_COLS[key] ? term(SAMPLING_COLS[key], key) : key, "num"),
+          );
+        head.append(th("근거"));
+        table.tHead.append(head);
+        for (const m of P.models) {
+          const tr = document.createElement("tr");
+          tr.append(th(modelName(m), null, "row"));
+          for (const key of cols) {
+            const value = of(m)?.[key];
+            const td = el("td", "num", value == null ? "—" : String(value));
+            if (value == null) td.classList.add("none");
+            tr.append(td);
+          }
+          const src = el("td", "src");
+          src.append(extLink(m.sampling_source, m.sampling_source_url));
+          tr.append(src);
+          table.tBodies[0].append(tr);
+        }
+      }
+
+      // 용어 설명의 실행 엔진 항목에 이번 측정에서 표시된 값을 덧붙인다.
+      // mlx-lm 항목은 하니스가 늘 같은 값을 적으므로 빼고, 같은 파일은 한 번만 센다
+      function renderRunners(P) {
+        const groups = new Map();
+        for (const m of P.models) {
+          if (m.backend === "mlx" || m.runner == null || m.runner === "")
+            continue;
+          const id = `${modelSub(m)}\n${m.runner}`;
+          if (!groups.has(id))
+            groups.set(id, {
+              sub: modelSub(m),
+              runner: String(m.runner),
+              files: new Set(),
+            });
+          groups.get(id).files.add(m.model ?? m.key);
+        }
+        if (!groups.size) return;
+        const box = byId("runner-summary");
+        box.append(" 이번 측정에서 ");
+        [...groups.values()].forEach((g, i) => {
+          if (i) box.append(", ");
+          box.append(
+            `${g.sub} 모델 ${g.files.size}개는 `,
+            el("code", null, g.runner),
+          );
+        });
+        box.append(" 값으로 표시됐습니다.");
+      }
+
+      // 격자가 화면에 다 들어올 때만 스크롤 상자를 풀어 머리행을 화면 위에 붙인다
+      function fit() {
+        for (const box of document.querySelectorAll(".scroll[data-free]")) {
+          const need = parseFloat(box.querySelector("table").style.minWidth);
+          box.classList.toggle("free", need > 0 && box.clientWidth >= need);
+        }
+      }
+
+      function render(data) {
+        const P = prepare(data);
+        renderBase(P);
+        renderMeta(P);
+        renderRank(P);
+        for (const id of [
+          "legend-models",
+          "legend-speed",
+          "legend-quality",
+          "legend-scatter",
+        ])
+          renderLegend(P, id);
+        renderModels(P);
+        renderSources(P);
+        renderSpeed(P);
+        renderSpeedTable(P);
+        renderQuality(P);
+        renderBaseline(P);
+        renderQualityWhy(P);
+        renderBuildDrop(P);
+        renderLangTable(P);
+        renderQualityTable(P);
+        renderGrid(P);
+        renderVerdict(P);
+        renderTradeoff(P);
+        renderTasks(P);
+        renderMethod(P);
+        renderNotes(P);
+        renderSampling(P);
+        renderRunners(P);
+        byId("data-status").hidden = true;
+        byId("main").classList.remove("nodata");
+        // 폭을 재야 하는 것들은 감춘 자리가 보인 뒤에 그린다.
+        // 그리면서 본문 높이가 바뀌므로, 크기 관찰 도중이 아니라 다음 프레임에 그린다
+        new ResizeObserver(() =>
+          requestAnimationFrame(() => drawScatter(P)),
+        ).observe(byId("scatter"));
+        fit();
+        addEventListener("resize", () => requestAnimationFrame(fit));
+        // 데이터를 그리면서 본문이 길어지므로, 주소에 절 위치(#quality 등)가 있으면 그 자리로 다시 맞춘다
+        const target = location.hash ? byId(location.hash.slice(1)) : null;
+        if (target?.getClientRects().length)
+          target.scrollIntoView({ behavior: "instant" });
+      }
+
+      function fail(message) {
+        const status = byId("data-status");
+        status.hidden = false;
+        status.textContent = message;
+      }
+
+      fetch("./results.json")
+        .then((r) => {
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          return r.json();
+        })
+        .then(
+          (data) => {
+            try {
+              render(data);
+            } catch (err) {
+              fail(
+                `results.json 에 표시할 결과가 없거나 형식이 예상과 달라 결과를 표시하지 못했습니다 (${err.message}). 측정을 마친 뒤 python3 bench/run.py aggregate 로 다시 생성해 주세요.`,
+              );
+            }
+          },
+          (err) =>
+            fail(
+              `results.json 을 불러오거나 해석하지 못했습니다 (${err.message}). 아직 측정 전이거나, 파일을 직접 연 경우입니다. 정적 서버로 열거나 python3 bench/run.py aggregate 로 결과를 생성해 주세요.`,
+            ),
+        );
+    </script>
+  </body>
+</html>

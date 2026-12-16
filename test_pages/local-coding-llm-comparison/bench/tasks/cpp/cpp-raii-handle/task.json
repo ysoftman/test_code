@@ -1,0 +1,12 @@
+{
+  "id": "cpp-raii-handle",
+  "lang": "cpp",
+  "kind": "idiom",
+  "common_id": null,
+  "title": "복사와 이동이 되는 RAII 핸들",
+  "summary": "외부 핸들을 소유하는 클래스의 rule of five 를 강한 예외 보장, 자기 대입, 이동 후 상태까지 맞게 구현",
+  "difficulty": "medium",
+  "solution_file": "solution.cpp",
+  "total_checks": 10,
+  "timeout_s": 120
+}

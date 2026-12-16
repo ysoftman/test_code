@@ -1,0 +1,12 @@
+{
+  "id": "common-grid-path",
+  "lang": "rust",
+  "kind": "common",
+  "common_id": "grid-path",
+  "title": "가중치 격자 최소 비용 경로",
+  "summary": "벽, 칸별 진입 비용, 짝지은 순간이동 칸이 있는 격자에서 최소 비용과 그 비용으로 가는 최소 이동 횟수를 구하는 프로그램",
+  "difficulty": "hard",
+  "solution_file": "solution.rs",
+  "total_checks": 10,
+  "timeout_s": 180
+}

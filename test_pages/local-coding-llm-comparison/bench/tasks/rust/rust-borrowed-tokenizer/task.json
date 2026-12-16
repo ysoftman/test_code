@@ -1,0 +1,12 @@
+{
+  "id": "rust-borrowed-tokenizer",
+  "lang": "rust",
+  "kind": "idiom",
+  "common_id": null,
+  "title": "입력을 빌리는 토크나이저",
+  "summary": "입력 &str 을 복사하지 않고 슬라이스로 토큰을 내는 수명 매개변수 Iterator 를 구현한다",
+  "difficulty": "medium",
+  "solution_file": "solution.rs",
+  "total_checks": 10,
+  "timeout_s": 120
+}

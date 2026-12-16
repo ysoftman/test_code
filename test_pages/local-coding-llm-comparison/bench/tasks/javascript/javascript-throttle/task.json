@@ -1,0 +1,12 @@
+{
+  "id": "javascript-throttle",
+  "lang": "javascript",
+  "kind": "idiom",
+  "common_id": null,
+  "title": "선행·후행 호출을 다루는 throttle",
+  "summary": "고정 길이 창마다 선행·후행 호출을 한 번씩만 넘기고 cancel 과 flush 를 지원하는 throttle",
+  "difficulty": "medium",
+  "solution_file": "solution.mjs",
+  "total_checks": 10,
+  "timeout_s": 120
+}

@@ -1,0 +1,12 @@
+{
+  "id": "javascript-deep-equal",
+  "lang": "javascript",
+  "kind": "idiom",
+  "common_id": null,
+  "title": "순환 참조를 견디는 깊은 비교",
+  "summary": "프로토타입, Date/RegExp/Map/Set, 심벌 키, 순환 참조와 공유 참조를 구분하는 deepEqual",
+  "difficulty": "medium",
+  "solution_file": "solution.mjs",
+  "total_checks": 10,
+  "timeout_s": 120
+}

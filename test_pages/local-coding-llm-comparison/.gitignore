@@ -1,0 +1,5 @@
+bench/raw/
+# 모델별 중간 결과. 페이지가 읽는 것은 aggregate 가 만든 results.json 이다
+bench/results/
+# 생각 모드 켬 시범 측정처럼 results.json 에서 뺀 원본 보관
+bench/archive/

@@ -1,0 +1,12 @@
+{
+  "id": "go-config-parser",
+  "lang": "go",
+  "kind": "idiom",
+  "common_id": null,
+  "title": "줄 번호를 알려주는 설정 파서",
+  "summary": "줄 번호를 담은 오류 타입을 돌려주고 errors.Is 와 errors.As 로 원인을 구분할 수 있게 오류를 감싸는 INI 형식 파서",
+  "difficulty": "medium",
+  "solution_file": "solution.go",
+  "total_checks": 10,
+  "timeout_s": 120
+}

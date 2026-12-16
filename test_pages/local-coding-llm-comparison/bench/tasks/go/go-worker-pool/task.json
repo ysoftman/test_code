@@ -1,0 +1,12 @@
+{
+  "id": "go-worker-pool",
+  "lang": "go",
+  "kind": "idiom",
+  "common_id": null,
+  "title": "취소할 수 있는 워커 풀",
+  "summary": "동시 실행 수를 제한하고 입력 순서대로 결과를 돌려주며, 첫 오류나 context 취소에서 남은 작업을 건너뛰는 제네릭 Map 함수",
+  "difficulty": "hard",
+  "solution_file": "solution.go",
+  "total_checks": 9,
+  "timeout_s": 120
+}

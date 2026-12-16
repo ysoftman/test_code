@@ -1,0 +1,12 @@
+{
+  "id": "python-async-retry-pool",
+  "lang": "python",
+  "kind": "idiom",
+  "common_id": null,
+  "title": "재시도하는 asyncio 실행기",
+  "summary": "동시 실행 수를 제한하고 지수 백오프로 재시도하며, 실패나 취소 때 실행 중인 작업을 정리하는 asyncio 실행기",
+  "difficulty": "hard",
+  "solution_file": "solution.py",
+  "total_checks": 10,
+  "timeout_s": 120
+}

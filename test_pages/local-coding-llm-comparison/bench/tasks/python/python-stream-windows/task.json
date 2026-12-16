@@ -1,0 +1,12 @@
+{
+  "id": "python-stream-windows",
+  "lang": "python",
+  "kind": "idiom",
+  "common_id": null,
+  "title": "지연 병합과 구간 묶기 제너레이터",
+  "summary": "정렬된 이벤트 스트림을 지연 병합하고 고정 길이 구간으로 묶는 제너레이터를, 무한 입력에서도 한 항목 넘게 미리 읽지 않도록 구현",
+  "difficulty": "medium",
+  "solution_file": "solution.py",
+  "total_checks": 10,
+  "timeout_s": 120
+}

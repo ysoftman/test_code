@@ -1,0 +1,12 @@
+{
+  "id": "rust-lru-cache",
+  "lang": "rust",
+  "kind": "idiom",
+  "common_id": null,
+  "title": "unsafe 없는 LRU 캐시",
+  "summary": "unsafe 없이 HashMap 과 인덱스 연결 리스트로 모든 연산이 O(1) 인 제네릭 LRU 캐시를 구현한다",
+  "difficulty": "hard",
+  "solution_file": "solution.rs",
+  "total_checks": 10,
+  "timeout_s": 120
+}

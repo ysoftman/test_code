@@ -1,0 +1,12 @@
+{
+  "id": "javascript-map-limit",
+  "lang": "javascript",
+  "kind": "idiom",
+  "common_id": null,
+  "title": "동시 실행 수를 제한하는 비동기 map",
+  "summary": "결과 순서를 지키며 동시 실행 수를 제한하고, 첫 오류나 AbortSignal 에서 곧바로 거부하며 새 작업을 시작하지 않는 mapLimit",
+  "difficulty": "hard",
+  "solution_file": "solution.mjs",
+  "total_checks": 10,
+  "timeout_s": 120
+}

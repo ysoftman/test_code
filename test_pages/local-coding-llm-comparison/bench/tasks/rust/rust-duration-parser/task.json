@@ -1,0 +1,12 @@
+{
+  "id": "rust-duration-parser",
+  "lang": "rust",
+  "kind": "idiom",
+  "common_id": null,
+  "title": "오류 타입을 갖춘 기간 파서",
+  "summary": "1h30m 같은 기간 표기를 FromStr 로 읽고 Display 로 쓰며 실패 원인을 오류 enum 과 Error 트레이트로 전한다",
+  "difficulty": "medium",
+  "solution_file": "solution.rs",
+  "total_checks": 10,
+  "timeout_s": 120
+}

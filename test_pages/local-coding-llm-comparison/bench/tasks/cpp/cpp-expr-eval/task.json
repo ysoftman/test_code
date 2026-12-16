@@ -1,0 +1,12 @@
+{
+  "id": "cpp-expr-eval",
+  "lang": "cpp",
+  "kind": "idiom",
+  "common_id": null,
+  "title": "오류 위치를 돌려주는 수식 계산기",
+  "summary": "string_view 입력을 재귀 하강으로 계산해 값 또는 오류 종류와 위치를 variant 로 돌려주고, 변수는 optional 을 돌려주는 콜백으로 찾는다",
+  "difficulty": "hard",
+  "solution_file": "solution.cpp",
+  "total_checks": 10,
+  "timeout_s": 120
+}

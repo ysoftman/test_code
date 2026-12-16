@@ -1,0 +1,12 @@
+{
+  "id": "python-decimal-settlement",
+  "lang": "python",
+  "kind": "idiom",
+  "common_id": null,
+  "title": "Decimal 로 하는 공동 비용 정산",
+  "summary": "Decimal 로 금액을 센트까지 정확히 나누고, 불변 dataclass 와 이름순 동률 규칙에 따라 송금 목록을 만드는 정산 계산",
+  "difficulty": "medium",
+  "solution_file": "solution.py",
+  "total_checks": 10,
+  "timeout_s": 120
+}
