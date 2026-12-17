@@ -103,11 +103,16 @@ def parse(*argv: str):
 
 
 # steps/guidance default per model (the turbo model is distilled: 9 steps, no
-# CFG), and an explicit value always wins
+# CFG), and an explicit value always wins. Z-Image-Turbo is the default model
 args = parse()
-assert (args.kind, args.steps, args.guidance) == ("lumina2", 50, 4.0)
-args = parse("--model", "z-image-turbo")
-assert (args.model, args.steps, args.guidance) == ("Tongyi-MAI/Z-Image-Turbo", 9, 0.0)
+assert (args.kind, args.model) == ("z-image-turbo", "Tongyi-MAI/Z-Image-Turbo")
+assert (args.steps, args.guidance) == (9, 0.0)
+args = parse("--model", "lumina2")
+assert (args.model, args.steps, args.guidance) == (
+    "Alpha-VLLM/Lumina-Image-2.0",
+    50,
+    4.0,
+)
 args = parse("--model", "z-image-turbo", "--steps", "4", "--guidance", "1.5")
 assert (args.steps, args.guidance) == (4, 1.5)
 
@@ -130,7 +135,7 @@ for kind, repo, steps, guidance in (
 # parse_args reads sys.argv only when it is given no argv
 sys.argv = ["generate_image.py", "--model", "z-image", "--steps", "28"]
 assert (parse_args().model, parse_args().steps) == ("z-image", 28)
-assert parse_args([]).model == "lumina2"
+assert parse_args([]).model == "z-image-turbo"
 
 # FLUX 3 Klein has no guidance input, so an explicit --guidance is called out
 buf = io.StringIO()
@@ -150,7 +155,7 @@ assert kw == {
     "num_inference_steps": 9,
     "guidance_scale": 0.0,
 }
-kw = build_pipe_kwargs(parse("--system-prompt", "be nice"), "a cat")
+kw = build_pipe_kwargs(parse("--model", "lumina2", "--system-prompt", "be nice"), "a")
 assert kw["system_prompt"] == "be nice" and kw["cfg_trunc_ratio"] == 0.25
 assert kw["negative_prompt"] == "" and kw["cfg_normalization"] is True
 assert (kw["num_inference_steps"], kw["guidance_scale"]) == (50, 4.0)

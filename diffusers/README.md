@@ -1,13 +1,14 @@
 # Diffusers 이미지 생성 예시 (Lumina-Image-2.0 / Z-Image / FLUX klein)
 
 [Hugging Face Diffusers](https://github.com/huggingface/diffusers) 로 텍스트 프롬프트에서
-이미지를 만드는 스크립트입니다. 모델은 `--model` 옵션으로 고릅니다. 이 맥에서 결과가
+이미지를 만드는 스크립트입니다. 모델은 `--model` 옵션으로 고르고, 주지 않으면
+Z-Image-Turbo 를 씁니다. 이 맥에서 결과가
 가장 좋았던 Qwen-Image-2.1-Turbo 는 diffusers 가 아니라 mflux 로 돌립니다(아래
 "Qwen-Image-2.1-Turbo (mflux)" 참고).
 
 ## 모델
 
-| 항목 | `lumina2` (기본) | `z-image-turbo` | Qwen-Image-2.1-Turbo (mflux) |
+| 항목 | `lumina2` | `z-image-turbo` (기본) | Qwen-Image-2.1-Turbo (mflux) |
 | --- | --- | --- | --- |
 | Hub repo | [Alpha-VLLM/Lumina-Image-2.0](https://huggingface.co/Alpha-VLLM/Lumina-Image-2.0) | [Tongyi-MAI/Z-Image-Turbo](https://huggingface.co/Tongyi-MAI/Z-Image-Turbo) | [OsaurusAI/Qwen-Image-2.1-Turbo-mflux-4bit](https://huggingface.co/OsaurusAI/Qwen-Image-2.1-Turbo-mflux-4bit) (4-bit MLX 팩) |
 | 트랜스포머 크기 | 약 2.6B | 약 6.2B (적은 스텝용 증류 모델) | 약 7.1B (텍스트 인코더 Qwen3-VL 약 8.8B) |
@@ -98,11 +99,11 @@ Cool overcast light from a large window on her right wraps softly around her fac
 leaves the left side in gentle shadow. Plain pale wall behind her, slightly out of
 focus. {realism}"
 
-# Lumina-2 로 생성 (1024x1024, 50스텝)
+# Z-Image-Turbo(기본)로 생성 (1024x1024, 9스텝)
 .venv/bin/python generate_image.py --offline --prompt "$IMAGE_PROMPT"
 
-# Z-Image-Turbo 로 생성 (1024x1024, 9스텝)
-.venv/bin/python generate_image.py --model z-image-turbo --offline --prompt "$IMAGE_PROMPT"
+# Lumina-2 로 생성 (1024x1024, 50스텝)
+.venv/bin/python generate_image.py --model lumina2 --offline --prompt "$IMAGE_PROMPT"
 
 # Z-Image 로 생성 (50스텝, guidance 4.0, 네거티브 프롬프트 사용 가능)
 .venv/bin/python generate_image.py --model z-image --offline --prompt "$IMAGE_PROMPT" \
@@ -118,7 +119,7 @@ focus. {realism}"
 .venv/bin/python generate_image.py --offline -n 3 --seed 42 --prompt "$IMAGE_PROMPT"
 
 # 인터랙티브 모드: 모델을 한 번만 로딩하고 프롬프트를 계속 입력
-.venv/bin/python generate_image.py --model z-image-turbo --offline -i
+.venv/bin/python generate_image.py --offline -i
 
 # 로딩과 생성만 빠르게 확인 (256x256, 3스텝)
 .venv/bin/python generate_image.py --offline --steps 3 --width 256 --height 256 --output outputs/smoke.png
@@ -153,7 +154,7 @@ Enter 를 눌러 생성이 시작됐다면 `Ctrl+C` 로 그 이미지만 중지�
 
 | 옵션 | 기본값 | 설명 |
 | --- | --- | --- |
-| `--model` | `lumina2` | 프리셋 이름(`lumina2`, `z-image-turbo`, `z-image`, `flux2-klein-4b`, `flux3-klein`), 또는 그 모델의 repo id / 로컬 경로 (아래 설명 참고) |
+| `--model` | `z-image-turbo` | 프리셋 이름(`lumina2`, `z-image-turbo`, `z-image`, `flux2-klein-4b`, `flux3-klein`), 또는 그 모델의 repo id / 로컬 경로 (아래 설명 참고) |
 | `--prompt` | 샘플 프롬프트 | 만들 이미지 설명 (영어 권장) |
 | `--negative-prompt` | 빈 문자열 | 네거티브 프롬프트. `lumina2`, `z-image` 만 |
 | `--width` / `--height` | `1024` | 이미지 크기, 16의 배수만 가능 |
@@ -182,7 +183,7 @@ Hub 캐시의 스냅샷 경로(`.../models--Tongyi-MAI--Z-Image/snapshots/<해�
 | `z-image` (turbo 가 아닌 것) | `z-image` |
 | `flux-2-klein` (`FLUX.2-klein-4B` 등) | `flux2-klein-4b` |
 | `flux-3-image-klein` | `flux3-klein` |
-| 그 밖 | `lumina2` |
+| 그 밖 (`Lumina-Image-2.0` 등) | `lumina2` |
 
 `klein-base` 가 들어간 이름(증류 전 base 체크포인트)은 50스텝에 CFG 를 쓰는 다른
 모델이라 거부합니다.

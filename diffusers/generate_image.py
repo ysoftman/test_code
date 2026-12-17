@@ -311,7 +311,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--model",
-        default="lumina2",
+        default="z-image-turbo",
         help=f"Model preset ({', '.join(MODELS)}), or a Hugging Face repo id / local "
         "model directory of one of them, recognised by the model name in it",
     )
