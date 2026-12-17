@@ -3,19 +3,22 @@ FLUX.2 klein, FLUX 3 Image Klein) using Hugging Face Diffusers."""
 
 import argparse
 import contextlib
+import gc
 import io
 import itertools
 import logging
 import os
 import random
 import re
+import select
+import shlex
 import shutil
 import sys
 import textwrap
 import threading
 import time
 import warnings
-from collections.abc import Iterable, Iterator, Sized
+from collections.abc import Callable, Iterable, Iterator, Sized
 from datetime import datetime
 from pathlib import Path
 from typing import Any, NamedTuple, Self, TextIO
@@ -325,6 +328,19 @@ READLINE_KEYS = (
 CANCEL_KEYS = (
     ("Ctrl+C", "while generating: stop that image and return to the prompt"),
     ("", "at the prompt: clear the input (press twice in a row to quit)"),
+    ("Ctrl+D", "at the prompt: quit, as 'exit' and 'quit' do"),
+)
+# Shown in interactive mode: a line that starts with - is read by the command-line
+# parser, and what it sets holds for the prompts after it
+OPTION_EXAMPLES = (
+    ("--model lumina2", "switch the model; it loads, with its own steps and guidance"),
+    ("-n 3", "images per prompt"),
+    ("--seed 42", "the next image's seed, then 43, 44, ... ('--seed random' undoes)"),
+    ("--steps 20 --guidance 3.5", "denoising steps and guidance scale"),
+    ("--width 768 --height 1344", "image size"),
+    ('-n 2 --prompt "..."', "set options and generate that prompt at once"),
+    ("settings", "show the options in effect"),
+    ("-h", "every option"),
 )
 
 # Prompt templates from the Lumina-Image-2.0 paper; the pipeline's own default is
@@ -354,6 +370,11 @@ try:
         pass
 except ImportError:
     readline = None  # no arrow-key history on platforms without readline
+
+try:
+    import termios
+except ImportError:
+    termios = None  # Windows: what is typed ahead cannot be dropped
 
 
 def resolve_device(device: str) -> torch.device:
@@ -395,6 +416,12 @@ def check_prompt(prompt: str) -> None:
         )
 
 
+def check_args(args: argparse.Namespace) -> None:
+    check_size(args.width, args.height)
+    if args.count < 1:
+        raise fail("--count must be >= 1")
+
+
 def resolve_model(model: str) -> tuple[str, str]:
     """Return (preset name, repo id or path) for a preset name, repo id or path."""
     if model in MODELS:
@@ -427,8 +454,26 @@ def apply_model_defaults(args: argparse.Namespace) -> argparse.Namespace:
     return args
 
 
-def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    """Parse argv, or sys.argv when it is None."""
+def seed_arg(value: str) -> int | None:
+    """--seed: a number, or 'random' for a new random seed per image (the default),
+    which takes a seed set in interactive mode back."""
+    if value.lower() == "random":
+        return None
+    try:
+        return int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(
+            f"{value!r} is neither a number nor 'random'"
+        ) from None
+
+
+def build_parser(defaults: bool = True) -> argparse.ArgumentParser:
+    """The command-line parser. Without defaults it returns only the options given,
+    as for a line typed in interactive mode."""
+
+    def default(value: object) -> object:
+        return value if defaults else argparse.SUPPRESS
+
     parser = argparse.ArgumentParser(
         description="Generate an image with a local text-to-image model "
         "(Hugging Face Diffusers)",
@@ -436,13 +481,13 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--model",
-        default="z-image-turbo",
+        default=default("z-image-turbo"),
         help=f"Model preset ({', '.join(MODELS)}), or a Hugging Face repo id / local "
         "model directory of one of them, recognised by the model name in it",
     )
     parser.add_argument(
         "--prompt",
-        default=(
+        default=default(
             "A serene photograph capturing the golden reflection of the sun on a vast expanse of water. "
             "The sun is positioned at the top center, casting a brilliant, shimmering trail of light "
             "across the rippling surface. The water is textured with gentle waves. "
@@ -452,17 +497,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--negative-prompt",
-        default=None,
+        default=default(None),
         help=f"{', '.join(sorted(NEGATIVE_PROMPT))} only. Negative prompt "
         "(default: empty string, the official recommendation)",
     )
     parser.add_argument(
         "--system-prompt",
-        default="aesthetics",
+        default=default("aesthetics"),
         help=f"lumina2 only. Preset name ({', '.join(SYSTEM_PROMPTS)}) or a free-form system prompt",
     )
-    parser.add_argument("--width", type=int, default=1024)
-    parser.add_argument("--height", type=int, default=1024)
+    parser.add_argument("--width", type=int, default=default(1024))
+    parser.add_argument("--height", type=int, default=default(1024))
     parser.add_argument(
         "--steps",
         type=int,
@@ -484,50 +529,69 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         + f"; none for {', '.join(sorted(NO_GUIDANCE))})",
     )
     parser.add_argument(
-        "--cfg-trunc-ratio", type=float, default=0.25, help="lumina2 only"
+        "--cfg-trunc-ratio", type=float, default=default(0.25), help="lumina2 only"
     )
     parser.add_argument(
         "--seed",
-        type=int,
-        default=None,
-        help="Seed for reproducibility (default: random)",
+        type=seed_arg,
+        default=default(None),
+        help="Seed for reproducibility, or 'random' for a new one per image "
+        "(default: random)",
     )
     parser.add_argument(
         "-n",
         "--count",
         type=int,
-        default=1,
+        default=default(1),
         help="Number of images to generate per prompt (each with a different seed)",
     )
     parser.add_argument(
-        "--device", choices=["auto", "cuda", "mps", "cpu"], default="auto"
+        "--device", choices=["auto", "cuda", "mps", "cpu"], default=default("auto")
     )
     parser.add_argument(
         "--output",
         type=Path,
-        default=None,
+        default=default(None),
         help="Output image path (default: outputs/<model>_<timestamp>.png)",
     )
     parser.add_argument(
         "--cpu-offload",
         action="store_true",
+        default=default(False),
         help="Offload models to CPU to save VRAM (requires accelerate)",
     )
     parser.add_argument(
         "--offline",
         action="store_true",
+        default=default(False),
         help="Use only the locally cached model files (HF_HUB_OFFLINE=1)",
     )
     parser.add_argument(
-        "--timing", action="store_true", help="Print load/generate timing"
+        "--timing",
+        action="store_true",
+        default=default(False),
+        help="Print load/generate timing",
     )
     parser.add_argument(
         "-i",
         "--interactive",
         action="store_true",
-        help="Keep the pipeline loaded and accept prompts repeatedly from stdin",
+        default=default(False),
+        help="Keep the pipeline loaded and accept prompts repeatedly from stdin; "
+        "a line that starts with - changes these options for the prompts after it",
     )
-    return parser.parse_args(argv)
+    return parser
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    """Parse argv, or sys.argv when it is None."""
+    return build_parser().parse_args(argv)
+
+
+def session_parser() -> argparse.ArgumentParser:
+    """The parser for a line typed in interactive mode: what it returns holds only
+    the options on that line."""
+    return build_parser(defaults=False)
 
 
 def timestamp() -> str:
@@ -951,7 +1015,22 @@ def marker_guide() -> str:
     lines.append(c("[info] good - English, whole scene described:", C_HEADING))
     lines.append(c(wrap(GOOD_EXAMPLE), C_GOOD))
     lines.append("")
+    lines.append(option_guide())
+    lines.append("")
     lines.append(key_guide())
+    return "\n".join(lines)
+
+
+def option_guide() -> str:
+    lines = [
+        c(
+            "[info] options - a line that starts with - sets them, as on the command "
+            "line, for the prompts after it:",
+            C_HEADING,
+        )
+    ]
+    for example, what in OPTION_EXAMPLES:
+        lines.append(f"  {c(f'{example:<27}', C_OPTION)}{what}")
     return "\n".join(lines)
 
 
@@ -963,45 +1042,267 @@ def key_guide() -> str:
     return "\n".join(lines)
 
 
+class Loaded(NamedTuple):
+    pipe: Pipeline
+    device: torch.device
+    dtype: torch.dtype
+    seconds: float  # how long loading took
+
+
+def open_pipeline(args: argparse.Namespace) -> Loaded:
+    """Load args.model for args.device and place it there."""
+    device = resolve_device(args.device)
+    dtype = resolve_dtype(device, args.kind)
+    info("device={} dtype={} model={}", device, dtype, args.model)
+    if args.offline:
+        os.environ["HF_HUB_OFFLINE"] = "1"
+    t0 = time.perf_counter()
+    pipe = load_pipeline(args.kind, args.model, dtype)
+    seconds = time.perf_counter() - t0
+    info("loaded pipeline in {}", f"{seconds:.1f}s")
+    info("components: {}", ", ".join(pipe.components))
+    place_pipeline(pipe, device, args.cpu_offload)
+    return Loaded(pipe, device, dtype, seconds)
+
+
+def release_memory(device: torch.device) -> None:
+    """Hand back the memory of a pipeline nothing refers to any more, so the next
+    model has room: two of the 20GB models do not fit in 32GB together."""
+    gc.collect()
+    if device.type == "mps":
+        torch.mps.empty_cache()
+    elif device.type == "cuda":
+        torch.cuda.empty_cache()
+
+
+def settings_message(args: argparse.Namespace) -> str:
+    guidance = "none" if args.kind in NO_GUIDANCE else args.guidance
+    seed = "random" if args.seed is None else args.seed
+    return message(
+        "info",
+        "model={} n={} steps={} guidance={} seed={} size={}x{}",
+        args.kind,
+        args.count,
+        args.steps,
+        guidance,
+        seed,
+        args.width,
+        args.height,
+    )
+
+
+def read_options(parser: argparse.ArgumentParser, line: str) -> dict[str, Any] | None:
+    """The options on a line typed in interactive mode, read by the command-line
+    parser. None when there are none to apply: the line asked for -h, or was
+    wrong - which the parser, or this, has already said."""
+    try:
+        tokens = shlex.split(line)
+    except ValueError as e:
+        print(message("error", "could not read the options: {}", e), file=sys.stderr)
+        return None
+    try:
+        given, extra = parser.parse_known_args(tokens)
+    except SystemExit:
+        return None
+    if extra:
+        print(
+            message(
+                "error",
+                "not an option: {} - a prompt goes on a line of its own, or in "
+                '--prompt "..."',
+                " ".join(extra),
+                stream=sys.stderr,
+            ),
+            file=sys.stderr,
+        )
+        return None
+    return vars(given)
+
+
+def apply_options(
+    args: argparse.Namespace, given: dict[str, Any]
+) -> tuple[argparse.Namespace, bool]:
+    """A copy of args with the options typed in interactive mode applied, and
+    whether the pipeline has to be loaded again for them. A value that cannot be
+    used raises SystemExit and leaves args as it was."""
+    given = {k: v for k, v in given.items() if k != "interactive"}
+    new = argparse.Namespace(**vars(args))
+    if "model" in given:
+        new.kind, new.model = resolve_model(given.pop("model"))
+        if new.kind != args.kind:
+            # steps and guidance set for one model mean nothing for another
+            new.steps = MODELS[new.kind].steps
+            new.guidance = MODELS[new.kind].guidance
+    for key, value in given.items():
+        setattr(new, key, value)
+    if "guidance" in given and new.kind in NO_GUIDANCE:
+        warn("{} takes no guidance - --guidance is ignored", new.kind)
+    check_args(new)
+    reload = any(
+        getattr(new, key) != getattr(args, key)
+        for key in ("kind", "model", "device", "cpu_offload")
+    )
+    return new, reload
+
+
+def switch_pipeline(
+    load: Callable[[argparse.Namespace], Loaded],
+    new: argparse.Namespace,
+    old: argparse.Namespace,
+) -> tuple[Loaded, argparse.Namespace]:
+    """Load the pipeline for the new options, or, when it will not load, the one
+    for the old options again; returns it with the options it was loaded for."""
+    try:
+        return load(new), new
+    # loading fails many ways (not cached, out of memory, a bad config), and any
+    # of them should leave the session with a model rather than end it
+    except (Exception, SystemExit) as e:  # noqa: BLE001
+        if not isinstance(e, SystemExit):
+            reason = f"{type(e).__name__}: {e}"
+            e = message(
+                "error", "could not load {}: {}", new.model, reason, stream=sys.stderr
+            )
+        # a SystemExit comes from fail(), already an [error] message
+        print(e, file=sys.stderr)
+        info("loading {} again", old.model)
+        return load(old), old
+
+
+# input that arrives this soon after Enter was pasted with that line, not typed
+PASTE_GAP = 0.05
+
+
+def read_pasted_rest() -> str:
+    """The rest of a paste. Pasted text arrives at once, but input() returns only
+    its first line and leaves the others waiting, each to be read as a prompt of
+    its own - so a prompt of several paragraphs lost all but the first. Read what
+    is already waiting (no one types the next line within PASTE_GAP of pressing
+    Enter) and return it. Only on a terminal: prompts piped in are one a line."""
+    if termios is None or not sys.stdin.isatty():
+        return ""
+    fd = sys.stdin.fileno()
+    saved = termios.tcgetattr(fd)
+    # byte by byte and without echo, so a last line with no Enter after it, which
+    # line mode would hold back, is read too
+    raw = [*saved[:6], list(saved[6])]
+    raw[3] &= ~(termios.ICANON | termios.ECHO)
+    raw[6][termios.VMIN] = 0
+    raw[6][termios.VTIME] = 0
+    chunks = []
+    termios.tcsetattr(fd, termios.TCSANOW, raw)
+    try:
+        while select.select([fd], [], [], PASTE_GAP)[0]:
+            chunk = os.read(fd, 65536)
+            if not chunk:
+                break
+            chunks.append(chunk)
+    finally:
+        termios.tcsetattr(fd, termios.TCSANOW, saved)
+    return b"".join(chunks).decode(errors="replace")
+
+
+def join_paste(line: str) -> str:
+    """The line typed, with the rest of a paste it came with; the paste then
+    stands in history as one entry, for Up to bring back whole."""
+    rest = read_pasted_rest()
+    if not rest.strip():
+        return line
+    text = f"{line}\n{rest}"
+    lines = sum(1 for part in text.splitlines() if part.strip())
+    info("pasted {} lines - taken as one prompt", lines)
+    if readline is not None and readline.get_current_history_length():
+        joined = " ".join(text.split())
+        readline.replace_history_item(readline.get_current_history_length() - 1, joined)
+    return text
+
+
+def discard_typeahead() -> bool:
+    """Drop what was typed while the pipeline was busy - an Enter pressed while a
+    step took long, or text pasted meanwhile - so that it is not taken as the next
+    prompt; returns whether there was any. Only on a terminal: prompts piped in
+    are all meant."""
+    if termios is None or not sys.stdin.isatty():
+        return False
+    pending = bool(select.select([sys.stdin], [], [], 0)[0])
+    termios.tcflush(sys.stdin, termios.TCIFLUSH)
+    return pending
+
+
 def run_interactive(
-    pipe: Pipeline,
     args: argparse.Namespace,
-    device: torch.device,
-    dtype: torch.dtype,
+    load: Callable[[argparse.Namespace], Loaded] = open_pipeline,
 ) -> None:
+    """Load the pipeline once and generate for every prompt typed. A line that
+    starts with - sets options, as on the command line, for the prompts after it;
+    a different model is loaded in place of the current one."""
+    # the only reference to the pipeline, so that switching models frees it
+    loaded = load(args)
     info(
-        "interactive mode - type a prompt and press Enter. "
-        "empty line, 'exit' or 'quit' to stop."
+        "interactive mode - type a prompt and press Enter, or a line of options "
+        "(see below). 'exit', 'quit' or Ctrl+D to stop."
     )
     print(marker_guide())
-    counter = 0
+    print(settings_message(args))
+    parser = session_parser()
+    counter = 0  # prompts generated, for the file names
+    made = 0  # images since the seed was set, for the next seed
     quit_armed = False  # a second Ctrl+C in a row at the prompt quits
     try:
         while True:
             try:
-                prompt = input("prompt> ").strip()
+                line = join_paste(input("prompt> ")).strip()
             except EOFError:
                 break
             except KeyboardInterrupt:
                 if quit_armed:
                     raise
                 quit_armed = True
-                info("\ninput cleared. Ctrl+C again, 'exit' or an empty line quits.")
+                info("\ninput cleared. Ctrl+C again or 'exit' quits.")
                 continue
             quit_armed = False
-            if prompt.lower() == "help":
+            # an empty line, such as an Enter pressed while waiting, is no command
+            if not line:
+                continue
+            if line.lower() in ("exit", "quit", "q"):
+                break
+            if line.lower() == "help":
                 print(marker_guide())
                 continue
-            if not prompt or prompt.lower() in ("exit", "quit", "q"):
-                break
+            if line.lower() == "settings":
+                print(settings_message(args))
+                continue
+            prompt = line
+            if line.startswith("-"):
+                given = read_options(parser, line)
+                if given is None:
+                    continue
+                try:
+                    new, reload = apply_options(args, given)
+                except SystemExit as e:
+                    print(e, file=sys.stderr)
+                    continue
+                if reload:
+                    device = loaded.device
+                    del loaded  # free the current model before the next one loads
+                    release_memory(device)
+                    loaded, new = switch_pipeline(load, new, args)
+                    discard_typeahead()
+                if "seed" in given:
+                    made = 0
+                args = new
+                print(settings_message(args))
+                if "prompt" not in given:
+                    continue
+                prompt = args.prompt
             warn_prompt(prompt, args.kind)
             try:
                 for i in range(args.count):
-                    seed = resolve_seed(args.seed, counter * args.count + i)
+                    seed = resolve_seed(args.seed, made)
+                    made += 1
                     info("seed={} - generating, Ctrl+C to stop", seed)
                     expanded_prompt = expand_prompt(prompt)
                     image, gen_time = generate_image(
-                        pipe, expanded_prompt, args, seed, i
+                        loaded.pipe, expanded_prompt, args, seed, i
                     )
                     base = args.output or DEFAULT_OUTPUT
                     output = base.parent / (
@@ -1009,12 +1310,20 @@ def run_interactive(
                         f"{base.suffix}"
                     )
                     metadata = build_metadata(
-                        args, prompt, expanded_prompt, seed, gen_time, device, dtype
+                        args,
+                        prompt,
+                        expanded_prompt,
+                        seed,
+                        gen_time,
+                        loaded.device,
+                        loaded.dtype,
                     )
                     save_image(image, output, gen_time, args.count, i, metadata)
             except KeyboardInterrupt:
                 info("\ngeneration stopped - back to the prompt")
             counter += 1
+            if discard_typeahead():
+                warn("dropped what was typed while generating - type it again")
     except KeyboardInterrupt:
         info("\ninterrupted")
     if readline is not None:
@@ -1059,33 +1368,16 @@ def run_batch(
 def main() -> None:
     setup_output()
     args = apply_model_defaults(parse_args())
-
-    device = resolve_device(args.device)
-    dtype = resolve_dtype(device, args.kind)
-    info("device={} dtype={} model={}", device, dtype, args.model)
-
-    check_size(args.width, args.height)
-    if not args.interactive:
-        check_prompt(args.prompt)
-    if args.count < 1:
-        raise fail("--count must be >= 1")
-
-    if args.offline:
-        os.environ["HF_HUB_OFFLINE"] = "1"
-
-    t0 = time.perf_counter()
-    pipe = load_pipeline(args.kind, args.model, dtype)
-    load_time = time.perf_counter() - t0
-    info("loaded pipeline in {}", f"{load_time:.1f}s")
-    info("components: {}", ", ".join(pipe.components))
-
-    place_pipeline(pipe, device, args.cpu_offload)
-
+    check_args(args)
     if args.interactive:
-        run_interactive(pipe, args, device, dtype)
+        # it loads the pipeline itself, so that it alone holds it and can swap it
+        run_interactive(args)
         return
+    check_prompt(args.prompt)
 
-    total_gen = run_batch(pipe, args, device, dtype)
+    loaded = open_pipeline(args)
+    load_time = loaded.seconds
+    total_gen = run_batch(loaded.pipe, args, loaded.device, loaded.dtype)
     if args.timing:
         print(
             message(

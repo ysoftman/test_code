@@ -7,6 +7,7 @@ import io
 import json
 import logging
 import os
+import re
 import sys
 import tempfile
 import threading
@@ -40,6 +41,7 @@ from generate_image import (
     PROMPT_MARKERS,
     SYSTEM_PROMPTS,
     LibraryFormatter,
+    Loaded,
     Spinner,
     StepCount,
     apply_model_defaults,
@@ -49,6 +51,7 @@ from generate_image import (
     clock,
     counting_steps,
     denoiser,
+    discard_typeahead,
     expand_prompt,
     fail,
     load_pipeline,
@@ -56,10 +59,13 @@ from generate_image import (
     parse_args,
     place_pipeline,
     progress_owners,
+    read_pasted_rest,
     resolve_dtype,
     resolve_model,
     run_batch,
     run_interactive,
+    seed_arg,
+    session_parser,
     setup_output,
     show_warning,
     use_color,
@@ -470,10 +476,12 @@ class FakePipe:
     def __init__(self, script: list[str]) -> None:
         self.script = list(script)
         self.calls = 0
+        self.prompts: list[object] = []
         self.components: dict[str, object] = {}
 
     def __call__(self, **kwargs: object) -> SimpleNamespace:
         self.calls += 1
+        self.prompts.append(kwargs.get("prompt"))
         if self.script.pop(0) == "interrupt":
             raise KeyboardInterrupt
         return SimpleNamespace(images=[Image.new("RGB", (16, 16))])
@@ -492,17 +500,23 @@ def session(mode: str, pipe_script: list[str], *argv: str, typed: tuple = ()):
         return item
 
     pipe, code = FakePipe(pipe_script), None
+    cpu = torch.device("cpu")
     with tempfile.TemporaryDirectory() as tmp:
         args = parse("--output", f"{tmp}/x.png", *argv)
         history = Path(tmp) / ".prompt_history"
         with (
             mock.patch.object(builtins, "input", fake_input),
             mock.patch.object(generate_image, "HISTORY_FILE", history),
+            mock.patch.object(generate_image, "discard_typeahead", lambda: False),
+            mock.patch.object(generate_image, "read_pasted_rest", lambda: ""),
             contextlib.redirect_stdout(io.StringIO()),
         ):
             try:
-                run = run_interactive if mode == "interactive" else run_batch
-                run(cast(Any, pipe), args, torch.device("cpu"), torch.float32)
+                if mode == "interactive":
+                    loaded = Loaded(cast(Any, pipe), cpu, torch.float32, 0.0)
+                    run_interactive(args, lambda _: loaded)
+                else:
+                    run_batch(cast(Any, pipe), args, cpu, torch.float32)
             except SystemExit as e:
                 code = e.code
         saved = len(list(Path(tmp).glob("*.png")))
@@ -521,6 +535,157 @@ assert session("interactive", [], typed=typed) == (0, 0, ["never read"], None)
 # a prompt typed in between resets that count
 typed = (KeyboardInterrupt, "one", KeyboardInterrupt, "two", "exit")
 assert session("interactive", ["ok", "ok"], typed=typed) == (2, 2, [], None)
+
+
+def interactive(
+    typed: tuple,
+    *argv: str,
+    broken: tuple[str, ...] = (),
+    typeahead: bool = False,
+    pasted: dict[str, str] | None = None,
+) -> SimpleNamespace:
+    """An interactive session with every model load faked; `broken` names presets
+    that fail to load, `pasted` gives the rest of a paste that came with a typed
+    line, and the input runs out as Ctrl+D does. Returns what it printed (out,
+    err), the presets loaded in order, how often memory was handed back, the image
+    seeds, the files saved, the pipeline calls, the prompts the pipelines got and
+    what was not read."""
+    feed = list(typed)
+    rests = dict(pasted or {})
+    last: list[str] = []
+
+    def fake_input(prompt: object = "", /) -> str:
+        if not feed:
+            raise EOFError
+        item = feed.pop(0)
+        if item is KeyboardInterrupt:
+            raise KeyboardInterrupt
+        last[:] = [item]
+        return item
+
+    loads: list[str] = []
+    pipes: list[FakePipe] = []
+
+    def fake_load(args: Any) -> Loaded:
+        loads.append(args.kind)
+        if args.kind in broken:
+            raise OSError(f"{args.model} is not in the local cache")
+        pipes.append(FakePipe(["ok"] * 20))
+        return Loaded(cast(Any, pipes[-1]), torch.device("cpu"), torch.float32, 0.0)
+
+    released: list[torch.device] = []
+    out, err = io.StringIO(), io.StringIO()
+    with tempfile.TemporaryDirectory() as tmp:
+        args = parse("--output", f"{tmp}/x.png", *argv)
+        with (
+            mock.patch.object(builtins, "input", fake_input),
+            mock.patch.object(generate_image, "HISTORY_FILE", Path(tmp) / "history"),
+            mock.patch.object(generate_image, "release_memory", released.append),
+            mock.patch.object(generate_image, "discard_typeahead", lambda: typeahead),
+            mock.patch.object(
+                generate_image, "read_pasted_rest", lambda: rests.pop(last[0], "")
+            ),
+            contextlib.redirect_stdout(out),
+            contextlib.redirect_stderr(err),
+        ):
+            run_interactive(args, fake_load)
+        files = sorted(path.name for path in Path(tmp).glob("*.png"))
+    text = out.getvalue()
+    return SimpleNamespace(
+        out=text,
+        err=err.getvalue(),
+        loads=loads,
+        released=len(released),
+        seeds=[int(seed) for seed in re.findall(r"\[info\] seed=(\d+)", text)],
+        files=files,
+        calls=sum(pipe.calls for pipe in pipes),
+        prompts=[prompt for pipe in pipes for prompt in pipe.prompts],
+        feed=feed,
+    )
+
+
+# an empty line - an Enter pressed while a slow image was generating - is not a
+# quit any more, so with -n every prompt typed gets its images; Ctrl+D still quits
+run = interactive(("first", "", "second", "   ", "exit"), "-n", "2")
+assert (run.calls, len(run.files), run.feed) == (4, 4, []), run
+run = interactive(("first",))
+assert run.calls == 1 and run.out.rstrip().endswith("[info] bye"), run.out
+
+# a line that starts with - sets options, as on the command line, for the prompts
+# after it; a seed set there is the next image's, and 'random' takes it back
+run = interactive(
+    ("-n 3", "a", "--seed 42 -n 2", "b", "c", "--seed random", "d", "exit")
+)
+assert run.calls == 3 + 2 + 2 + 2, run.calls
+assert run.seeds[3:7] == [42, 43, 44, 45], run.seeds
+assert "model=z-image-turbo n=2 steps=9 guidance=0.0 seed=42 size=1024x1024" in run.out
+assert "n=2 steps=9 guidance=0.0 seed=random" in run.out
+run = interactive(('-n 2 --prompt "a red bicycle"', "settings", "exit"))
+assert run.calls == 2 and run.out.count("n=2 steps=9") == 2, run.out
+
+# a different model frees the current one first (two of the 20GB models do not
+# fit in 32GB together) and brings its own steps and guidance; steps given on the
+# same line win, and naming the model in use loads nothing
+run = interactive(("--steps 4", "--model lumina2", "a", "exit"))
+assert (run.loads, run.released, run.calls) == (["z-image-turbo", "lumina2"], 1, 1)
+assert "model=lumina2 n=1 steps=50 guidance=4.0" in run.out, run.out
+run = interactive(("--model lumina2 --steps 20", "--model lumina2", "exit"))
+assert run.loads == ["z-image-turbo", "lumina2"], run.loads
+assert run.out.count("model=lumina2 n=1 steps=20") == 2, run.out
+
+# a model that will not load leaves the session on the one it had
+run = interactive(("--model flux2-klein-4b", "a", "exit"), broken=("flux2-klein-4b",))
+assert run.loads == ["z-image-turbo", "flux2-klein-4b", "z-image-turbo"], run.loads
+assert "could not load black-forest-labs/FLUX.2-klein-4B: OSError" in run.err
+assert run.calls == 1 and "loading Tongyi-MAI/Z-Image-Turbo again" in run.out
+
+# what cannot be used is said and changes nothing - a bad value, an unknown
+# option, a prompt mixed in, an open quote - and -h shows every option
+run = interactive(
+    (
+        "--steps x",
+        "-n 0",
+        "--stepz 3",
+        "-n 2 a cat",
+        '--prompt "a cat',
+        "-h",
+        "a",
+        "exit",
+    )
+)
+assert "argument --steps: invalid int value: 'x'" in run.err, run.err
+assert "[error] --count must be >= 1" in run.err
+assert "not an option: --stepz 3" in run.err and "not an option: a cat" in run.err
+assert "could not read the options" in run.err
+assert "usage:" in run.out and "--seed SEED" in run.out
+assert run.calls == 1 and run.loads == ["z-image-turbo"]
+
+# what was typed while generating is dropped, with a word, not read as a prompt;
+# on anything but a terminal (prompts piped in) nothing is dropped
+run = interactive(("a", "exit"), typeahead=True)
+assert "dropped what was typed while generating" in run.out
+with mock.patch.object(sys, "stdin", io.StringIO("piped prompt\n")):
+    assert discard_typeahead() is False
+
+# a prompt of several paragraphs pasted at once is one prompt: input() returns its
+# first line, and the rest, already waiting, joins it instead of being dropped or
+# read as prompts of their own
+run = interactive(
+    ("A red bicycle.", "exit"),
+    pasted={"A red bicycle.": "\nLeaning on a white wall.\n\nMorning light."},
+)
+assert run.prompts == ["A red bicycle. Leaning on a white wall. Morning light."]
+assert "pasted 3 lines - taken as one prompt" in run.out, run.out
+with mock.patch.object(sys, "stdin", io.StringIO("piped\nprompts\n")):
+    assert read_pasted_rest() == ""
+
+# the parser for those lines returns only the options given on them
+assert vars(session_parser().parse_args([])) == {}
+assert vars(session_parser().parse_args(["-n", "3", "--seed", "random"])) == {
+    "count": 3,
+    "seed": None,
+}
+assert (seed_arg("random"), seed_arg("RANDOM"), seed_arg("42")) == (None, None, 42)
 
 # outside interactive mode Ctrl+C stops the run: images already saved stay, the
 # rest are not generated, and the exit code is the conventional 130
