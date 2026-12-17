@@ -36,12 +36,14 @@ from generate_image import (
     C_VALUE,
     C_WARNING,
     GOOD_EXAMPLE,
+    HISTORY_HEADER,
     MODELS,
     OPTION_WORD,
     PROMPT_MARKERS,
     SYSTEM_PROMPTS,
     LibraryFormatter,
     Loaded,
+    PromptHistory,
     Spinner,
     StepCount,
     apply_model_defaults,
@@ -54,12 +56,15 @@ from generate_image import (
     discard_typeahead,
     expand_prompt,
     fail,
+    kitty_keys,
+    kitty_sequences,
+    line_reader,
     load_pipeline,
     message,
     parse_args,
     place_pipeline,
     progress_owners,
-    read_pasted_rest,
+    prompt_session,
     resolve_dtype,
     resolve_model,
     run_batch,
@@ -68,11 +73,16 @@ from generate_image import (
     session_parser,
     setup_output,
     show_warning,
+    unvis,
     use_color,
+    vis,
     warn_prompt,
 )
 from generate_image import generate_image as generate
 from PIL import Image
+from prompt_toolkit.input import create_pipe_input
+from prompt_toolkit.keys import Keys
+from prompt_toolkit.output import DummyOutput
 
 # markers must not be glued to their neighbours (the bug that produced
 # "8k resolutionprofessional portrait photography" in earlier outputs)
@@ -508,7 +518,7 @@ def session(mode: str, pipe_script: list[str], *argv: str, typed: tuple = ()):
             mock.patch.object(builtins, "input", fake_input),
             mock.patch.object(generate_image, "HISTORY_FILE", history),
             mock.patch.object(generate_image, "discard_typeahead", lambda: False),
-            mock.patch.object(generate_image, "read_pasted_rest", lambda: ""),
+            mock.patch.object(generate_image, "line_reader", lambda: input),
             contextlib.redirect_stdout(io.StringIO()),
         ):
             try:
@@ -538,21 +548,14 @@ assert session("interactive", ["ok", "ok"], typed=typed) == (2, 2, [], None)
 
 
 def interactive(
-    typed: tuple,
-    *argv: str,
-    broken: tuple[str, ...] = (),
-    typeahead: bool = False,
-    pasted: dict[str, str] | None = None,
+    typed: tuple, *argv: str, broken: tuple[str, ...] = (), typeahead: bool = False
 ) -> SimpleNamespace:
     """An interactive session with every model load faked; `broken` names presets
-    that fail to load, `pasted` gives the rest of a paste that came with a typed
-    line, and the input runs out as Ctrl+D does. Returns what it printed (out,
-    err), the presets loaded in order, how often memory was handed back, the image
-    seeds, the files saved, the pipeline calls, the prompts the pipelines got and
-    what was not read."""
+    that fail to load, and the input runs out as Ctrl+D does. Returns what it
+    printed (out, err), the presets loaded in order, how often memory was handed
+    back, the image seeds, the files saved, the pipeline calls, the prompts the
+    pipelines got and what was not read."""
     feed = list(typed)
-    rests = dict(pasted or {})
-    last: list[str] = []
 
     def fake_input(prompt: object = "", /) -> str:
         if not feed:
@@ -560,7 +563,6 @@ def interactive(
         item = feed.pop(0)
         if item is KeyboardInterrupt:
             raise KeyboardInterrupt
-        last[:] = [item]
         return item
 
     loads: list[str] = []
@@ -582,9 +584,7 @@ def interactive(
             mock.patch.object(generate_image, "HISTORY_FILE", Path(tmp) / "history"),
             mock.patch.object(generate_image, "release_memory", released.append),
             mock.patch.object(generate_image, "discard_typeahead", lambda: typeahead),
-            mock.patch.object(
-                generate_image, "read_pasted_rest", lambda: rests.pop(last[0], "")
-            ),
+            mock.patch.object(generate_image, "line_reader", lambda: input),
             contextlib.redirect_stdout(out),
             contextlib.redirect_stderr(err),
         ):
@@ -667,17 +667,72 @@ assert "dropped what was typed while generating" in run.out
 with mock.patch.object(sys, "stdin", io.StringIO("piped prompt\n")):
     assert discard_typeahead() is False
 
-# a prompt of several paragraphs pasted at once is one prompt: input() returns its
-# first line, and the rest, already waiting, joins it instead of being dropped or
-# read as prompts of their own
-run = interactive(
-    ("A red bicycle.", "exit"),
-    pasted={"A red bicycle.": "\nLeaning on a white wall.\n\nMorning light."},
-)
-assert run.prompts == ["A red bicycle. Leaning on a white wall. Morning light."]
-assert "pasted 3 lines - taken as one prompt" in run.out, run.out
-with mock.patch.object(sys, "stdin", io.StringIO("piped\nprompts\n")):
-    assert read_pasted_rest() == ""
+# a prompt of several lines reaches the pipeline as it was typed; its lines are
+# joined only where the prompt is expanded for the model
+run = interactive(("A red bicycle.\n\nMorning light.", "exit"))
+assert run.prompts == ["A red bicycle. Morning light."], run.prompts
+
+
+def typed_at_prompt(keys: str) -> str:
+    """What the terminal prompt returns for these keys, as a terminal sends them;
+    the name of the exception it raises instead (Ctrl+C, Ctrl+D)."""
+    with create_pipe_input() as pipe:
+        pipe.send_text(keys)
+        session = prompt_session(input=pipe, output=DummyOutput())
+        try:
+            return session.prompt("prompt> ")
+        except (KeyboardInterrupt, EOFError) as e:
+            return type(e).__name__
+
+
+# Shift+Enter starts a new line where Enter sends the prompt: as the kitty keyboard
+# protocol reports it, in xterm's modifyOtherKeys form, as ESC Enter (Alt+Enter,
+# or a terminal set up to send that) - and Ctrl+J does too
+for shift_enter in ("\x1b[13;2u", "\x1b[27;2;13~", "\x1b\r", "\n"):
+    assert typed_at_prompt(f"first{shift_enter}second\r") == "first\nsecond"
+# a paste stays whole, whatever its line ends, and waits for Enter
+paste = "\x1b[200~para one\r\rpara two\r\nend\x1b[201~"
+assert typed_at_prompt(f"{paste}\r") == "para one\n\npara two\nend"
+# with the kitty protocol on, Ctrl and Alt keys come as CSI u codes and still
+# do what they do; a code with no use is ignored, not typed in
+assert typed_at_prompt("abc\x1b[99;5u") == "KeyboardInterrupt"
+assert typed_at_prompt("\x1b[100;5u") == "EOFError"
+assert typed_at_prompt("abc\x1b[117;5uxyz\r") == "xyz"
+assert typed_at_prompt("one two\x1b[98;3uX\r") == "one Xtwo"
+assert typed_at_prompt("a\x1b[120;6ub\r") == "ab"
+table = kitty_sequences()
+assert table["\x1b[13;2u"] == table["\x1b[57414;2u"] == (Keys.Escape, Keys.ControlM)
+assert table["\x1b[99;5u"] == Keys.ControlC and table["\x1b[27u"] == Keys.Escape
+# prompts piped in are read a line at a time with input(), without asking the
+# terminal anything
+with (
+    mock.patch.object(sys, "stdin", io.StringIO("piped\n")),
+    contextlib.redirect_stdout(io.StringIO()),
+):
+    assert kitty_keys() is False
+    assert line_reader()("prompt> ") == "piped"
+
+# the history file keeps the format readline (libedit) wrote, so the prompts in it
+# stay: spaces, newlines, tabs and backslashes as octal escapes, a prompt a line
+assert vis("a b\nc\t\\ 한글") == b"a\\040b\\012c\\011\\134\\040" + "한글".encode()
+assert unvis(vis("two\nlines \\ 한글")) == "two\nlines \\ 한글"
+with tempfile.TemporaryDirectory() as tmp:
+    path = Path(tmp) / "outputs" / ".prompt_history"
+    history = PromptHistory(path)
+    assert list(history.load_history_strings()) == []
+    history.store_string("first")
+    history.store_string("second\nline")
+    lines = path.read_bytes().splitlines()
+    assert lines == [HISTORY_HEADER, b"first", b"second\\012line"], lines
+    # newest first, as prompt_toolkit wants them
+    assert list(PromptHistory(path).load_history_strings()) == ["second\nline", "first"]
+    # a file GNU readline wrote has no header and a prompt a line, kept that way
+    plain = Path(tmp) / "plain"
+    plain.write_bytes(b"old one\nold two\n")
+    PromptHistory(plain).store_string("new\nprompt")
+    assert plain.read_bytes() == b"old one\nold two\nnew prompt\n"
+    loaded = list(PromptHistory(plain).load_history_strings())
+    assert loaded == ["new prompt", "old two", "old one"], loaded
 
 # the parser for those lines returns only the options given on them
 assert vars(session_parser().parse_args([])) == {}

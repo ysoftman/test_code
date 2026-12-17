@@ -37,6 +37,11 @@ from diffusers.pipelines.lumina2.pipeline_lumina2 import Lumina2Pipeline
 from diffusers.pipelines.z_image.pipeline_z_image import ZImagePipeline
 from PIL import Image
 from PIL.PngImagePlugin import PngInfo
+from prompt_toolkit import PromptSession
+from prompt_toolkit.history import History
+from prompt_toolkit.input.ansi_escape_sequences import ANSI_SEQUENCES
+from prompt_toolkit.key_binding import KeyBindings, KeyPressEvent
+from prompt_toolkit.keys import Keys
 
 Pipeline = (
     Lumina2Pipeline
@@ -103,6 +108,8 @@ NEGATIVE_PROMPT = frozenset({"lumina2", "z-image"})
 FLUX3_MIN_PROMPT_WORDS = 30
 DEFAULT_OUTPUT = Path("outputs/lumina2_demo.png")
 HISTORY_FILE = Path("outputs/.prompt_history")
+# the first line of a history file in the format readline (libedit) writes
+HISTORY_HEADER = b"_HiStOrY_V2_"
 DEFAULT_NEGATIVE_PROMPT = (
     ""  # official recommendation for Lumina-Image-2.0 (empty string)
 )
@@ -315,15 +322,14 @@ GOOD_EXAMPLE = (
     "pale wall behind her, slightly out of focus. {realism}"
 )
 
-# Keys shown in interactive mode. Ctrl+U / Ctrl+W are handled by the terminal
-# itself; cursor movement and history need readline.
+# Keys shown in interactive mode, as the prompt on a terminal (prompt_toolkit)
+# handles them
 EDIT_KEYS = (
-    ("Ctrl+U", "erase everything typed so far and start over"),
+    ("Shift+Enter", "start a new line in the prompt (Ctrl+J does too)"),
+    ("Ctrl+U", "erase the line up to the cursor"),
     ("Ctrl+W", "erase the previous word"),
-)
-READLINE_KEYS = (
     ("Ctrl+A / Ctrl+E", "jump to the start / end of the line"),
-    ("Up / Down", "bring back an earlier prompt"),
+    ("Up / Down", "bring back an earlier prompt, or move between its lines"),
 )
 CANCEL_KEYS = (
     ("Ctrl+C", "while generating: stop that image and return to the prompt"),
@@ -360,16 +366,6 @@ SYSTEM_PROMPTS = {
         "user prompts."
     ),
 }
-
-try:
-    import readline
-
-    try:
-        readline.read_history_file(HISTORY_FILE)
-    except OSError:
-        pass
-except ImportError:
-    readline = None  # no arrow-key history on platforms without readline
 
 try:
     import termios
@@ -1035,7 +1031,7 @@ def option_guide() -> str:
 
 
 def key_guide() -> str:
-    keys = [*EDIT_KEYS, *(READLINE_KEYS if readline is not None else ()), *CANCEL_KEYS]
+    keys = [*EDIT_KEYS, *CANCEL_KEYS]
     lines = [c("[info] keys while typing a prompt:", C_HEADING)]
     for key, what in keys:
         lines.append(f"  {c(f'{key:<16}', C_OPTION)}{what}")
@@ -1168,52 +1164,167 @@ def switch_pipeline(
         return load(old), old
 
 
-# input that arrives this soon after Enter was pasted with that line, not typed
-PASTE_GAP = 0.05
+def vis(text: str) -> bytes:
+    """A prompt as one line of the history file: spaces, control characters and
+    backslashes as octal escapes (a space is \\040), as libedit writes them."""
+    return b"".join(
+        b"\\%03o" % byte if byte <= 32 or byte in (92, 127) else bytes([byte])
+        for byte in text.encode()
+    )
 
 
-def read_pasted_rest() -> str:
-    """The rest of a paste. Pasted text arrives at once, but input() returns only
-    its first line and leaves the others waiting, each to be read as a prompt of
-    its own - so a prompt of several paragraphs lost all but the first. Read what
-    is already waiting (no one types the next line within PASTE_GAP of pressing
-    Enter) and return it. Only on a terminal: prompts piped in are one a line."""
-    if termios is None or not sys.stdin.isatty():
-        return ""
+def unvis(line: bytes) -> str:
+    """The prompt a line of the history file holds: vis() undone."""
+    raw = re.sub(rb"\\([0-7]{3})", lambda m: bytes([int(m[1], 8)]), line)
+    return raw.decode(errors="replace")
+
+
+class PromptHistory(History):
+    """The prompts typed before, in HISTORY_FILE. Kept in the format readline
+    (libedit) wrote it in, so the prompts typed before prompt_toolkit read them
+    are still there: a header line, then a prompt a line, written by vis(). A
+    file without the header (GNU readline's) has a prompt a line as it is."""
+
+    def __init__(self, path: Path) -> None:
+        super().__init__()
+        self.path = path
+
+    def load_history_strings(self) -> Iterable[str]:
+        try:
+            lines = self.path.read_bytes().splitlines()
+        except OSError:
+            return []
+        if lines and lines[0] == HISTORY_HEADER:
+            prompts = [unvis(line) for line in lines[1:]]
+        else:
+            prompts = [line.decode(errors="replace") for line in lines]
+        return [prompt for prompt in reversed(prompts) if prompt]  # newest first
+
+    def store_string(self, string: str) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with self.path.open("a+b") as f:
+            f.seek(0)
+            head = f.read(len(HISTORY_HEADER))
+            if not head:
+                f.write(HISTORY_HEADER + b"\n")
+            if not head or head == HISTORY_HEADER:
+                line = vis(string)
+            else:
+                line = " ".join(string.split()).encode()
+            f.write(line + b"\n")
+
+
+# the kitty keyboard protocol, at its first level ("disambiguate escape codes"):
+# on, the terminal sends Shift+Enter and other keys with modifiers as CSI u codes
+KITTY_KEYS_ON = "\x1b[>1u"
+KITTY_KEYS_OFF = "\x1b[<u"
+# what Shift+Enter becomes for the prompt: the keys of Alt+Enter, bound to a new
+# line, so the terminals that send Shift+Enter as ESC Enter work as well
+NEWLINE = (Keys.Escape, Keys.ControlM)
+
+
+def kitty_sequences() -> dict[str, Keys | tuple[Keys | str, ...]]:
+    """What the prompt makes of the CSI u codes a terminal sends once KITTY_KEYS_ON
+    is written: Enter with Shift (or any modifier) starts a new line, Ctrl+letter
+    and Alt+letter keep their usual meaning, Esc is Esc, and the rest are ignored
+    rather than typed in as text."""
+    table: dict[str, Keys | tuple[Keys | str, ...]] = {}
+    for modifier in range(2, 9):  # 1 + the bits shift 1, alt 2, ctrl 4
+        alt, ctrl = (modifier - 1) & 2, (modifier - 1) & 4
+        for code in range(128):
+            key: Keys | tuple[Keys | str, ...] = Keys.Ignore
+            letter = chr(code).upper() if chr(code).isalpha() else ""
+            if ctrl and letter:
+                key = getattr(Keys, f"Control{letter}")
+                if alt:
+                    key = (Keys.Escape, key)
+            elif alt and not ctrl and 32 < code < 127:
+                key = (Keys.Escape, chr(code))
+            table[f"\x1b[{code};{modifier}u"] = key
+        # Enter, keypad Enter, and Enter in xterm's modifyOtherKeys form
+        for enter in (f"13;{modifier}u", f"57414;{modifier}u", f"27;{modifier};13~"):
+            table[f"\x1b[{enter}"] = NEWLINE
+        table[f"\x1b[32;{modifier}u"] = Keys.ControlSpace if ctrl else Keys.Ignore
+    table["\x1b[27u"] = Keys.Escape
+    table["\x1b[57414u"] = Keys.ControlM
+    table["\x1b[9;2u"] = Keys.BackTab
+    table["\x1b[127;3u"] = (Keys.Escape, Keys.ControlH)
+    return table
+
+
+def kitty_keys() -> bool:
+    """Whether the terminal can tell Shift+Enter from Enter. Asks it: a terminal
+    that speaks the kitty keyboard protocol answers its query (CSI ? u) before the
+    device attributes one (CSI c), which every terminal answers. Others send
+    Shift+Enter as Enter."""
+    if termios is None or not (sys.stdin.isatty() and sys.stdout.isatty()):
+        return False
     fd = sys.stdin.fileno()
     saved = termios.tcgetattr(fd)
-    # byte by byte and without echo, so a last line with no Enter after it, which
-    # line mode would hold back, is read too
     raw = [*saved[:6], list(saved[6])]
     raw[3] &= ~(termios.ICANON | termios.ECHO)
     raw[6][termios.VMIN] = 0
     raw[6][termios.VTIME] = 0
-    chunks = []
+    reply = b""
     termios.tcsetattr(fd, termios.TCSANOW, raw)
     try:
-        while select.select([fd], [], [], PASTE_GAP)[0]:
-            chunk = os.read(fd, 65536)
-            if not chunk:
+        sys.stdout.write("\x1b[?u\x1b[c")
+        sys.stdout.flush()
+        deadline = time.monotonic() + 0.5
+        while not re.search(rb"\x1b\[\?[\d;]*c", reply):
+            left = deadline - time.monotonic()
+            if left <= 0 or not select.select([fd], [], [], left)[0]:
                 break
-            chunks.append(chunk)
+            reply += os.read(fd, 1024)
     finally:
         termios.tcsetattr(fd, termios.TCSANOW, saved)
-    return b"".join(chunks).decode(errors="replace")
+    return re.search(rb"\x1b\[\?\d+u", reply) is not None
 
 
-def join_paste(line: str) -> str:
-    """The line typed, with the rest of a paste it came with; the paste then
-    stands in history as one entry, for Up to bring back whole."""
-    rest = read_pasted_rest()
-    if not rest.strip():
-        return line
-    text = f"{line}\n{rest}"
-    lines = sum(1 for part in text.splitlines() if part.strip())
-    info("pasted {} lines - taken as one prompt", lines)
-    if readline is not None and readline.get_current_history_length():
-        joined = " ".join(text.split())
-        readline.replace_history_item(readline.get_current_history_length() - 1, joined)
-    return text
+def prompt_session(history: History | None = None, **io: Any) -> PromptSession:
+    """The prompt for a terminal: a paste stays whole however many lines it has
+    (bracketed paste), and Shift+Enter, Alt+Enter or Ctrl+J start a new line
+    where Enter would send the prompt. `io` passes input and output on, for tests."""
+    ANSI_SEQUENCES.update(kitty_sequences())
+    keys = KeyBindings()
+
+    @keys.add(*NEWLINE)
+    @keys.add("c-j")
+    def _newline(event: KeyPressEvent) -> None:
+        event.current_buffer.insert_text("\n")
+
+    return PromptSession(
+        history=history,
+        key_bindings=keys,
+        prompt_continuation=lambda width, *_: " " * width,
+        **io,
+    )
+
+
+def line_reader() -> Callable[[str], str]:
+    """How run_interactive reads what is typed. On a terminal, prompt_session()
+    with the history in HISTORY_FILE, and the kitty keyboard protocol on while it
+    reads, so that the terminal reports Shift+Enter apart from Enter. Prompts piped
+    in are read with input(), a line each."""
+    if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        return lambda text: input(text)
+    session = prompt_session(PromptHistory(HISTORY_FILE))
+    kitty = kitty_keys()
+    if not kitty:
+        info("this terminal sends Shift+Enter as Enter - Ctrl+J starts a new line")
+
+    def read(text: str) -> str:
+        if kitty:
+            sys.stdout.write(KITTY_KEYS_ON)
+            sys.stdout.flush()
+        try:
+            return session.prompt(text)
+        finally:
+            if kitty:
+                sys.stdout.write(KITTY_KEYS_OFF)
+                sys.stdout.flush()
+
+    return read
 
 
 def discard_typeahead() -> bool:
@@ -1243,6 +1354,7 @@ def run_interactive(
     )
     print(marker_guide())
     print(settings_message(args))
+    read = line_reader()
     parser = session_parser()
     counter = 0  # prompts generated, for the file names
     made = 0  # images since the seed was set, for the next seed
@@ -1250,14 +1362,15 @@ def run_interactive(
     try:
         while True:
             try:
-                line = join_paste(input("prompt> ")).strip()
+                line = read("prompt> ").strip()
             except EOFError:
                 break
             except KeyboardInterrupt:
                 if quit_armed:
                     raise
                 quit_armed = True
-                info("\ninput cleared. Ctrl+C again or 'exit' quits.")
+                # the prompt has already moved on to a new line
+                info("input cleared. Ctrl+C again or 'exit' quits.")
                 continue
             quit_armed = False
             # an empty line, such as an Enter pressed while waiting, is no command
@@ -1326,9 +1439,6 @@ def run_interactive(
                 warn("dropped what was typed while generating - type it again")
     except KeyboardInterrupt:
         info("\ninterrupted")
-    if readline is not None:
-        HISTORY_FILE.parent.mkdir(parents=True, exist_ok=True)
-        readline.write_history_file(HISTORY_FILE)
     info("bye")
 
 
