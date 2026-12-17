@@ -2294,8 +2294,8 @@ python3 -m http.server 8000</pre>
               ? `체크 통과율이 ${fmtPct(v.check(TOP))}로 가장 높고`
               : `체크 통과율은 ${fmtPct(v.check(TOP))}로 가장 정확한 ${v.name(ACCURATE)}(${fmtPct(v.check(ACCURATE))})${near ? "와 거의 같고" : "보다 낮지만"}`;
             const passed = v.best(TOP, v.passed)
-              ? `전부 통과한 과제는 ${v.passed(TOP)}개로 가장 많습니다`
-              : `전부 통과한 과제는 ${v.passed(TOP)}개입니다`;
+              ? `통과한 과제는 ${v.passed(TOP)}개로 가장 많습니다`
+              : `통과한 과제는 ${v.passed(TOP)}개입니다`;
             return `${first}, ${passed}. 과제당 중앙값은 ${v.sec(TOP)}로 ${v.name(ACCURATE)}(${v.sec(ACCURATE)})의 ${v.share(ACCURATE, TOP)}입니다. Rust를 뺀 네 언어에서 ${v.span(others)}%로 고르게 높고, Rust는 ${fmtPct(v.lang(TOP, "rust"))}로 약합니다.`;
           },
         },
@@ -2307,7 +2307,7 @@ python3 -m http.server 8000</pre>
             const gap = Math.abs(v.checks(ACCURATE) - v.checks(TOP));
             const rust = v.best(ACCURATE, (key) => v.lang(key, "rust"));
             const lead = top ? "로컬 모델 가운데 가장 높지만 " : "";
-            return `체크 통과율 ${fmtPct(v.check(ACCURATE))}로 ${lead}${v.name(TOP)}(${fmtPct(v.check(TOP))})와는 체크 ${gap}개 차이이고, 전부 통과한 과제는 ${v.passed(ACCURATE)}개로 1위(${v.passed(TOP)}개)${v.passed(ACCURATE) < v.passed(TOP) ? "보다 적습니다" : "와 비슷합니다"}. 과제 풀이 중 생성 속도가 약 ${Math.round(v.tps(ACCURATE))} tok/s라 과제 하나에 ${fmtDur(v.wall(ACCURATE))}가 걸립니다(중앙값).${rust ? ` Rust는 ${fmtPct(v.lang(ACCURATE, "rust"))}로 로컬 모델 가운데 가장 높습니다.` : ""} 답을 기다려도 되는 일, 예를 들어 1위의 답이 틀렸을 때 다시 물어보는 용도에 맞습니다.`;
+            return `체크 통과율 ${fmtPct(v.check(ACCURATE))}로 ${lead}${v.name(TOP)}(${fmtPct(v.check(TOP))})와는 체크 ${gap}개 차이이고, 통과한 과제는 ${v.passed(ACCURATE)}개로 1위(${v.passed(TOP)}개)${v.passed(ACCURATE) < v.passed(TOP) ? "보다 적습니다" : "와 비슷합니다"}. 과제 풀이 중 생성 속도가 약 ${Math.round(v.tps(ACCURATE))} tok/s라 과제 하나에 ${fmtDur(v.wall(ACCURATE))}가 걸립니다(중앙값).${rust ? ` Rust는 ${fmtPct(v.lang(ACCURATE, "rust"))}로 로컬 모델 가운데 가장 높습니다.` : ""} 답을 기다려도 되는 일, 예를 들어 1위의 답이 틀렸을 때 다시 물어보는 용도에 맞습니다.`;
           },
         },
         {
@@ -2315,7 +2315,7 @@ python3 -m http.server 8000</pre>
           label: "가장 빠른 대형 모델",
           why: (v) => {
             const [lean, fat] = [...CODER].sort((a, b) => v.mem(a) - v.mem(b));
-            return `과제당 중앙값 ${v.span(CODER.map(v.wall))}초, 과제 풀이 중 생성 속도 ${v.span(CODER.map(v.tps))} tok/s로 대형 모델 가운데 가장 빠릅니다. 체크 통과율은 ${v.span(CODER.map(v.check))}%지만 전부 통과한 과제는 ${v.span(CODER.map(v.passed))}개뿐이고, 체크 하나만 틀린 답이 ${v.span(CODER.map(v.oneOff))}개씩 있습니다. 빠르게 초안을 받아 직접 고쳐 쓰는 용도에 맞습니다. 두 런타임의 점수 차는 한 번씩 잰 값의 오차 안이고, 메모리는 ${v.runtime(lean)} 쪽이 ${fmt1(v.mem(fat) - v.mem(lean))}GB 적습니다.`;
+            return `과제당 중앙값 ${v.span(CODER.map(v.wall))}초, 과제 풀이 중 생성 속도 ${v.span(CODER.map(v.tps))} tok/s로 대형 모델 가운데 가장 빠릅니다. 체크 통과율은 ${v.span(CODER.map(v.check))}%지만 통과한 과제는 ${v.span(CODER.map(v.passed))}개뿐이고, 체크 하나만 틀린 답이 ${v.span(CODER.map(v.oneOff))}개씩 있습니다. 빠르게 초안을 받아 직접 고쳐 쓰는 용도에 맞습니다. 두 런타임의 점수 차는 한 번씩 잰 값의 오차 안이고, 메모리는 ${v.runtime(lean)} 쪽이 ${fmt1(v.mem(fat) - v.mem(lean))}GB 적습니다.`;
           },
         },
         {
@@ -2323,7 +2323,7 @@ python3 -m http.server 8000</pre>
           label: "메모리 16GB급이라면",
           why: (v) => {
             const more = CODER.every((key) => v.passed(MID) > v.passed(key));
-            return `최대 메모리 ${fmt1(v.mem(MID))}GB로 체크 통과율 ${fmtPct(v.check(MID))}, 전부 통과한 과제 ${v.passed(MID)}개입니다${more ? `(전부 통과한 과제 수는 ${v.name(CODER[0])}보다 많습니다)` : ""}. 과제 풀이 중 생성 속도가 약 ${Math.round(v.tps(MID))} tok/s로 느린 편이라 과제 하나에 ${v.sec(MID)}가 걸립니다(중앙값). Rust는 ${fmtPct(v.lang(MID, "rust"))}로 거의 풀지 못했습니다.`;
+            return `최대 메모리 ${fmt1(v.mem(MID))}GB로 체크 통과율 ${fmtPct(v.check(MID))}, 통과한 과제 ${v.passed(MID)}개입니다${more ? `(통과한 과제 수는 ${v.name(CODER[0])}보다 많습니다)` : ""}. 과제 풀이 중 생성 속도가 약 ${Math.round(v.tps(MID))} tok/s로 느린 편이라 과제 하나에 ${v.sec(MID)}가 걸립니다(중앙값). Rust는 ${fmtPct(v.lang(MID, "rust"))}로 거의 풀지 못했습니다.`;
           },
         },
         {
@@ -2353,8 +2353,8 @@ python3 -m http.server 8000</pre>
             : `체크 통과율이 가장 정확한 ${v.name(ACCURATE)}${v.near(TOP, ACCURATE) ? "와 거의 같고" : "보다 조금 낮지만"}(${fmtPct(v.check(TOP))} 대 ${fmtPct(v.check(ACCURATE))})`;
           const passed =
             v.passed(TOP) > v.passed(ACCURATE)
-              ? `전부 통과한 과제는 더 많으며(${v.passed(TOP)}개 대 ${v.passed(ACCURATE)}개)`
-              : `전부 통과한 과제는 ${v.passed(TOP)}개 대 ${v.passed(ACCURATE)}개이고`;
+              ? `통과한 과제는 더 많으며(${v.passed(TOP)}개 대 ${v.passed(ACCURATE)}개)`
+              : `통과한 과제는 ${v.passed(TOP)}개 대 ${v.passed(ACCURATE)}개이고`;
           return `${rate}, ${passed}, 과제당 시간은 ${v.share(ACCURATE, TOP)}입니다.`;
         },
         (v) =>
@@ -2398,7 +2398,7 @@ python3 -m http.server 8000</pre>
               const common = "common";
               const idiom = "idiom";
               const even = v.kind(TOP, common) >= v.kind(BASE, common);
-              const first = `통과한 체크는 기준선의 ${v.part(v.checks(TOP), v.checks(BASE))}, 전부 통과한 과제는 ${v.part(v.passed(TOP), v.passed(BASE))}입니다(${v.passed(TOP)}개 대 ${v.passed(BASE)}개).`;
+              const first = `통과한 체크는 기준선의 ${v.part(v.checks(TOP), v.checks(BASE))}, 통과한 과제는 ${v.part(v.passed(TOP), v.passed(BASE))}입니다(${v.passed(TOP)}개 대 ${v.passed(BASE)}개).`;
               const kinds = even
                 ? `입력과 출력이 분명한 공통 과제는 ${v.kindPassed(TOP, common)}/${v.kindTasks(TOP, common)}개를 통과해 기준선(${v.kindPassed(BASE, common)}/${v.kindTasks(BASE, common)}개)에 뒤지지 않았지만`
                 : `공통 과제는 체크 ${fmtPct(v.kind(TOP, common))}로 기준선(${fmtPct(v.kind(BASE, common))})에 조금 못 미쳤고`;
@@ -2418,7 +2418,7 @@ python3 -m http.server 8000</pre>
               const none = ["go", "rust"].filter(
                 (l) => v.langPassed(MID, l) === 0,
               );
-              return `통과한 체크는 기준선의 ${v.part(v.checks(MID), v.checks(BASE))}, 전부 통과한 과제는 ${v.part(v.passed(MID), v.passed(BASE))}입니다(${v.passed(MID)}개 대 ${v.passed(BASE)}개). 빌드에 실패한 답이 ${v.tasks(MID) - v.built(MID)}개이고${none.length ? `, ${none.map((l) => LANGS[l]).join("와 ")} 과제는 하나도 전부 통과하지 못했습니다` : ""}.`;
+              return `통과한 체크는 기준선의 ${v.part(v.checks(MID), v.checks(BASE))}, 통과한 과제는 ${v.part(v.passed(MID), v.passed(BASE))}입니다(${v.passed(MID)}개 대 ${v.passed(BASE)}개). 빌드에 실패한 답이 ${v.tasks(MID) - v.built(MID)}개이고${none.length ? `, ${none.map((l) => LANGS[l]).join("와 ")}는 체크를 모두 통과한 과제가 하나도 없습니다` : ""}.`;
             },
             use: (v) =>
               `짧은 함수, 코드 뼈대, ${v.langsAbove(MID, 55)}의 간단한 알고리즘 초안처럼 답을 모두 읽고 고칠 수 있는 일. 최대 메모리가 ${fmt1(v.mem(MID))}GB로 ${v.name(TOP)}(${fmt1(v.mem(TOP))}GB)를 올리기 어려운 맥에서의 대안입니다.`,
@@ -2429,7 +2429,7 @@ python3 -m http.server 8000</pre>
             key: SMALL_TOP,
             label: "코드 작성에는 권하지 않음",
             level: (v) =>
-              `통과한 체크는 기준선의 ${v.part(v.checks(SMALL_TOP), v.checks(BASE))}, 전부 통과한 과제는 ${v.passed(SMALL_TOP)}개이고, 빌드에 성공한 답도 ${v.built(SMALL_TOP)}/${v.tasks(SMALL_TOP)}개뿐입니다.`,
+              `통과한 체크는 기준선의 ${v.part(v.checks(SMALL_TOP), v.checks(BASE))}, 통과한 과제는 ${v.passed(SMALL_TOP)}개이고, 빌드에 성공한 답도 ${v.built(SMALL_TOP)}/${v.tasks(SMALL_TOP)}개뿐입니다.`,
             use: () =>
               "이 페이지 수준의 코드 작성은 맡기기 어렵습니다. 쓴다면 결과를 눈으로 바로 확인할 수 있는 한두 줄 완성이나 코드 설명 정도로 한정합니다(이 측정에서는 재지 않았습니다).",
             avoid: (v) =>
@@ -2840,7 +2840,7 @@ python3 -m http.server 8000</pre>
           passed: (key) => need(P.total(of(key)).tasks_passed),
           tasks: (key) => need(P.total(of(key)).tasks_total),
           lang: (key, lang) => need(rate(P.byLang(of(key), lang))),
-          // 언어별 · 과제 종류별 전부 통과한 과제 수와 과제 수, 종류별 체크 통과율(%)
+          // 언어별 · 과제 종류별 통과한 과제 수와 과제 수, 종류별 체크 통과율(%)
           langPassed: (key, lang) => need(P.byLang(of(key), lang).tasks_passed),
           langTasks: (key, lang) => need(P.byLang(of(key), lang).tasks_total),
           kind: (key, kind) => need(rate(P.byKind(of(key), kind))),
@@ -3001,7 +3001,7 @@ python3 -m http.server 8000</pre>
               el(
                 "small",
                 "below",
-                `과제 ${fmtFrac(s.tasks_passed, s.tasks_total)} 전부 통과`,
+                `과제 ${fmtFrac(s.tasks_passed, s.tasks_total)} 통과`,
               ),
             );
             rate.append(mv);

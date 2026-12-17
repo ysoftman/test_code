@@ -25,7 +25,7 @@ cp ../../coding-model-bench/results.json results.json
 
 - 추천 순위와 이유: 아래쪽 스크립트의 `RANKING` 배열. 순위마다 한 묶음으로 모델 `keys`(여럿이면 같은 순위), 한 줄 요약 `label`, 이유 문장을 돌려주는 함수 `why` 를 적는다. 표와 격자의 모델 순서도 이 순서를 따르고, 같은 순위 안에서는 체크 통과율이 높은 순서다. 순위 상수는 `TOP`, `ACCURATE`, `CODER`, `MID`, `HEAVY`, `SMALL` 이다. `RANKING` 에 없는 모델은 표 끝에 순위 없이 나온다
 - 한 문단 결론: 같은 스크립트의 `VERDICT`. 문장마다 함수 하나인 배열이고, 값이 없어 만들지 못한 문장만 빠지고 나머지 문장은 그대로 이어 붙는다
-- `why` 와 `VERDICT` 의 문장은 인자 `v` 로 `results.json` 의 값을 읽는다. `v.check`, `v.passed`, `v.tasks`, `v.lang` 은 체크 통과율, 전부 통과한 과제 수, 과제 수, 언어별 값이고, `v.checks` 는 통과한 체크 수, `v.near(a, b)` 는 두 모델의 체크 통과율 차이가 2%p 미만인지, `v.share(slow, fast)` 는 과제당 시간 비율("약 N분의 1", 1.5배 미만이면 그 문장을 뺀다), `v.base.*` 는 기준선 값이다. 수치는 이렇게 읽어 넣고 문장에 숫자를 직접 적지 않는다
+- `why` 와 `VERDICT` 의 문장은 인자 `v` 로 `results.json` 의 값을 읽는다. `v.check`, `v.passed`, `v.tasks`, `v.lang` 은 체크 통과율, 통과한 과제 수(체크를 모두 통과한 과제), 과제 수, 언어별 값이고, `v.checks` 는 통과한 체크 수, `v.near(a, b)` 는 두 모델의 체크 통과율 차이가 2%p 미만인지, `v.share(slow, fast)` 는 과제당 시간 비율("약 N분의 1", 1.5배 미만이면 그 문장을 뺀다), `v.base.*` 는 기준선 값이다. 수치는 이렇게 읽어 넣고 문장에 숫자를 직접 적지 않는다
 - 기준선과 견준 Gemma 4: 같은 스크립트의 `VS_BASE`. `lede` 는 표 위 문단, `rows` 는 모델마다 한 줄(`label`, `level`, `use`, `avoid`)이다. `v` 에 모델 key 대신 `BASE` 를 주면 기준선 값을 읽는다(예: `v.check(BASE)`)
 - 제외한 모델과 이유: `id="excluded-list"` 목록
 - 측정 방법과 한계의 설명 문장. 한계 목록의 생각 모드 시범 측정 문장(6개 모델 × 5과제, 30건 중 24건 중단)은 그 결과가 `results.json` 에 없어서 숫자를 직접 적었다
