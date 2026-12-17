@@ -5,6 +5,7 @@ import argparse
 import contextlib
 import io
 import itertools
+import logging
 import os
 import random
 import re
@@ -13,6 +14,7 @@ import sys
 import textwrap
 import threading
 import time
+import warnings
 from collections.abc import Iterable, Iterator, Sized
 from datetime import datetime
 from pathlib import Path
@@ -101,17 +103,137 @@ HISTORY_FILE = Path("outputs/.prompt_history")
 DEFAULT_NEGATIVE_PROMPT = (
     ""  # official recommendation for Lumina-Image-2.0 (empty string)
 )
+# Colors by role: the ones argparse gives -h from Python 3.14 (the default theme
+# of its _colorize module), so that every message reads like the help
 C_RESET = "\033[0m"
-C_BOLD = "\033[1m"
-C_CYAN = "\033[36m"
-C_GREEN = "\033[32m"
-C_YELLOW = "\033[33m"
+C_HEADING = "\033[1;34m"  # [info] and titles, as usage: and options:
+C_OPTION = "\033[1;36m"  # a --flag, the key of key=value, a key to press
+C_LABEL = "\033[1;33m"  # a prompt marker, as the MODEL of --model MODEL
+C_VALUE = "\033[33m"  # a value, as the one in (default: z-image-turbo)
+C_WARNING = "\033[1;33m"  # [warn], as warning:
+C_ERROR = "\033[1;35m"  # [error], as error:
+C_MESSAGE = "\033[35m"  # what a warning or an error says
+C_GOOD = "\033[32m"  # the good example prompt
+TAG_COLORS = {
+    "info": C_HEADING,
+    "timing": C_HEADING,
+    "warn": C_WARNING,
+    "error": C_ERROR,
+}
+# a --flag, or the key of key=value, in the text of a message
+OPTION_WORD = re.compile(r"(?<![\w-])(--?[a-z][a-z0-9-]*|[a-z_]+(?==))")
+# what the libraries log, as the tag of this script's messages
+LOG_TAGS = {"WARNING": "warn", "ERROR": "error", "CRITICAL": "error"}
 
 
-def c(text: str, *codes: str) -> str:
-    if not sys.stdout.isatty():
+def use_color(stream: TextIO) -> bool:
+    """Whether text for `stream` gets colors, decided as Python decides for its own
+    colored output, -h included (_colorize.can_colorize): PYTHON_COLORS=0 or 1
+    first, then NO_COLOR turns colors off, FORCE_COLOR on and TERM=dumb off, and
+    otherwise only a terminal gets them."""
+    env = os.environ
+    if not sys.flags.ignore_environment and env.get("PYTHON_COLORS") in ("0", "1"):
+        return env["PYTHON_COLORS"] == "1"
+    if env.get("NO_COLOR"):
+        return False
+    if env.get("FORCE_COLOR"):
+        return True
+    if env.get("TERM") == "dumb":
+        return False
+    try:
+        return stream.isatty()
+    except (AttributeError, ValueError):
+        return False
+
+
+def c(text: str, *codes: str, stream: TextIO | None = None) -> str:
+    """`text` in the colors `codes`, if the stream (stdout by default) gets them."""
+    if not text or not "".join(codes) or not use_color(stream or sys.stdout):
         return text
     return "".join(codes) + text + C_RESET
+
+
+def message(
+    level: str, template: str, *values: object, stream: TextIO | None = None
+) -> str:
+    """'[level] template' with each {} filled by a value, colored as -h is: the tag
+    by its level, a --flag or the key of key=value like an option, a value like a
+    default, and the text of a warning or an error like argparse's own. Given no
+    values the template is taken as written, so {realism} or a library's {} stay."""
+    stream = stream or sys.stdout
+    pieces = template.split("{}") if values else [template]
+    if len(pieces) != len(values) + 1:
+        raise ValueError(f"{len(values)} value(s) for {template!r}")
+    # blank lines asked for before the message go before its tag
+    body = pieces[0].lstrip("\n")
+    lead, pieces[0] = pieces[0][: len(pieces[0]) - len(body)], body
+    text = C_MESSAGE if level in ("warn", "error") else ""
+    out = [lead, c(f"[{level}]", TAG_COLORS[level], stream=stream), " "]
+    for i, piece in enumerate(pieces):
+        # split() keeps the matched words at the odd positions
+        for j, part in enumerate(OPTION_WORD.split(piece)):
+            out.append(c(part, C_OPTION if j % 2 else text, stream=stream))
+        if i < len(values):
+            out.append(c(str(values[i]), C_VALUE, stream=stream))
+    return "".join(out)
+
+
+def info(template: str, *values: object) -> None:
+    print(message("info", template, *values))
+
+
+def warn(template: str, *values: object) -> None:
+    print(message("warn", template, *values))
+
+
+def fail(template: str, *values: object) -> SystemExit:
+    """An error to raise. Python prints its message to stderr, so it is colored by
+    what stderr is."""
+    return SystemExit(message("error", template, *values, stream=sys.stderr))
+
+
+def show_warning(
+    msg: Warning | str,
+    category: type[Warning],
+    filename: str,
+    lineno: int,
+    file: TextIO | None = None,
+    line: str | None = None,
+) -> None:
+    """warnings.showwarning for a Python warning, such as a library's
+    FutureWarning: a [warn] message with what it says and where it comes from."""
+    stream = file or sys.stderr
+    where = f"{Path(filename).name}:{lineno}"
+    text = f"{category.__name__}: {msg} ({where})"
+    with contextlib.suppress(OSError):
+        stream.write(message("warn", text, stream=stream) + "\n")
+
+
+class LibraryFormatter(logging.Formatter):
+    """Formats what diffusers, transformers and huggingface_hub log as this
+    script's messages are: [info], [warn] or [error] and the text."""
+
+    def __init__(self, stream: TextIO) -> None:
+        super().__init__()
+        self.stream = stream
+
+    def format(self, record: logging.LogRecord) -> str:
+        text = record.getMessage()
+        if record.exc_info:
+            text += "\n" + self.formatException(record.exc_info)
+        level = LOG_TAGS.get(record.levelname, "info")
+        return message(level, text, stream=self.stream)
+
+
+def setup_output() -> None:
+    """Make what the libraries print from the start, while loading and while
+    generating, read like this script's messages: Python warnings and the log
+    records of diffusers, transformers and huggingface_hub."""
+    warnings.showwarning = show_warning
+    for name in ("diffusers", "transformers", "huggingface_hub"):
+        for handler in logging.getLogger(name).handlers:
+            stream = getattr(handler, "stream", sys.stderr)
+            handler.setFormatter(LibraryFormatter(stream))
 
 
 # Lumina-2 was trained on UniCap's long descriptive captions, so the markers are
@@ -258,16 +380,16 @@ def resolve_dtype(device: torch.device, kind: str) -> torch.dtype:
 
 def check_size(width: int, height: int) -> None:
     if width % 16 != 0 or height % 16 != 0:
-        raise SystemExit(
-            "[error] width/height must be a multiple of 16 "
+        raise fail(
+            "width/height must be a multiple of 16 "
             "(VAE downscale factor 8 x transformer patch size 2)"
         )
 
 
 def check_prompt(prompt: str) -> None:
     if not prompt.strip():
-        raise SystemExit(
-            "[error] --prompt is empty. A shell variable that is not set in this "
+        raise fail(
+            "--prompt is empty. A shell variable that is not set in this "
             'shell, such as "$IMAGE_PROMPT" in a new terminal, expands to nothing - '
             "set it first, or use -i to type prompts"
         )
@@ -282,9 +404,10 @@ def resolve_model(model: str) -> tuple[str, str]:
     if "klein-base" in name:
         # the undistilled klein checkpoints take 50 steps with CFG (FLUX 3's also
         # a different modular pipeline), so the distilled presets would misload them
-        raise SystemExit(
-            f"[error] {model} looks like a FLUX klein base checkpoint; the presets "
-            "cover only the distilled klein models"
+        raise fail(
+            "{} looks like a FLUX klein base checkpoint; the presets cover only the "
+            "distilled klein models",
+            model,
         )
     for pattern, kind in MODEL_NAMES:
         if pattern in name:
@@ -300,9 +423,7 @@ def apply_model_defaults(args: argparse.Namespace) -> argparse.Namespace:
     if "guidance" not in args:
         args.guidance = MODELS[args.kind].guidance
     elif args.kind in NO_GUIDANCE:
-        print(
-            c(f"[warn] {args.kind} takes no guidance - --guidance is ignored", C_YELLOW)
-        )
+        warn("{} takes no guidance - --guidance is ignored", args.kind)
     return args
 
 
@@ -426,30 +547,21 @@ def expand_prompt(prompt: str) -> str:
 
 def warn_prompt(prompt: str, kind: str) -> None:
     if kind == "lumina2" and re.search(r"[가-힣]", prompt):
-        print(
-            c(
-                "[warn] Korean text in prompt. Lumina-2 was captioned in English and "
-                "Chinese only, so Korean conditions the model far more weakly - "
-                "an English prompt gives noticeably better results.",
-                C_YELLOW,
-            )
+        warn(
+            "Korean text in prompt. Lumina-2 was captioned in English and Chinese "
+            "only, so Korean conditions the model far more weakly - an English "
+            "prompt gives noticeably better results."
         )
     if kind == "flux3-klein" and len(prompt.split()) < FLUX3_MIN_PROMPT_WORDS:
-        print(
-            c(
-                "[warn] short prompt. FLUX 3 Klein is trained on full scene captions "
-                "and runs here without its prompt upsampler, so a short prompt gives "
-                "generic output - describe the whole scene in sentences.",
-                C_YELLOW,
-            )
+        warn(
+            "short prompt. FLUX 3 Klein is trained on full scene captions and runs "
+            "here without its prompt upsampler, so a short prompt gives generic "
+            "output - describe the whole scene in sentences."
         )
     if "{product}" in prompt and ("{realism}" in prompt or "{portrait}" in prompt):
-        print(
-            c(
-                "[warn] {product} asks for a clean advertising shot, which fights the "
-                "skin texture {realism}/{portrait} ask for. Drop {product} for people.",
-                C_YELLOW,
-            )
+        warn(
+            "{product} asks for a clean advertising shot, which fights the skin "
+            "texture {realism}/{portrait} ask for. Drop {product} for people."
         )
 
 
@@ -569,10 +681,12 @@ def load_pipeline(kind: str, model: str, dtype: torch.dtype) -> Pipeline:
         if pipe.components.get(name) is None
     ]
     if missing:
-        raise SystemExit(
-            f"[error] could not load {', '.join(missing)} from {model} - the warning "
-            "above for each one has the cause. FLUX 3 Image Klein is gated: its "
-            "files need the license accepted on the model page and `hf auth login`"
+        raise fail(
+            "could not load {} from {} - the warning above for each one has the "
+            "cause. FLUX 3 Image Klein is gated: its files need the license accepted "
+            "on the model page and `hf auth login`",
+            ", ".join(missing),
+            model,
         )
     return pipe
 
@@ -681,7 +795,8 @@ class Spinner:
             # a line wider than the terminal wraps, and \r redraws only its last row
             width = shutil.get_terminal_size().columns - 3
             status = self.status(time.perf_counter())[:width]
-            self.stream.write(f"\r\033[K{C_CYAN}{frame}{C_RESET} {status}")
+            frame = c(frame, C_OPTION, stream=self.stream)
+            self.stream.write(f"\r\033[K{frame} {status}")
             self.stream.flush()
             if self._stop.wait(SPINNER_INTERVAL):
                 return
@@ -806,7 +921,7 @@ def save_image(
         image.save(output, pnginfo=pnginfo)
     else:
         image.save(output)
-    print(f"[info] generation took {gen_time:.1f}s -> saved to {output}")
+    info("generation took {} -> saved to {}", f"{gen_time:.1f}s", output)
 
 
 def wrap(text: str, indent: int = 4) -> str:
@@ -821,24 +936,20 @@ def wrap(text: str, indent: int = 4) -> str:
 
 
 def marker_guide() -> str:
-    lines = [
-        c("[info] prompt markers (type 'help' to show this again):", C_BOLD, C_CYAN)
-    ]
+    lines = [c("[info] prompt markers (type 'help' to show this again):", C_HEADING)]
     for name, sentences in PROMPT_MARKERS.items():
-        lines.append(f"  {c(f'{{{name}}}', C_BOLD, C_YELLOW)}")
-        lines.append(c(wrap(sentences, indent=6), C_GREEN))
-    lines.append(
-        f"  {c('exit', C_BOLD, C_YELLOW)} or {c('quit', C_BOLD, C_YELLOW)} to stop"
-    )
+        lines.append(f"  {c(f'{{{name}}}', C_LABEL)}")
+        lines.append(wrap(sentences, indent=6))
+    lines.append(f"  {c('exit', C_OPTION)} or {c('quit', C_OPTION)} to stop")
     lines.append("")
-    lines.append(c("[info] how to write a prompt:", C_BOLD, C_CYAN))
+    lines.append(c("[info] how to write a prompt:", C_HEADING))
     for tip in PROMPT_TIPS:
         lines.append(f"  - {wrap(tip, indent=4).lstrip()}")
     lines.append("")
-    lines.append(c("[info] bad - comma-separated tags, Korean:", C_BOLD, C_CYAN))
-    lines.append(c(wrap(BAD_EXAMPLE), C_YELLOW))
-    lines.append(c("[info] good - English, whole scene described:", C_BOLD, C_CYAN))
-    lines.append(c(wrap(GOOD_EXAMPLE), C_GREEN))
+    lines.append(c("[info] bad - comma-separated tags, Korean:", C_HEADING))
+    lines.append(c(wrap(BAD_EXAMPLE), C_MESSAGE))
+    lines.append(c("[info] good - English, whole scene described:", C_HEADING))
+    lines.append(c(wrap(GOOD_EXAMPLE), C_GOOD))
     lines.append("")
     lines.append(key_guide())
     return "\n".join(lines)
@@ -846,9 +957,9 @@ def marker_guide() -> str:
 
 def key_guide() -> str:
     keys = [*EDIT_KEYS, *(READLINE_KEYS if readline is not None else ()), *CANCEL_KEYS]
-    lines = [c("[info] keys while typing a prompt:", C_BOLD, C_CYAN)]
+    lines = [c("[info] keys while typing a prompt:", C_HEADING)]
     for key, what in keys:
-        lines.append(f"  {c(f'{key:<16}', C_BOLD, C_YELLOW)}{what}")
+        lines.append(f"  {c(f'{key:<16}', C_OPTION)}{what}")
     return "\n".join(lines)
 
 
@@ -858,8 +969,8 @@ def run_interactive(
     device: torch.device,
     dtype: torch.dtype,
 ) -> None:
-    print(
-        "[info] interactive mode - type a prompt and press Enter. "
+    info(
+        "interactive mode - type a prompt and press Enter. "
         "empty line, 'exit' or 'quit' to stop."
     )
     print(marker_guide())
@@ -875,13 +986,7 @@ def run_interactive(
                 if quit_armed:
                     raise
                 quit_armed = True
-                print(
-                    c(
-                        "\n[info] input cleared. Ctrl+C again, 'exit' or an empty "
-                        "line quits.",
-                        C_YELLOW,
-                    )
-                )
+                info("\ninput cleared. Ctrl+C again, 'exit' or an empty line quits.")
                 continue
             quit_armed = False
             if prompt.lower() == "help":
@@ -893,7 +998,7 @@ def run_interactive(
             try:
                 for i in range(args.count):
                     seed = resolve_seed(args.seed, counter * args.count + i)
-                    print(f"[info] seed={seed} - generating, Ctrl+C to stop")
+                    info("seed={} - generating, Ctrl+C to stop", seed)
                     expanded_prompt = expand_prompt(prompt)
                     image, gen_time = generate_image(
                         pipe, expanded_prompt, args, seed, i
@@ -908,14 +1013,14 @@ def run_interactive(
                     )
                     save_image(image, output, gen_time, args.count, i, metadata)
             except KeyboardInterrupt:
-                print(c("\n[info] generation stopped - back to the prompt", C_YELLOW))
+                info("\ngeneration stopped - back to the prompt")
             counter += 1
     except KeyboardInterrupt:
-        print("\n[info] interrupted")
+        info("\ninterrupted")
     if readline is not None:
         HISTORY_FILE.parent.mkdir(parents=True, exist_ok=True)
         readline.write_history_file(HISTORY_FILE)
-    print("[info] bye")
+    info("bye")
 
 
 def run_batch(
@@ -931,7 +1036,7 @@ def run_batch(
     try:
         for i in range(args.count):
             seed = resolve_seed(args.seed, i)
-            print(f"[info] seed={seed} - generating, Ctrl+C to stop")
+            info("seed={} - generating, Ctrl+C to stop", seed)
             expanded_prompt = expand_prompt(args.prompt)
             image, gen_time = generate_image(pipe, expanded_prompt, args, seed, i)
             output = args.output or Path("outputs") / (
@@ -944,30 +1049,26 @@ def run_batch(
             total_gen += gen_time
             saved += 1
     except KeyboardInterrupt:
-        print(
-            c(
-                f"\n[info] generation stopped - saved {saved} of {args.count} image(s)",
-                C_YELLOW,
-            )
-        )
+        info("\ngeneration stopped - saved {} of {} image(s)", saved, args.count)
         # 130 = 128 + SIGINT, what a shell reports for a command stopped by Ctrl+C
         raise SystemExit(130) from None
-    print(f"[info] total generation took {total_gen:.1f}s for {args.count} image(s)")
+    info("total generation took {} for {} image(s)", f"{total_gen:.1f}s", args.count)
     return total_gen
 
 
 def main() -> None:
+    setup_output()
     args = apply_model_defaults(parse_args())
 
     device = resolve_device(args.device)
     dtype = resolve_dtype(device, args.kind)
-    print(f"[info] device={device} dtype={dtype} model={args.model}")
+    info("device={} dtype={} model={}", device, dtype, args.model)
 
     check_size(args.width, args.height)
     if not args.interactive:
         check_prompt(args.prompt)
     if args.count < 1:
-        raise SystemExit("[error] --count must be >= 1")
+        raise fail("--count must be >= 1")
 
     if args.offline:
         os.environ["HF_HUB_OFFLINE"] = "1"
@@ -975,8 +1076,8 @@ def main() -> None:
     t0 = time.perf_counter()
     pipe = load_pipeline(args.kind, args.model, dtype)
     load_time = time.perf_counter() - t0
-    print(f"[info] loaded pipeline in {load_time:.1f}s")
-    print(f"[info] components: {list(pipe.components.keys())}")
+    info("loaded pipeline in {}", f"{load_time:.1f}s")
+    info("components: {}", ", ".join(pipe.components))
 
     place_pipeline(pipe, device, args.cpu_offload)
 
@@ -987,8 +1088,13 @@ def main() -> None:
     total_gen = run_batch(pipe, args, device, dtype)
     if args.timing:
         print(
-            f"[timing] load={load_time:.1f}s generate={total_gen:.1f}s "
-            f"total={load_time + total_gen:.1f}s"
+            message(
+                "timing",
+                "load={} generate={} total={}",
+                f"{load_time:.1f}s",
+                f"{total_gen:.1f}s",
+                f"{load_time + total_gen:.1f}s",
+            )
         )
 
 

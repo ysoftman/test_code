@@ -5,11 +5,13 @@ import contextlib
 import inspect
 import io
 import json
+import logging
 import os
 import sys
 import tempfile
 import threading
 import time
+import warnings
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
@@ -25,10 +27,19 @@ from diffusers.modular_pipelines.modular_pipeline import ModularPipeline
 from diffusers.modular_pipelines.modular_pipeline_utils import ComponentSpec
 from diffusers.utils import logging as diffusers_logging
 from generate_image import (
+    C_ERROR,
+    C_HEADING,
+    C_MESSAGE,
+    C_OPTION,
+    C_RESET,
+    C_VALUE,
+    C_WARNING,
     GOOD_EXAMPLE,
     MODELS,
+    OPTION_WORD,
     PROMPT_MARKERS,
     SYSTEM_PROMPTS,
+    LibraryFormatter,
     Spinner,
     StepCount,
     apply_model_defaults,
@@ -39,7 +50,9 @@ from generate_image import (
     counting_steps,
     denoiser,
     expand_prompt,
+    fail,
     load_pipeline,
+    message,
     parse_args,
     place_pipeline,
     progress_owners,
@@ -47,6 +60,9 @@ from generate_image import (
     resolve_model,
     run_batch,
     run_interactive,
+    setup_output,
+    show_warning,
+    use_color,
     warn_prompt,
 )
 from generate_image import generate_image as generate
@@ -619,6 +635,118 @@ with contextlib.redirect_stdout(out := FakeTerminal()):
         raise AssertionError("the interrupt was swallowed")
 assert out.getvalue().endswith("\r\033[K") and "progress_bar" not in vars(pipe)
 assert not any(t.name == "spinner" for t in threading.enumerate())
+
+# messages take colors by the rule Python colors -h by: PYTHON_COLORS first, then
+# NO_COLOR, FORCE_COLOR and TERM=dumb, then whether the stream is a terminal
+COLOR_ENV = ("PYTHON_COLORS", "NO_COLOR", "FORCE_COLOR", "TERM")
+plain_env = {k: v for k, v in os.environ.items() if k not in COLOR_ENV}
+for env, stream, expected in (
+    ({}, FakeTerminal(), True),
+    ({}, io.StringIO(), False),
+    ({"TERM": "dumb"}, FakeTerminal(), False),
+    ({"NO_COLOR": "1"}, FakeTerminal(), False),
+    ({"FORCE_COLOR": "1"}, io.StringIO(), True),
+    ({"NO_COLOR": "1", "FORCE_COLOR": "1"}, io.StringIO(), False),
+    ({"PYTHON_COLORS": "1", "NO_COLOR": "1"}, io.StringIO(), True),
+    ({"PYTHON_COLORS": "0", "FORCE_COLOR": "1"}, FakeTerminal(), False),
+):
+    with mock.patch.dict(os.environ, {**plain_env, **env}, clear=True):
+        assert use_color(stream) is expected, env
+
+# without colors a message reads as it always did; given no values, braces stay as
+# written (a marker such as {realism}, or the {} of a library's own message)
+with mock.patch.dict(os.environ, plain_env, clear=True):
+    out = io.StringIO()
+    assert message("info", "device={} model={}", "mps", "x", stream=out) == (
+        "[info] device=mps model=x"
+    )
+    assert message("info", "\nstopped", stream=out) == "\n[info] stopped"
+    assert message("warn", "{product} vs {}", stream=out) == "[warn] {product} vs {}"
+    try:
+        message("info", "a={} b={}", 1)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("a missing value went unnoticed")
+
+    # on a terminal, colored as -h is: the tag by level, a --flag or the key of
+    # key=value like an option, a value like a default, and the text of a warning
+    # or an error like argparse's own. A hyphenated word is no flag
+    assert OPTION_WORD.findall("comma-separated, --flag, -n, key=v") == [
+        "--flag",
+        "-n",
+        "key",
+    ]
+    R, term = C_RESET, FakeTerminal()
+    assert message("info", "seed={} - generating", 42, stream=term) == (
+        f"{C_HEADING}[info]{R} {C_OPTION}seed{R}={C_VALUE}42{R} - generating"
+    )
+    got = message("warn", "{} takes no --guidance", "flux3-klein", stream=term)
+    assert got == (
+        f"{C_WARNING}[warn]{R} {C_VALUE}flux3-klein{R}{C_MESSAGE} takes no {R}"
+        f"{C_OPTION}--guidance{R}"
+    ), got
+
+    # an error is raised as SystemExit, which Python prints to stderr - so stderr
+    # decides its colors, not stdout
+    with mock.patch.object(sys, "stderr", FakeTerminal()):
+        assert str(fail("--count must be >= {}", 1)) == (
+            f"{C_ERROR}[error]{R} {C_OPTION}--count{R}{C_MESSAGE} must be >= {R}"
+            f"{C_VALUE}1{R}"
+        )
+    with mock.patch.object(sys, "stderr", io.StringIO()):
+        assert str(fail("--count must be >= {}", 1)) == "[error] --count must be >= 1"
+
+    # what the libraries print reads the same way: a Python warning, such as
+    # diffusers' FutureWarning for torch_dtype, and their log records
+    show_warning(
+        FutureWarning("`torch_dtype` is deprecated"),
+        FutureWarning,
+        "/site-packages/diffusers/utils/deprecation_utils.py",
+        23,
+        file=(buf := io.StringIO()),
+    )
+    assert buf.getvalue() == (
+        "[warn] FutureWarning: `torch_dtype` is deprecated (deprecation_utils.py:23)\n"
+    )
+    record = logging.LogRecord(
+        "diffusers.pipelines", logging.WARNING, "x.py", 1, "no %s", ("vae",), None
+    )
+    assert LibraryFormatter(io.StringIO()).format(record) == "[warn] no vae"
+    record.levelno, record.levelname = logging.INFO, "INFO"
+    assert LibraryFormatter(FakeTerminal()).format(record) == (
+        f"{C_HEADING}[info]{R} no vae"
+    )
+
+# main() sets that up for real: a warning raised and a record logged by a library
+# both come out as [warn] lines
+LIBRARIES = ("diffusers", "transformers", "huggingface_hub")
+handlers = [h for name in LIBRARIES for h in logging.getLogger(name).handlers]
+formatters = [h.formatter for h in handlers]
+with (
+    mock.patch.dict(os.environ, {**plain_env, "NO_COLOR": "1"}, clear=True),
+    warnings.catch_warnings(),
+    mock.patch.object(sys, "stderr", buf := io.StringIO()),
+):
+    warnings.simplefilter("always")
+    setup_output()
+    assert all(isinstance(h.formatter, LibraryFormatter) for h in handlers)
+    warnings.warn("old argument", FutureWarning, stacklevel=1)
+    # the FLUX 3 checks above silenced diffusers' warnings
+    verbosity = diffusers_logging.get_verbosity()
+    diffusers_logging.set_verbosity_warning()
+    diffusers_handler = logging.getLogger("diffusers").handlers[0]
+    stream = diffusers_handler.setStream(buf)
+    try:
+        logging.getLogger("diffusers.pipelines").warning("could not reach the Hub")
+    finally:
+        diffusers_handler.setStream(stream)
+        diffusers_logging.set_verbosity(verbosity)
+for handler, formatter in zip(handlers, formatters, strict=True):
+    handler.setFormatter(formatter)
+lines = buf.getvalue().splitlines()
+assert lines[0].startswith("[warn] FutureWarning: old argument (test_"), lines
+assert lines[1] == "[warn] could not reach the Hub", lines
 
 # main() loads through load_pipeline and places through place_pipeline, the same
 # path bench.py takes, for every preset
