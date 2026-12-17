@@ -2041,11 +2041,11 @@
             <p class="note">
               프롬프트마다 한 줄이고, 시드 42 로 만든 이미지 한 장씩입니다.
               프롬프트는 모델이 실제로 받은 문장(<code>{realism}</code> 같은
-              표시를 펼친 형태)입니다. 페이지에는 1024×1024 PNG 를 768×768 WebP
-              로 줄여 실었고, 이미지를 누르면 원본 크기(1024×1024) WebP 가 새
-              탭에서 열립니다. FLUX 3 Image Klein 은 프롬프트 업샘플러 없이,
-              Qwen-Image-2.1-Turbo 는 4-bit 로 만든 이미지라 공개 품질 점수를
-              매긴 조건과 다릅니다.
+              표시를 펼친 형태)입니다. 페이지에는 bench 가 만든 1024×1024 PNG
+              원본(장당 1–2MB)을 줄이지 않고 그대로 실었고, 이미지를 누르면
+              원본이 새 탭에서 열립니다. FLUX 3 Image Klein 은 프롬프트 업샘플러
+              없이, Qwen-Image-2.1-Turbo 는 4-bit 로 만든 이미지라 공개 품질
+              점수를 매긴 조건과 다릅니다.
             </p>
             <p class="note">
               인물 실사(portrait)는 모델마다 첫 장이라 MPS 워밍업이 섞여 시간
@@ -2606,7 +2606,7 @@ hf download Tongyi-MAI/Z-Image \
     </script>
     <script>
       // 실측 결과 results.json(diffusers/bench.py 의 schema 1)을 읽어 측정 환경,
-      // 속도와 메모리 표, 같은 프롬프트의 결과 이미지(shots/)를 그린다
+      // 속도와 메모리 표, 같은 프롬프트의 결과 이미지(images/)를 그린다
       // 추천 순위 순서. 표와 결과 이미지가 이 순서로 그려진다
       const MODELS = [
         {
@@ -2643,11 +2643,9 @@ hf download Tongyi-MAI/Z-Image \
       };
       const SIZE = 1024;
       const SEED = 42;
-      // bench 결과 <model>_<prompt>.png 를 웹용으로 줄여 둔 곳 (README 의 변환 명령)
-      const SHOT_DIR = "./shots/";
-      // 썸네일을 누르면 여는 원본 크기(1024×1024) 판. 없으면 썸네일을 연다
-      const FULL_DIR = "./shots/full/";
-      const SHOT_EXT = ".webp";
+      // diffusers/bench.py 가 만든 원본 PNG(<model>_<prompt>.png, 1024×1024).
+      // 저장소에서는 diffusers/bench/results 를 가리키는 심볼릭 링크이고, 배포할 때는 PNG 를 이 폴더로 복사한다
+      const IMAGE_DIR = "./images/";
 
       const byId = (id) => document.getElementById(id);
       const isNum = (v) => typeof v === "number" && Number.isFinite(v);
@@ -2908,43 +2906,25 @@ hf download Tongyi-MAI/Z-Image \
             const shot = r ? imagesOf(r).find((i) => i.prompt === p.id) : null;
             const fig = el("figure");
             if (shot) {
-              const base = String(shot.file ?? `${m.id}_${p.id}.png`)
+              const file = String(shot.file ?? `${m.id}_${p.id}.png`)
                 .split("/")
-                .pop()
-                .replace(/\.png$/i, "");
-              const src = `${SHOT_DIR}${base}${SHOT_EXT}`;
-              const full = `${FULL_DIR}${base}${SHOT_EXT}`;
+                .pop();
+              const src = `${IMAGE_DIR}${file}`;
               const link = el("a");
-              // 처음에는 썸네일을 걸어 두고, 원본 크기 판이 있는지 확인된 뒤에만 바꾼다.
-              // 파일이 없을 때 404 페이지가 새 탭으로 열리지 않게 하려는 것이다
               link.href = src;
-              link.title = "768px 썸네일 열기";
+              link.title = "원본 크기(1024×1024) 열기";
               link.target = "_blank";
               link.rel = "noopener";
               const img = el("img");
               img.src = src;
               img.alt = `${m.name}: ${taskName(p.id, 0)} 프롬프트 결과`;
-              img.width = 768;
-              img.height = 768;
+              img.width = SIZE;
+              img.height = SIZE;
               img.setAttribute("loading", "lazy");
               img.setAttribute("decoding", "async");
               img.addEventListener(
                 "error",
                 () => link.replaceWith(placeholder("이미지 파일 없음")),
-                { once: true },
-              );
-              // 썸네일이 보일 때(lazy 로딩) 원본 크기 판을 HEAD 로 확인한다
-              img.addEventListener(
-                "load",
-                () =>
-                  fetch(full, { method: "HEAD" })
-                    .then((res) => res.ok)
-                    .catch(() => false)
-                    .then((ok) => {
-                      if (!ok) return;
-                      link.href = full;
-                      link.title = "원본 크기(1024×1024) 열기";
-                    }),
                 { once: true },
               );
               link.append(img);

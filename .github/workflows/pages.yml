@@ -6,6 +6,8 @@ on:
     paths:
       - "test_pages/**"
       - "MachineLearning/*.md"
+      # local-image-model-comparison 이 싣는 bench 원본 이미지
+      - "diffusers/bench/results/*.png"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -259,11 +261,12 @@ jobs:
           cp "$SRC/python-type-checker-comparison/index.html" "$OUT/python-type-checker-comparison/"
           cp "$SRC/python-type-checker-comparison/results.json" "$OUT/python-type-checker-comparison/"
 
-          # local-image-model-comparison: 단일 정적 페이지 + 실측 결과 JSON + 결과 이미지(shots/ 썸네일, shots/full/ 원본 크기 WebP). README.md 는 배포하지 않는다
-          mkdir -p "$OUT/local-image-model-comparison"
+          # local-image-model-comparison: 단일 정적 페이지 + 실측 결과 JSON + 결과 이미지(diffusers/bench/results 의 원본 PNG 를 images/ 로 복사).
+          # 저장소의 images 는 그 디렉터리를 가리키는 심볼릭 링크라 복사하지 않는다. README.md 는 배포하지 않는다
+          mkdir -p "$OUT/local-image-model-comparison/images"
           cp "$SRC/local-image-model-comparison/index.html" "$OUT/local-image-model-comparison/"
           cp "$SRC/local-image-model-comparison/results.json" "$OUT/local-image-model-comparison/"
-          cp -r "$SRC/local-image-model-comparison/shots" "$OUT/local-image-model-comparison/"
+          cp diffusers/bench/results/*.png "$OUT/local-image-model-comparison/images/"
 
           # local-coding-llm-comparison: 단일 정적 페이지 + 실측 결과 JSON. bench/ · README.md 는 배포하지 않는다
           mkdir -p "$OUT/local-coding-llm-comparison"

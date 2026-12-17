@@ -4,8 +4,7 @@ Apple M1 Max 32GB 맥에서 쓸 로컬 이미지 생성 모델(FLUX 3 Image Klei
 
 - `index.html` — 추천 순위, 비교표, 가중치 크기 차트, 모델별 카드, 실측 벤치마크, 공개 평가 인용 (빌드 단계 없음)
 - `results.json` — `diffusers/bench.py all` 이 만든 실측 결과(schema 1). 페이지가 `fetch` 해서 측정 환경, 속도와 메모리 표, 결과 이미지 목록을 그린다
-- `shots/<model>_<prompt>.webp` — 같은 프롬프트의 결과 이미지 썸네일. bench 결과 PNG 를 768×768 로 줄인 것
-- `shots/full/<model>_<prompt>.webp` — 썸네일을 누르면 여는 원본 크기(1024×1024) 판. 원본 PNG(장당 1–2MB)는 저장소에 넣지 않는다
+- `images` — `diffusers/bench/results` 를 가리키는 심볼릭 링크. 페이지는 여기서 bench 가 만든 원본 PNG(`<model>_<prompt>.png`, 1024×1024, 장당 1–2MB)를 줄이지 않고 그대로 싣는다. 배포할 때는 링크 대신 PNG 를 `images/` 로 복사한다(`.github/workflows/pages.yml`)
 
 ## 추천 기준
 
@@ -26,27 +25,16 @@ rg -n "이 맥에서" index.html
 
 ## 실측 결과 넣기
 
-`diffusers/bench.py all` 이 `diffusers/bench/results/` 에 `results.json` 과 `<model>_<prompt>.png`(1024×1024, 장당 1–2MB)를 만든다. 측정 방법과 results.json 스키마는 `diffusers/bench.py` 의 docstring 에 있다.
+`diffusers/bench.py all` 이 `diffusers/bench/results/` 에 `results.json` 과 `<model>_<prompt>.png`(1024×1024, 장당 1–2MB)를 만든다. 측정 방법과 results.json 스키마는 `diffusers/bench.py` 의 docstring 에 있다. 이 디렉터리의 JSON 과 PNG 는 저장소에 커밋한다.
 
 ```bash
 cd test_pages/local-image-model-comparison
 # 실측 결과를 그대로 복사한다. 페이지는 수정 없이 새 값을 그린다
 cp ../../diffusers/bench/results/results.json results.json
-# 이전 측정의 이미지가 남지 않게 지운다
-rm -rf shots
-mkdir -p shots/full
-# 결과 PNG 마다 WebP 두 벌을 만든다. cwebp 는 brew install webp 로 설치
-for f in ../../diffusers/bench/results/*.png; do
-  name="$(basename "${f%.png}")"
-  # 페이지에 싣는 썸네일: 768×768, 품질 85
-  cwebp -quiet -q 85 -resize 768 0 "$f" -o "shots/$name.webp"
-  # 누르면 여는 원본 크기: 1024×1024 그대로, 품질 90
-  cwebp -quiet -q 90 "$f" -o "shots/full/$name.webp"
-done
 ```
 
-- 이미지 파일 이름은 results.json 의 `images[].file` 에서 확장자만 `.webp` 로 바꾼 것이다. 다른 형식으로 바꾸려면 `index.html` 의 `SHOT_EXT` 도 바꾼다
-- 썸네일이 보이면 페이지가 `shots/full/` 의 같은 이름 파일을 HEAD 요청으로 확인하고, 있을 때만 링크를 원본 크기 판으로 바꾼다. 없으면 링크는 썸네일을 연다
+- 이미지는 따로 옮기지 않는다. 페이지가 `images/`(= `diffusers/bench/results/`)에서 results.json 의 `images[].file` 이름 그대로 읽는다. 다른 위치로 옮기려면 `index.html` 의 `IMAGE_DIR` 와 `.github/workflows/pages.yml` 의 복사 단계를 함께 바꾼다
+- 이미지는 `loading="lazy"` 로 화면에 보일 때 받는다. 원본 그대로라 장당 1–2MB 이고, 결과 이미지 절을 끝까지 보면 모두 약 25MB 를 받는다. 파일이 없으면 그 자리에 "이미지 파일 없음"을 보여 준다
 - 메모리는 십진 GB 로 보여 준다. bench.py 의 `*Gb` 값은 GiB(2³⁰ 바이트)라서, 페이지는 `detail` 의 바이트 원값(`weightsBytes`, `peakFootprintBytes`, `swapDeltaBytes`)으로 다시 계산하고 원값이 없을 때만 GiB 로 적는다
 - `status` 가 `ok` 가 아닌 모델은 표에 상태와 `error`, 멈추기 전까지 잰 값을 보여 주고, results.json 에 없는 모델은 "결과 없음"으로 보여 준다
 - `--steps`, `--width` 등으로 조건을 바꾼 결과(`overrides: true`)가 들어 있으면 표 위에 경고가 뜬다
@@ -63,7 +51,7 @@ done
 
 ## 로컬에서 보기
 
-`results.json` 을 `fetch` 하므로 파일을 직접 열지 말고 정적 서버로 연다.
+`results.json` 을 `fetch` 하므로 파일을 직접 열지 말고 정적 서버로 연다. `python3 -m http.server` 는 `images` 심볼릭 링크를 따라가므로 이미지도 그대로 보인다.
 
 ```bash
 cd test_pages
