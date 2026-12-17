@@ -4,15 +4,19 @@ FLUX.2 klein, FLUX 3 Image Klein) using Hugging Face Diffusers."""
 import argparse
 import contextlib
 import io
+import itertools
 import os
 import random
 import re
+import shutil
 import sys
 import textwrap
+import threading
 import time
+from collections.abc import Iterable, Iterator, Sized
 from datetime import datetime
 from pathlib import Path
-from typing import Any, NamedTuple
+from typing import Any, NamedTuple, Self, TextIO
 
 import torch
 from diffusers.modular_pipelines.components_manager import ComponentsManager
@@ -600,15 +604,182 @@ def denoiser(pipe: Pipeline) -> torch.nn.Module:
     raise RuntimeError(f"{type(pipe).__name__} has no transformer loaded")
 
 
+SPINNER_FRAMES = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
+SPINNER_INTERVAL = 0.1  # seconds between redraws
+
+
+def clock(seconds: float) -> str:
+    """A duration as M:SS, or H:MM:SS from an hour up."""
+    minutes, secs = divmod(int(seconds), 60)
+    hours, minutes = divmod(minutes, 60)
+    return f"{hours}:{minutes:02d}:{secs:02d}" if hours else f"{minutes}:{secs:02d}"
+
+
+class Spinner:
+    """A status line redrawn in place while one image is generated: a spinner frame,
+    which image of --count, the phase (prompt encoding, denoising step k/n,
+    decoding), the time so far and the time left. A step takes 5-36s on the M1
+    Max, so the spinner shows that the run is alive between steps. It draws only
+    on a terminal; anywhere else, such as a bench.py log, the pipeline's tqdm bar
+    stays."""
+
+    def __init__(self, stream: TextIO, label: str = "") -> None:
+        self.stream = stream
+        self.label = label
+        self.enabled = stream.isatty()
+        self.start = time.perf_counter()
+        self.total = 0
+        self.step = 0
+        self.denoise_start: float | None = None
+        self.step_time = 0.0  # when the last step finished
+        self.decoding = False
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._run, name="spinner", daemon=True)
+
+    def __enter__(self) -> Self:
+        self.start = time.perf_counter()
+        if self.enabled:
+            self._thread.start()
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        if self.enabled:
+            self._stop.set()
+            self._thread.join()
+            # an empty line for what is printed next
+            self.stream.write("\r\033[K")
+            self.stream.flush()
+
+    def begin_steps(self, total: int) -> None:
+        self.total, self.step, self.decoding = total, 0, False
+        self.denoise_start = self.step_time = time.perf_counter()
+
+    def advance(self, n: int = 1) -> None:
+        self.step += n
+        self.step_time = time.perf_counter()
+
+    def end_steps(self) -> None:
+        self.decoding = True
+
+    def status(self, now: float) -> str:
+        parts = [self.label] if self.label else []
+        left = None
+        if self.decoding:
+            parts.append("decoding")
+        elif self.denoise_start is None:
+            parts.append("encoding prompt")
+        else:
+            parts.append(f"step {self.step}/{self.total}")
+            if self.step:
+                per_step = (self.step_time - self.denoise_start) / self.step
+                left = per_step * (self.total - self.step) - (now - self.step_time)
+        parts.append(f"{clock(now - self.start)} elapsed")
+        if left is not None:
+            parts.append(f"~{clock(max(left, 0))} left")
+        return " · ".join(parts)
+
+    def _run(self) -> None:
+        for frame in itertools.cycle(SPINNER_FRAMES):
+            # a line wider than the terminal wraps, and \r redraws only its last row
+            width = shutil.get_terminal_size().columns - 3
+            status = self.status(time.perf_counter())[:width]
+            self.stream.write(f"\r\033[K{C_CYAN}{frame}{C_RESET} {status}")
+            self.stream.flush()
+            if self._stop.wait(SPINNER_INTERVAL):
+                return
+
+
+class StepCount:
+    """Stands in for a pipeline's tqdm progress bar while the spinner draws: it
+    passes the denoising steps on to the spinner and draws nothing itself."""
+
+    def __init__(
+        self,
+        spinner: Spinner,
+        iterable: Iterable[Any] | None = None,
+        total: int | None = None,
+    ) -> None:
+        self.spinner = spinner
+        self.iterable = iterable
+        if total is None and isinstance(iterable, Sized):
+            total = len(iterable)
+        spinner.begin_steps(total or 0)
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.close()
+
+    def __iter__(self) -> Iterator[Any]:
+        for item in self.iterable or ():
+            yield item
+            self.update()
+        self.close()
+
+    def update(self, n: int = 1) -> None:
+        self.spinner.advance(n)
+
+    def close(self) -> None:
+        self.spinner.end_steps()
+
+
+def progress_owners(pipe: Pipeline) -> list[Any]:
+    """What makes the pipeline's progress bars: a standard pipeline itself, or for
+    a modular pipeline the loop blocks nested in the block tree it runs
+    (pipe._blocks - pipe.blocks is a copy), which pipe.set_progress_bar_config
+    does not reach."""
+    if not isinstance(pipe, ModularPipeline):
+        return [pipe] if hasattr(pipe, "progress_bar") else []
+    owners: list[Any] = []
+    todo: list[Any] = [pipe._blocks]
+    while todo:
+        block = todo.pop()
+        if hasattr(block, "progress_bar"):
+            owners.append(block)
+        todo.extend(getattr(block, "sub_blocks", {}).values())
+    return owners
+
+
+@contextlib.contextmanager
+def counting_steps(pipe: Pipeline, spinner: Spinner) -> Iterator[None]:
+    """Send the pipeline's denoising steps to the spinner instead of a tqdm bar,
+    for one generation."""
+    owners = progress_owners(pipe)
+
+    def progress_bar(
+        iterable: Iterable[Any] | None = None, total: int | None = None
+    ) -> StepCount:
+        return StepCount(spinner, iterable, total)
+
+    # an instance attribute shadows the progress_bar method until it is deleted
+    for owner in owners:
+        owner.progress_bar = progress_bar
+    try:
+        yield
+    finally:
+        for owner in owners:
+            del owner.progress_bar
+
+
 def generate_image(
     pipe: Pipeline,
     prompt: str,
     args: argparse.Namespace,
     seed: int,
+    index: int = 0,
 ) -> tuple[Image.Image, float]:
+    """Generate image `index` (0-based) of --count; returns it and the seconds the
+    pipeline took."""
     generator = torch.Generator("cpu").manual_seed(seed)
     kwargs = build_pipe_kwargs(args, prompt)
-    with contextlib.redirect_stdout(io.StringIO()):
+    label = f"image {index + 1}/{args.count}" if args.count > 1 else ""
+    # the pipeline's own prints are hidden below, so the spinner takes stdout first
+    spinner = Spinner(sys.stdout, label)
+    steps = (
+        counting_steps(pipe, spinner) if spinner.enabled else contextlib.nullcontext()
+    )
+    with spinner, steps, contextlib.redirect_stdout(io.StringIO()):
         t1 = time.perf_counter()
         if isinstance(pipe, ModularPipeline):
             # a modular pipeline returns its state; output= picks one value of it
@@ -726,7 +897,9 @@ def run_interactive(
                     seed = resolve_seed(args.seed, counter * args.count + i)
                     print(f"[info] seed={seed} - generating, Ctrl+C to stop")
                     expanded_prompt = expand_prompt(prompt)
-                    image, gen_time = generate_image(pipe, expanded_prompt, args, seed)
+                    image, gen_time = generate_image(
+                        pipe, expanded_prompt, args, seed, i
+                    )
                     base = args.output or DEFAULT_OUTPUT
                     output = base.parent / (
                         f"{model_short_name(args.model)}_{timestamp()}_{counter:03d}"
@@ -762,7 +935,7 @@ def run_batch(
             seed = resolve_seed(args.seed, i)
             print(f"[info] seed={seed} - generating, Ctrl+C to stop")
             expanded_prompt = expand_prompt(args.prompt)
-            image, gen_time = generate_image(pipe, expanded_prompt, args, seed)
+            image, gen_time = generate_image(pipe, expanded_prompt, args, seed, i)
             output = args.output or Path("outputs") / (
                 f"{model_short_name(args.model)}_{timestamp()}.png"
             )

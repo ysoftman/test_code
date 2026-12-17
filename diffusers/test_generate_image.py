@@ -8,6 +8,8 @@ import json
 import os
 import sys
 import tempfile
+import threading
+import time
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
@@ -27,15 +29,20 @@ from generate_image import (
     MODELS,
     PROMPT_MARKERS,
     SYSTEM_PROMPTS,
+    Spinner,
+    StepCount,
     apply_model_defaults,
     build_metadata,
     build_pipe_kwargs,
     check_size,
+    clock,
+    counting_steps,
     denoiser,
     expand_prompt,
     load_pipeline,
     parse_args,
     place_pipeline,
+    progress_owners,
     resolve_dtype,
     resolve_model,
     run_batch,
@@ -504,6 +511,114 @@ assert session("interactive", ["ok", "ok"], typed=typed) == (2, 2, [], None)
 assert session("batch", ["ok", "interrupt", "ok"], "-n", "3") == (2, 1, [], 130)
 assert session("batch", ["ok", "ok"], "-n", "2") == (2, 2, [], None)
 
+
+# the spinner line: which image of --count (only with more than one), the phase,
+# the time so far and, once a step has finished, the time left
+assert (clock(0), clock(65.9), clock(3723)) == ("0:00", "1:05", "1:02:03")
+spinner = Spinner(io.StringIO(), "image 2/3")
+spinner.start = 0.0
+assert spinner.status(5.0) == "image 2/3 · encoding prompt · 0:05 elapsed"
+spinner.total, spinner.denoise_start = 9, 10.0
+assert spinner.status(12.0) == "image 2/3 · step 0/9 · 0:12 elapsed"
+# 3 steps in 30s -> 10s a step, 6 to go, 5s into the next
+spinner.step, spinner.step_time = 3, 40.0
+assert spinner.status(45.0) == "image 2/3 · step 3/9 · 0:45 elapsed · ~0:55 left"
+spinner.decoding = True
+assert Spinner(io.StringIO()).enabled is False
+assert spinner.status(100.0) == "image 2/3 · decoding · 1:40 elapsed"
+
+
+class FakeTerminal(io.StringIO):
+    def isatty(self) -> bool:
+        return True
+
+
+# on a terminal the line is redrawn in place until the image is done, then cleared
+# for the next print; anywhere else nothing is drawn
+with (
+    mock.patch.object(generate_image, "SPINNER_INTERVAL", 0.01),
+    Spinner(term := FakeTerminal(), "image 1/2"),
+):
+    time.sleep(0.1)
+frames = term.getvalue().split("\r\033[K")
+assert len(frames) > 3 and frames[-1] == "", frames[-3:]
+assert all("image 1/2 · encoding prompt" in f for f in frames[1:-1]), frames[1]
+assert len({f.split(" ")[0] for f in frames[1:-1]}) > 1, "the frame never turned"
+with Spinner(quiet := io.StringIO()):
+    pass
+assert quiet.getvalue() == ""
+
+
+class StepPipe(FakePipe):
+    """A FakePipe that reports its denoising steps the way the pipelines do."""
+
+    def __init__(self, script: list[str], steps: int = 3) -> None:
+        super().__init__(script)
+        self.steps = steps
+        self.bars: list[str] = []
+
+    def progress_bar(self, iterable: object = None, total: int | None = None):
+        return contextlib.nullcontext(SimpleNamespace(update=lambda n=1: None))
+
+    def __call__(self, **kwargs: object) -> SimpleNamespace:
+        with self.progress_bar(total=self.steps) as bar:
+            self.bars.append(type(bar).__name__)
+            for _ in range(self.steps):
+                bar.update()
+        return super().__call__(**kwargs)
+
+
+# the spinner counts the steps through the pipeline's progress bar, in either of
+# the ways tqdm is used, and the pipeline gets its own progress bar back after
+pipe = StepPipe(["ok"])
+spinner = Spinner(io.StringIO())
+with counting_steps(cast(Any, pipe), spinner):
+    with pipe.progress_bar(total=4) as bar:
+        assert isinstance(bar, StepCount) and spinner.total == 4
+        bar.update()
+        bar.update(2)
+    assert (spinner.step, spinner.decoding) == (3, True)
+    assert list(pipe.progress_bar(range(5))) == list(range(5))
+    assert (spinner.total, spinner.step, spinner.decoding) == (5, 5, True)
+assert "progress_bar" not in vars(pipe)
+# a modular pipeline makes its bars in the denoise loop blocks deep in its block
+# tree (the text-to-image and the image-conditioned one), which get it there
+owners = progress_owners(flux3)
+assert sorted(type(o).__name__ for o in owners) == ["Flux3DistilledDenoiseStep"] * 2
+with counting_steps(flux3, spinner):
+    assert all(isinstance(o.progress_bar(total=2), StepCount) for o in owners)
+assert not any("progress_bar" in vars(o) for o in owners)
+
+# generate_image draws the spinner, with "image i/n" for -n above 1, only when
+# stdout is a terminal; otherwise the pipeline keeps its own (tqdm) progress bar
+for out, count, bar in (
+    (FakeTerminal(), "3", "StepCount"),
+    (FakeTerminal(), "1", "StepCount"),
+    (io.StringIO(), "3", "SimpleNamespace"),
+):
+    pipe = StepPipe(["ok"])
+    with contextlib.redirect_stdout(out):
+        generate(cast(Any, pipe), "a cat", parse("-n", count), 42, 1)
+    assert pipe.bars == [bar] and "progress_bar" not in vars(pipe), (count, bar)
+    drawn = out.getvalue()
+    if not out.isatty():
+        assert drawn == "", drawn
+        continue
+    assert drawn.endswith("\r\033[K") and "encoding prompt" in drawn, drawn
+    assert ("image 2/3 · " in drawn) == (count == "3"), drawn
+
+# Ctrl+C mid-image still stops the spinner, clears its line and gives the pipeline
+# its progress bar back, so an interactive session can go on to the next prompt
+pipe = StepPipe(["interrupt"])
+with contextlib.redirect_stdout(out := FakeTerminal()):
+    try:
+        generate(cast(Any, pipe), "a cat", parse(), 42)
+    except KeyboardInterrupt:
+        pass
+    else:
+        raise AssertionError("the interrupt was swallowed")
+assert out.getvalue().endswith("\r\033[K") and "progress_bar" not in vars(pipe)
+assert not any(t.name == "spinner" for t in threading.enumerate())
 
 # main() loads through load_pipeline and places through place_pipeline, the same
 # path bench.py takes, for every preset
