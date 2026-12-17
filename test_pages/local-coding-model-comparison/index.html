@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Local Coding LLM Comparison</title>
+    <title>Local Coding Model Comparison</title>
     <script>
       (() => {
         let saved = null;
@@ -767,7 +767,7 @@
             · <span id="eyebrow-date"></span
           ></span>
         </div>
-        <h1>Local Coding LLM Comparison</h1>
+        <h1>Local Coding Model Comparison</h1>
         <p class="lede">
           Apple M1 Max 32GB 맥 한 대에 받아 둔 로컬 LLM을
           <strong>Ollama</strong>와 <strong>mlx-lm</strong>으로 실행해
@@ -1982,8 +1982,8 @@
           측정 스크립트는 Python 표준 라이브러리만 씁니다. Ollama 서버가 떠
           있어야 하고, mlx-lm으로 돌리는 모델을 재려면 <code>mlx-lm</code>이
           설치되어 있어야 합니다. 측정 스크립트와 과제, 모델별 결과는 페이지와
-          따로 저장소 최상위 <code>llm-coding-bench/</code> 디렉터리에 있고,
-          측정할 모델은 <code>llm-coding-bench/models.json</code>에 적습니다.
+          따로 저장소 최상위 <code>coding-model-bench/</code> 디렉터리에 있고,
+          측정할 모델은 <code>coding-model-bench/models.json</code>에 적습니다.
         </p>
         <p class="callout">
           <strong>주의</strong>
@@ -1993,7 +1993,7 @@
         </p>
         <pre class="cmd">
 # 저장소 최상위에서 측정 디렉터리로 이동
-cd llm-coding-bench
+cd coding-model-bench
 
 # 정답과 오답으로 과제와 채점 스크립트가 맞는지 확인
 python3 run.py selftest
@@ -2008,7 +2008,7 @@ python3 run.py speed --model qwen3-coder-30b-mlx
 python3 run.py aggregate
 
 # 만든 results.json 을 페이지 폴더로 복사
-cp results.json ../test_pages/local-coding-llm-comparison/results.json
+cp results.json ../test_pages/local-coding-model-comparison/results.json
 
 # 페이지 보기: results.json 을 fetch 하므로 정적 서버로 연다
 cd ../test_pages
@@ -2016,12 +2016,12 @@ python3 -m http.server 8000</pre>
         <p class="note">
           과제 형식과 채점 규약은
           <a
-            href="https://github.com/ysoftman/test_code/tree/main/llm-coding-bench"
+            href="https://github.com/ysoftman/test_code/tree/main/coding-model-bench"
             target="_blank"
             rel="noopener"
             >저장소</a
-          >의 <code>llm-coding-bench/tasks/README.md</code>에, 측정과 재측정
-          방법은 <code>llm-coding-bench/README.md</code>에 있습니다.
+          >의 <code>coding-model-bench/tasks/README.md</code>에, 측정과 재측정
+          방법은 <code>coding-model-bench/README.md</code>에 있습니다.
         </p>
       </section>
 
@@ -2030,7 +2030,7 @@ python3 -m http.server 8000</pre>
         개발용 머신에서 과제마다 한 번씩 잰 값이라 다른 환경에서는 수치가 달라질
         수 있습니다. · Source:
         <a
-          href="https://github.com/ysoftman/test_code/tree/main/test_pages/local-coding-llm-comparison"
+          href="https://github.com/ysoftman/test_code/tree/main/test_pages/local-coding-model-comparison"
           target="_blank"
           rel="noopener"
           >github.com/ysoftman/test_code</a
@@ -3387,9 +3387,9 @@ python3 -m http.server 8000</pre>
       }
 
       const taskTitle = (t) => String(t.title ?? t.id);
-      // 과제 디렉터리(지시문, 채점 스크립트, 정답)는 llm-coding-bench/tasks/<lang>/<dir_id>/ 에 있다
+      // 과제 디렉터리(지시문, 채점 스크립트, 정답)는 coding-model-bench/tasks/<lang>/<dir_id>/ 에 있다
       const TASKS_URL =
-        "https://github.com/ysoftman/test_code/tree/main/llm-coding-bench/tasks";
+        "https://github.com/ysoftman/test_code/tree/main/coding-model-bench/tasks";
       const taskUrl = (t) =>
         t.lang && t.dir_id
           ? `${TASKS_URL}/${encodeURIComponent(t.lang)}/${encodeURIComponent(t.dir_id)}`
@@ -4144,13 +4144,13 @@ python3 -m http.server 8000</pre>
               render(data);
             } catch (err) {
               fail(
-                `results.json 에 표시할 결과가 없거나 형식이 예상과 달라 결과를 표시하지 못했습니다 (${err.message}). llm-coding-bench 에서 python3 run.py aggregate 로 다시 만든 results.json 을 이 폴더에 복사해 주세요.`,
+                `results.json 에 표시할 결과가 없거나 형식이 예상과 달라 결과를 표시하지 못했습니다 (${err.message}). coding-model-bench 에서 python3 run.py aggregate 로 다시 만든 results.json 을 이 폴더에 복사해 주세요.`,
               );
             }
           },
           (err) =>
             fail(
-              `results.json 을 불러오거나 해석하지 못했습니다 (${err.message}). 아직 측정 전이거나, 파일을 직접 연 경우입니다. 정적 서버로 열거나, llm-coding-bench 에서 python3 run.py aggregate 로 만든 results.json 을 이 폴더에 복사해 주세요.`,
+              `results.json 을 불러오거나 해석하지 못했습니다 (${err.message}). 아직 측정 전이거나, 파일을 직접 연 경우입니다. 정적 서버로 열거나, coding-model-bench 에서 python3 run.py aggregate 로 만든 results.json 을 이 폴더에 복사해 주세요.`,
             ),
         );
     </script>

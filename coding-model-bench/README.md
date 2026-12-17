@@ -1,6 +1,6 @@
-# LLM Coding Bench
+# Coding Model Bench
 
-Apple M1 Max 32GB 맥에 받아 둔 로컬 LLM(Ollama, mlx-lm)에게 Go · Rust · C++ · Python · JavaScript 코딩 과제를 풀게 해, 답이 나오는 속도와 코드가 테스트를 통과하는 비율을 실측하는 하니스. 결과는 `test_pages/local-coding-llm-comparison` 페이지가 보여 준다.
+Apple M1 Max 32GB 맥에 받아 둔 로컬 LLM(Ollama, mlx-lm)에게 Go · Rust · C++ · Python · JavaScript 코딩 과제를 풀게 해, 답이 나오는 속도와 코드가 테스트를 통과하는 비율을 실측하는 하니스. 결과는 `test_pages/local-coding-model-comparison` 페이지가 보여 준다.
 
 - `run.py` — 모델에게 과제를 풀게 하고 채점하는 측정 스크립트. Python 표준 라이브러리만 쓴다
 - `models.json` — 측정 대상 모델 목록. `key` 가 명령의 `--model` 값이다. 만든 곳(`developer`), 내려받은 곳(`source`, `source_url`), 원본 모델(`base_model`, `base_model_url`), 라이선스(`license`, `license_url`)도 여기에 적으며, `aggregate` 가 `results.json` 의 `models[]` 로 그대로 옮겨 페이지의 "출처와 라이선스" 표가 된다. `reference: true` 인 항목(`claude-opus-5-5`)은 참고 기준선이고 로컬 모델이 아니라 샘플링, 크기, 라이선스 칸이 `null` 이다
@@ -34,7 +34,7 @@ Ollama 서버가 떠 있어야 하고, mlx-lm 으로 돌리는 모델을 재려�
 측정 스크립트는 모델이 만든 코드를 채점하려고 로컬에서 그대로 컴파일하고 실행한다(임시 디렉터리에서, 사용자 권한으로). 신뢰할 수 없는 모델로 돌릴 때는 격리된 환경에서 실행한다.
 
 ```bash
-cd llm-coding-bench
+cd coding-model-bench
 
 # 정답과 오답으로 과제와 채점 스크립트가 맞는지 확인
 python3 run.py selftest
@@ -67,9 +67,9 @@ python3 run.py aggregate
 
 ## 페이지에 반영
 
-`aggregate` 가 이 디렉터리의 `results.json` 을 다시 쓰면, 페이지 디렉터리로 복사한다. 페이지는 수정 없이 새 값을 그린다. 손으로 고칠 부분은 `test_pages/local-coding-llm-comparison/README.md` 의 "페이지 갱신" 절에 있다.
+`aggregate` 가 이 디렉터리의 `results.json` 을 다시 쓰면, 페이지 디렉터리로 복사한다. 페이지는 수정 없이 새 값을 그린다. 손으로 고칠 부분은 `test_pages/local-coding-model-comparison/README.md` 의 "페이지 갱신" 절에 있다.
 
 ```bash
-cd llm-coding-bench
-cp results.json ../test_pages/local-coding-llm-comparison/results.json
+cd coding-model-bench
+cp results.json ../test_pages/local-coding-model-comparison/results.json
 ```

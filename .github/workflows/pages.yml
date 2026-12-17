@@ -268,10 +268,10 @@ jobs:
           cp "$SRC/local-image-model-comparison/results.json" "$OUT/local-image-model-comparison/"
           cp diffusers/bench/results/*.png "$OUT/local-image-model-comparison/images/"
 
-          # local-coding-llm-comparison: 단일 정적 페이지 + 실측 결과 JSON. README.md 는 배포하지 않는다. 하니스와 과제는 llm-coding-bench/ 에 있다
-          mkdir -p "$OUT/local-coding-llm-comparison"
-          cp "$SRC/local-coding-llm-comparison/index.html" "$OUT/local-coding-llm-comparison/"
-          cp "$SRC/local-coding-llm-comparison/results.json" "$OUT/local-coding-llm-comparison/"
+          # local-coding-model-comparison: 단일 정적 페이지 + 실측 결과 JSON. README.md 는 배포하지 않는다. 하니스와 과제는 coding-model-bench/ 에 있다
+          mkdir -p "$OUT/local-coding-model-comparison"
+          cp "$SRC/local-coding-model-comparison/index.html" "$OUT/local-coding-model-comparison/"
+          cp "$SRC/local-coding-model-comparison/results.json" "$OUT/local-coding-model-comparison/"
 
           # 최상위 랜딩(index.html) 우하단에만 빌드/배포 시간 배지 삽입
           # (모든 페이지에 넣으면 iframe 으로 띄우는 데모·앱 화면 안에도 배지가 겹쳐 보인다)

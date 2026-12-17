@@ -1,20 +1,20 @@
-# Local Coding LLM Comparison
+# Local Coding Model Comparison
 
 Apple M1 Max 32GB 맥에 받아 둔 로컬 LLM(Ollama, mlx-lm)에게 Go · Rust · C++ · Python · JavaScript 코딩 과제를 풀게 해, 답이 나오는 속도와 코드가 테스트를 통과하는 비율을 실측해 추천 순위와 함께 보여 주는 단일 정적 페이지.
 
 - `index.html` — 추천 순위, 속도 · 품질 차트와 표, 과제 목록, 측정 방법, 용어 설명 (빌드 단계 없음)
-- `results.json` — `llm-coding-bench/run.py aggregate` 가 만든 실측 결과의 사본. 페이지가 `fetch` 해서 렌더링한다
+- `results.json` — `coding-model-bench/run.py aggregate` 가 만든 실측 결과의 사본. 페이지가 `fetch` 해서 렌더링한다
 
-측정 하니스, 과제, 모델 목록, 모델별 결과는 저장소 최상위의 `llm-coding-bench/` 에 있다. 측정 방법과 재측정 절차는 `llm-coding-bench/README.md` 를 본다.
+측정 하니스, 과제, 모델 목록, 모델별 결과는 저장소 최상위의 `coding-model-bench/` 에 있다. 측정 방법과 재측정 절차는 `coding-model-bench/README.md` 를 본다.
 
 ## 실측 결과 넣기
 
-`llm-coding-bench` 에서 `python3 run.py aggregate` 가 `llm-coding-bench/results.json` 을 만든다. 두 파일 모두 저장소에 커밋한다.
+`coding-model-bench` 에서 `python3 run.py aggregate` 가 `coding-model-bench/results.json` 을 만든다. 두 파일 모두 저장소에 커밋한다.
 
 ```bash
-cd test_pages/local-coding-llm-comparison
+cd test_pages/local-coding-model-comparison
 # 실측 결과를 그대로 복사한다. 페이지는 수정 없이 새 값을 그린다
-cp ../../llm-coding-bench/results.json results.json
+cp ../../coding-model-bench/results.json results.json
 ```
 
 ## 페이지 갱신
@@ -36,5 +36,5 @@ cp ../../llm-coding-bench/results.json results.json
 ```bash
 cd test_pages
 python3 -m http.server 8000
-# http://localhost:8000/local-coding-llm-comparison/
+# http://localhost:8000/local-coding-model-comparison/
 ```

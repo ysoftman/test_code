@@ -1,12 +1,12 @@
 # 과제 형식
 
-로컬 코딩 모델에게 풀게 하는 과제의 디렉터리 구성과 채점 규약입니다. 하니스(`llm-coding-bench/run.py`)와
+로컬 코딩 모델에게 풀게 하는 과제의 디렉터리 구성과 채점 규약입니다. 하니스(`coding-model-bench/run.py`)와
 모든 과제가 이 규약을 따릅니다.
 
 ## 디렉터리
 
 ```text
-llm-coding-bench/tasks/<lang>/<task-id>/
+coding-model-bench/tasks/<lang>/<task-id>/
   task.json            과제 정보
   prompt.md            모델에게 그대로 주는 지시문 (영어)
   run.sh               빌드 + 테스트 + 결과 한 줄 출력
@@ -112,7 +112,7 @@ RESULT build=ok passed=7 total=8
 
 ## 과제를 추가하거나 고친 뒤 확인
 
-아래 명령은 `llm-coding-bench` 디렉터리에서 실행합니다.
+아래 명령은 `coding-model-bench` 디렉터리에서 실행합니다.
 
 ```bash
 # 정답과 오답을 하니스와 같은 경로로 채점

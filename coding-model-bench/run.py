@@ -15,7 +15,7 @@ re-executes itself under the mlx-lm tool interpreter when mlx_lm is not importab
 
 The task layout and the grading contract are described in tasks/README.md.
 aggregate writes results.json next to this file; the comparison page in
-test_pages/local-coding-llm-comparison shows a copy of it.
+test_pages/local-coding-model-comparison shows a copy of it.
 Only the standard library is used; mlx_lm is imported lazily for MLX models.
 """
 
