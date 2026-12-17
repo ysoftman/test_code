@@ -1,0 +1,75 @@
+{
+	"id": "flux2-klein-4b",
+	"status": "ok",
+	"error": null,
+	"date": "2026-12-16T09:44:07Z",
+	"runtime": "diffusers",
+	"precision": "bfloat16",
+	"repo": "black-forest-labs/FLUX.2-klein-4B",
+	"device": "mps",
+	"steps": 4,
+	"guidance": 1.0,
+	"seed": 42,
+	"width": 1024,
+	"height": 1024,
+	"overrides": false,
+	"loadSec": 16.13,
+	"stepSec": 11.56,
+	"imageSec": 83.38,
+	"generateSec": null,
+	"medianExcludesWarmup": true,
+	"imageIncludesLoad": false,
+	"weightsGb": 14.87,
+	"peakGb": null,
+	"swapDeltaGb": null,
+	"images": [
+		{
+			"prompt": "portrait",
+			"file": "flux2-klein-4b_portrait.png",
+			"warmup": true,
+			"imageSec": 57.93,
+			"stepSec": 10.22,
+			"denoiseSec": 40.89,
+			"steps": 4,
+			"schedulerSteps": 4,
+			"denoiserCalls": 4
+		},
+		{
+			"prompt": "text",
+			"file": "flux2-klein-4b_text.png",
+			"warmup": false,
+			"imageSec": 68.86,
+			"stepSec": 11.04,
+			"denoiseSec": 44.15,
+			"steps": 4,
+			"schedulerSteps": 4,
+			"denoiserCalls": 4
+		},
+		{
+			"prompt": "layout",
+			"file": "flux2-klein-4b_layout.png",
+			"warmup": false,
+			"imageSec": 97.91,
+			"stepSec": 12.09,
+			"denoiseSec": 48.35,
+			"steps": 4,
+			"schedulerSteps": 4,
+			"denoiserCalls": 4
+		}
+	],
+	"detail": {
+		"packages": {
+			"torch": "2.15.0",
+			"diffusers": "0.43.0",
+			"transformers": "5.27.0"
+		},
+		"weightsBytes": {
+			"vae": 168092750,
+			"text_encoder": 8044936704,
+			"transformer": 7751089152
+		},
+		"denoiser": "Flux2Transformer2DModel",
+		"scheduler": "FlowMatchEulerDiscreteScheduler",
+		"mpsDriverPeakBytes": 24440127488
+	}
+}

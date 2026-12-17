@@ -2,5 +2,9 @@
 outputs/
 __pycache__/
 *.pyc
-# bench.py 출력: 실측(bench/results)과 빠른 확인(bench/smoke)
-bench/
+# bench.py 출력. 실측 결과(bench/results)의 JSON 과 PNG 는 커밋해 측정끼리 비교하고
+# 이미지 비교 페이지가 PNG 를 그대로 쓴다. 로그와 빠른 확인(bench/smoke)은 커밋하지 않는다
+bench/smoke/
+bench/results/*
+!bench/results/*.json
+!bench/results/*.png

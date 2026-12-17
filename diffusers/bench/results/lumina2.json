@@ -1,0 +1,75 @@
+{
+	"id": "lumina2",
+	"status": "ok",
+	"error": null,
+	"date": "2026-12-16T10:07:39Z",
+	"runtime": "diffusers",
+	"precision": "float16",
+	"repo": "Alpha-VLLM/Lumina-Image-2.0",
+	"device": "mps",
+	"steps": 50,
+	"guidance": 4.0,
+	"seed": 42,
+	"width": 1024,
+	"height": 1024,
+	"overrides": false,
+	"loadSec": 17.4,
+	"stepSec": 5.61,
+	"imageSec": 282.11,
+	"generateSec": null,
+	"medianExcludesWarmup": true,
+	"imageIncludesLoad": false,
+	"weightsGb": 9.89,
+	"peakGb": null,
+	"swapDeltaGb": null,
+	"images": [
+		{
+			"prompt": "portrait",
+			"file": "lumina2_portrait.png",
+			"warmup": true,
+			"imageSec": 292.0,
+			"stepSec": 5.8,
+			"denoiseSec": 289.79,
+			"steps": 50,
+			"schedulerSteps": 50,
+			"denoiserCalls": 62
+		},
+		{
+			"prompt": "text",
+			"file": "lumina2_text.png",
+			"warmup": false,
+			"imageSec": 282.48,
+			"stepSec": 5.61,
+			"denoiseSec": 280.52,
+			"steps": 50,
+			"schedulerSteps": 50,
+			"denoiserCalls": 62
+		},
+		{
+			"prompt": "layout",
+			"file": "lumina2_layout.png",
+			"warmup": false,
+			"imageSec": 281.73,
+			"stepSec": 5.6,
+			"denoiseSec": 279.77,
+			"steps": 50,
+			"schedulerSteps": 50,
+			"denoiserCalls": 62
+		}
+	],
+	"detail": {
+		"packages": {
+			"torch": "2.15.0",
+			"diffusers": "0.43.0",
+			"transformers": "5.27.0"
+		},
+		"weightsBytes": {
+			"vae": 167639366,
+			"text_encoder": 5228684802,
+			"transformer": 5219538304
+		},
+		"denoiser": "Lumina2Transformer2DModel",
+		"scheduler": "FlowMatchEulerDiscreteScheduler",
+		"mpsDriverPeakBytes": 19313737728
+	}
+}

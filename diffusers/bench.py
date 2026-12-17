@@ -29,6 +29,10 @@ Files in --out-dir (default: bench/results next to this file):
     <model>.log            the process output and its /usr/bin/time -l report (`all`)
     results.json           every model, for the comparison page (`all` only)
 
+git keeps the JSON and PNG files of bench/results, so measurements can be
+compared across commits, and test_pages/local-image-model-comparison shows these
+PNGs as they are; logs and bench/smoke stay out of the repository.
+
 What is measured:
 
     loadSec      generate_image.load_pipeline() to the end of pipe.to(device)

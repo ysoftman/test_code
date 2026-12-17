@@ -1,0 +1,75 @@
+{
+	"id": "z-image",
+	"status": "ok",
+	"error": null,
+	"date": "2026-12-16T10:22:26Z",
+	"runtime": "diffusers",
+	"precision": "bfloat16",
+	"repo": "Tongyi-MAI/Z-Image",
+	"device": "mps",
+	"steps": 50,
+	"guidance": 4.0,
+	"seed": 42,
+	"width": 1024,
+	"height": 1024,
+	"overrides": false,
+	"loadSec": 25.8,
+	"stepSec": 36.0,
+	"imageSec": 1836.66,
+	"generateSec": null,
+	"medianExcludesWarmup": true,
+	"imageIncludesLoad": false,
+	"weightsGb": 19.11,
+	"peakGb": null,
+	"swapDeltaGb": null,
+	"images": [
+		{
+			"prompt": "portrait",
+			"file": "z-image_portrait.png",
+			"warmup": true,
+			"imageSec": 2910.8,
+			"stepSec": 57.87,
+			"denoiseSec": 2893.26,
+			"steps": 50,
+			"schedulerSteps": 50,
+			"denoiserCalls": 50
+		},
+		{
+			"prompt": "text",
+			"file": "z-image_text.png",
+			"warmup": false,
+			"imageSec": 1869.99,
+			"stepSec": 36.63,
+			"denoiseSec": 1831.39,
+			"steps": 50,
+			"schedulerSteps": 50,
+			"denoiserCalls": 50
+		},
+		{
+			"prompt": "layout",
+			"file": "z-image_layout.png",
+			"warmup": false,
+			"imageSec": 1803.33,
+			"stepSec": 35.37,
+			"denoiseSec": 1768.42,
+			"steps": 50,
+			"schedulerSteps": 50,
+			"denoiserCalls": 50
+		}
+	],
+	"detail": {
+		"packages": {
+			"torch": "2.15.0",
+			"diffusers": "0.43.0",
+			"transformers": "5.27.0"
+		},
+		"weightsBytes": {
+			"vae": 167639366,
+			"text_encoder": 8044936704,
+			"transformer": 12309817472
+		},
+		"denoiser": "ZImageTransformer2DModel",
+		"scheduler": "FlowMatchEulerDiscreteScheduler",
+		"mpsDriverPeakBytes": 29345447936
+	}
+}
