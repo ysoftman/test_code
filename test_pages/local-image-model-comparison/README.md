@@ -26,17 +26,17 @@ rg -n "이 맥에서" index.html
 
 ## 실측 결과 넣기
 
-`diffusers/bench.py all` 이 `diffusers/outputs/bench/` 에 `results.json` 과 `<model>_<prompt>.png`(1024×1024, 장당 1–2MB)를 만든다. 측정 방법과 results.json 스키마는 `diffusers/bench.py` 의 docstring 에 있다.
+`diffusers/bench.py all` 이 `diffusers/bench/results/` 에 `results.json` 과 `<model>_<prompt>.png`(1024×1024, 장당 1–2MB)를 만든다. 측정 방법과 results.json 스키마는 `diffusers/bench.py` 의 docstring 에 있다.
 
 ```bash
 cd test_pages/local-image-model-comparison
 # 실측 결과를 그대로 복사한다. 페이지는 수정 없이 새 값을 그린다
-cp ../../diffusers/outputs/bench/results.json results.json
+cp ../../diffusers/bench/results/results.json results.json
 # 이전 측정의 이미지가 남지 않게 지운다
 rm -rf shots
 mkdir -p shots/full
 # 결과 PNG 마다 WebP 두 벌을 만든다. cwebp 는 brew install webp 로 설치
-for f in ../../diffusers/outputs/bench/*.png; do
+for f in ../../diffusers/bench/results/*.png; do
   name="$(basename "${f%.png}")"
   # 페이지에 싣는 썸네일: 768×768, 품질 85
   cwebp -quiet -q 85 -resize 768 0 "$f" -o "shots/$name.webp"

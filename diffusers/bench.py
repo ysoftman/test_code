@@ -4,7 +4,7 @@ weight memory, peak memory and swap growth, plus one image per fixed prompt.
 Usage (from this directory):
 
     # every model, each in its own process under /usr/bin/time -l, merged into
-    # outputs/bench/results.json
+    # bench/results/results.json
     .venv/bin/python bench.py all
 
     # some models; results.json keeps the entries of the models not run this time
@@ -13,7 +13,7 @@ Usage (from this directory):
     # quick check that a model loads and the step hooks fire (no memory figures),
     # written somewhere other than the real results
     .venv/bin/python bench.py run --model lumina2 --prompts portrait \
-        --steps 2 --width 256 --height 256 --out-dir outputs/bench-smoke
+        --steps 2 --width 256 --height 256 --out-dir bench/smoke
 
     # the prompt set as the models receive it, and generate_image.py's contract
     .venv/bin/python bench.py preflight
@@ -22,7 +22,7 @@ Every image uses seed 42 at 1024x1024 with the model's default steps and guidanc
 Loading uses only the local Hugging Face cache unless --online is given, so no
 network request lands in the load time.
 
-Files in --out-dir (default: outputs/bench next to this file):
+Files in --out-dir (default: bench/results next to this file):
 
     <model>_<prompt>.png   one image per prompt, with PNG text metadata
     <model>.json           what `run` measured inside the model's process
@@ -147,7 +147,7 @@ from pathlib import Path
 from typing import IO, Any, Self
 
 HERE = Path(__file__).resolve().parent
-DEFAULT_OUT_DIR = HERE / "outputs" / "bench"
+DEFAULT_OUT_DIR = HERE / "bench" / "results"
 RESULTS_FILE = "results.json"
 SCHEMA = 1
 SEED = 42

@@ -2,3 +2,5 @@
 outputs/
 __pycache__/
 *.pyc
+# bench.py 출력: 실측(bench/results)과 빠른 확인(bench/smoke)
+bench/
