@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Benchmark harness for local coding LLMs served by Ollama or MLX.
+"""Benchmark harness for local coding models served by Ollama or MLX.
 
 A reference model (Claude through the Claude Code CLI) solves the same tasks once and is
 shown next to the local models as a baseline; it is not ranked.
