@@ -15,6 +15,8 @@ extend-ignore-re = [
   ".*(?i)ysoftman.*",       # ignorecase https://docs.rs/regex/latest/regex/index.html#grouping-and-flags
   "(?i)ratatui",
   "APR_TCP_DEFER_ACCEP",
+  # local-coding-llm-comparison 벤치 결과의 16진수 설정 해시 (ba · ede · afe 같은 글자 조각 오탐)
+  '"config_hash": "[0-9a-f]+"',
 ]
 # 변수이름,함수이름등의 프그래밍 식별자로 분류되는 것들 중에서 오타 제외시킬 대상들 설정
 # valid identifiers(snake_case,CamelCase등으로 구분)

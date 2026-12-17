@@ -7,11 +7,10 @@ Apple M1 Max 32GB 맥에 받아 둔 로컬 LLM(Ollama, mlx-lm)에게 Go · Rust 
 - `bench/run.py` — 모델에게 과제를 풀게 하고 채점하는 측정 스크립트. Python 표준 라이브러리만 쓴다
 - `bench/models.json` — 측정 대상 모델 목록. `key` 가 명령의 `--model` 값이다. 만든 곳(`developer`), 내려받은 곳(`source`, `source_url`), 원본 모델(`base_model`, `base_model_url`), 라이선스(`license`, `license_url`)도 여기에 적으며, `aggregate` 가 `results.json` 의 `models[]` 로 그대로 옮겨 페이지의 "출처와 라이선스" 표가 된다. `reference: true` 인 항목(`claude-opus-5-5`)은 참고 기준선이고 로컬 모델이 아니라 샘플링, 크기, 라이선스 칸이 `null` 이다
 - `bench/tasks/` — 언어별 과제(지시문, 채점 스크립트, 정답과 오답). 형식과 채점 규약은 `bench/tasks/README.md`
-- `bench/results/` — 모델별 중간 결과. `aggregate` 가 이 파일들을 합친다. 저장소에는 넣지 않는다
-- `bench/raw/` — 과제별 프롬프트, 모델의 답, 채점 로그. 저장소에는 넣지 않는다
-- `bench/archive/` — `results.json` 에서 뺀 결과 원본(생각 모드 시범 측정). 저장소에는 넣지 않는다
+- `bench/results/` — 모델별 채점 결과. `aggregate` 가 이 파일들을 합쳐 `results.json` 을 만든다. 저장소에 넣는다
+- `bench/raw/` — 과제별 프롬프트, 모델의 답, 채점 로그와 `results.json` 에서 뺀 결과(`<key>/_results.json`, 생각 모드 시범 측정). 저장소에는 넣지 않는다
 
-`bench/results/` 와 `bench/raw/` 는 커밋하지 않는 중간 산출물이고, 페이지가 읽는 것은 `aggregate` 가 만든 `results.json` 하나다. `aggregate` 는 `bench/results/` 에 있는 모델만 모으므로, 나중에 모델을 추가하려면 `bench/results/` 가 남아 있는 같은 머신에서 이어서 재거나 전부 다시 재야 한다.
+페이지가 읽는 것은 `aggregate` 가 만든 `results.json` 하나다. `aggregate` 는 `bench/models.json` 의 모델 가운데 `bench/results/` 에 결과가 있는 것만 모은다. `bench/results/` 는 저장소에 있으므로 새로 clone 한 곳에서도 `aggregate` 로 `results.json` 을 다시 만들 수 있고, `bench` 는 결과가 있는 과제를 건너뛰어 빠진 과제만 이어서 잰다. `bench/raw/` 는 커밋하지 않는다. 그래서 저장된 답을 다시 채점하는 `regrade` 는 `bench/raw/` 가 남아 있는 측정 머신에서만 쓸 수 있다.
 
 ## 측정 방법
 
@@ -19,7 +18,7 @@ Apple M1 Max 32GB 맥에 받아 둔 로컬 LLM(Ollama, mlx-lm)에게 Go · Rust 
 - 모든 모델에 같은 시스템 프롬프트와 과제 지시문을 주고, 지시문 끝에 "파일 전체를 코드 블록 하나로 답하라"는 문장을 붙인다. seed 를 고정하고 과제마다 한 번만 생성해 첫 답만 채점한다
 - 샘플링 값(temperature, top_p, top_k, 벌점)은 모델과 생각 모드마다 개발사가 권장한 값을 쓴다. `bench/models.json` 의 `sampling` 에 적고 근거를 `sampling_source`, `sampling_source_url` 에 남기며, `aggregate` 가 `results.json` 의 `models[]` 로 옮겨 페이지의 "모델별 샘플링 값" 표가 된다. seed, `num_ctx` 처럼 모든 모델에 똑같이 주는 값은 `results.json` 의 `settings` 에 남는다
 - 모든 모델을 temperature 0 으로 맞추지 않은 이유는 두 가지다. Qwen3 모델 카드는 생각 모드에 탐욕적 디코딩을 쓰지 말라고 적고 있고 Gemma 4 모델 카드는 모든 용도에 같은 샘플링 값을 쓰라고 한다. 그리고 temperature 0 으로도 완전한 재현은 되지 않았다(Ollama 의 mlx 실행 엔진은 temperature 0, seed 고정에서도 실행할 때마다 출력이 조금 달랐다). 속도 측정만 temperature 0 으로 잰다(`speed.sampling` 이 `greedy`)
-- 생각(thinking) 기능을 켠 상태의 항목(`think: true`, `key` 는 끈 항목의 `key` 에 `-think` 를 붙인 것)은 `bench/models.json` 에 있지만, 6개 모델 × 5과제 시범 측정 30건 중 24건이 답을 끝내기 전에 중단돼 `results.json` 에 넣지 않았다. 원본은 `bench/archive/think-pilot/` 에 보관한다(`aggregate` 는 `bench/results/` 에 있는 모델만 모은다). 결과에 들어간 항목은 모두 생각을 끈 상태다. `bench/models.json` 의 `think` 로 켜고 끄며 `max_tokens` 로 최대 생성 토큰을 항목마다 정한다
+- 생각(thinking) 기능을 켠 상태의 항목(`think: true`, `key` 는 끈 항목의 `key` 에 `-think` 를 붙인 것)은 `bench/models.json` 에 있지만, 6개 모델 × 5과제 시범 측정 30건 중 24건이 답을 끝내기 전에 중단돼 `results.json` 에 넣지 않았다. 그 결과는 `bench/raw/<key>/_results.json` 에 보관한다(`aggregate` 는 `bench/results/` 에 있는 모델만 모은다). 결과에 들어간 항목은 모두 생각을 끈 상태다. `bench/models.json` 의 `think` 로 켜고 끄며 `max_tokens` 로 최대 생성 토큰을 항목마다 정한다
 - 답에서 코드 블록을 꺼내 과제가 정한 파일 이름으로 저장하고, 저장소 밖의 빈 임시 디렉터리에서 과제의 `run.sh` 로 빌드와 테스트를 실행한다. `run.sh` 는 빌드 성공 여부, 통과한 체크 수, 정적 검사 경고 수를 한 줄씩 출력한다
 - 품질 지표는 체크 통과율이다(`summary.checks_passed` / `checks_total`). 일부만 맞힌 과제도 맞힌 체크만큼 반영된다. 과제 통과는 체크를 모두 통과한 경우만 세는 보조 지표다(`tasks_passed`). 과제별 `wall_s`(요청부터 마지막 토큰까지, 생각 토큰 시간 포함, 모델 로딩과 컴파일 · 테스트 시간 제외)는 속도를 보여 줄 뿐 점수에는 반영하지 않는다
 - 같은 과제를 Claude Opus 5.5 에게도 한 번씩 풀게 해 참고 기준선으로 보여 준다(순위에는 넣지 않는다). Claude Code CLI 의 헤드리스 호출(`claude -p --model claude-opus-5-5 --effort medium`)을 저장소 밖 빈 디렉터리에서 실행하고, 도구, 사용자 · 프로젝트 설정, MCP 서버를 모두 끄고 세션도 저장하지 않는다. 시스템 프롬프트와 과제 지시문은 로컬 모델과 같다. 다만 Claude Code 가 요청마다 붙이는 약 750토큰의 머리말(SDK 정체성 문장, 조직 관리자 지침, 계정 안내, 실행 환경)은 끌 수 없어 함께 들어간다. `wall_s` 는 CLI 가 보고한 API 시간(`duration_api_ms`), `ttft_s` 는 첫 답 글자까지의 시간(`ttft_ms`, 생각 시간 포함), `gen_tokens` 는 생각 토큰을 포함한 출력 토큰 수, `think_tokens` 는 그중 생각 토큰 수다. 호출 자체가 실패하면(오류 응답, 네트워크) 두 번까지 다시 부르고, 사용량 한도 오류가 나면 다시 부르지 않고 멈춘다. 속도와 메모리는 재지 않는다. CLI 결과의 세션 id 같은 계정 관련 값은 `bench/raw/` 에도 남기지 않는다. 기준선 항목(`reference: true`, backend `claude_cli`)은 순위와 본 비교의 표, 차트에 넣지 않고 페이지의 "기준선(클라우드)" 블록에서만 보여 준다
