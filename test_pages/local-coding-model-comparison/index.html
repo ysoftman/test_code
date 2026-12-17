@@ -26,10 +26,13 @@
       /* 계열색은 모델이 아니라 런타임을 따른다. 값은 정본(js-server-framework-comparison)의 Node.js · Bun 색과 같다.
          모델은 6~10개라 모델마다 색을 주지 않고 이름을 직접 적는다 */
       /* 상태 칩은 색과 함께 모양도 다르다(꽉 참 · 반 · 빗금 · 점). 초록 · 주황 · 빨강은 색각 이상에서 서로 가까워 색만으로는 가를 수 없다 */
+      /* 참고 기준선(클라우드 모델)은 런타임 계열이 아니라 비교 기준이므로 채도 없는 회색을 쓴다.
+         그 밖의 런타임(--series-other)보다 진하게 두어 둘이 겹쳐도 가를 수 있다 */
       :root {
         --series-mlx: #2a78d6;
         --series-ollama: #eb6834;
         --series-other: #8b919c;
+        --series-base: #5f6673;
         --st-partial: #b07a00;
         --nav-h: 57px;
       }
@@ -38,6 +41,7 @@
           --series-mlx: #3987e5;
           --series-ollama: #d95926;
           --series-other: #6b717d;
+          --series-base: #8c93a0;
           --st-partial: #c9a700;
         }
       }
@@ -45,6 +49,7 @@
         --series-mlx: #3987e5;
         --series-ollama: #d95926;
         --series-other: #6b717d;
+        --series-base: #8c93a0;
         --st-partial: #c9a700;
       }
       .s-mlx {
@@ -55,6 +60,9 @@
       }
       .s-other {
         background: var(--series-other);
+      }
+      .s-base {
+        background: var(--series-base);
       }
       .st-pass {
         background: var(--pro);
@@ -80,6 +88,30 @@
       /* 기준선(클라우드 모델)이 results.json 에 있을 때만 보이는 글과 칸 */
       .base-only[hidden] {
         display: none !important;
+      }
+      /* 표와 차트에 함께 넣은 기준선 줄: 맨 위에 두고 아래 로컬 모델과 회색 선 하나로 가른다 */
+      tr.base > * {
+        border-bottom-color: var(--axis);
+      }
+      /* 격자에서는 기준선이 첫 열이라 오른쪽에 회색 선을 긋는다 */
+      #grid .base-col {
+        border-right: 1px solid var(--axis);
+      }
+      /* 기준선 값 표시: 막대 차트의 로컬 모델 줄마다 그어, 행을 이어 세로 점선 하나가 된다.
+         테두리가 아니라 채움으로 그린다(선 색은 보조 글자색) */
+      .ref {
+        position: absolute;
+        top: -7px;
+        bottom: -7px;
+        width: 1.5px;
+        margin-left: -0.75px;
+        background: repeating-linear-gradient(
+          to bottom,
+          var(--ink-2) 0 6px,
+          transparent 6px 10px
+        );
+        pointer-events: none;
+        z-index: 1;
       }
 
       /* navbar 가 두 줄로 접히는 폭에서도 제목이 가려지지 않게 실제 높이(--nav-h)를 쓴다 */
@@ -124,8 +156,9 @@
         display: grid;
         min-width: 0;
       }
-      /* 이름 옆의 생각 켬/끔 표시: doc.css 의 회색 테두리 chip 을 쓰고, 켠 쪽은 음영으로 구분한다 */
-      .chip.think {
+      /* 이름 옆의 생각 켬/끔과 기준선 표시: doc.css 의 회색 테두리 chip 을 쓰고, 생각을 켠 쪽은 음영으로 구분한다 */
+      .chip.think,
+      .chip.base-tag {
         margin-left: 2px;
         padding: 0 6px;
         font-size: 11px;
@@ -239,6 +272,22 @@
       }
       #rank-table td.why span {
         display: block;
+      }
+      /* 기준선과 견준 Gemma 4: 칸마다 문장이 들어가므로 열마다 최소 폭을 주고, 수준 칸은 첫 줄에 한 줄 요약을 둔다 */
+      #vs-table {
+        min-width: 1040px;
+      }
+      #vs-table td.lv {
+        min-width: 15rem;
+        color: var(--ink-2);
+        font-size: 13.5px;
+        line-height: 1.6;
+      }
+      #vs-table td.lv strong {
+        display: block;
+        margin-bottom: 2px;
+        color: var(--ink);
+        font-size: 14px;
       }
       #task-table td small {
         display: block;
@@ -492,10 +541,11 @@
         display: grid;
         gap: 2px;
       }
+      /* 칸은 행 높이만큼 늘여, 기준선 점선(.ref)이 행과 행 사이에서 끊기지 않게 한다 */
       .brow {
         display: grid;
         grid-template-columns: 15rem repeat(var(--n), minmax(0, 1fr));
-        align-items: center;
+        align-items: stretch;
         gap: 2px 24px;
         padding: 6px 8px;
         margin-inline: -8px;
@@ -507,7 +557,14 @@
       .bhead {
         padding-bottom: 4px;
       }
+      /* 기준선 줄은 맨 위에 두고, 아래 로컬 모델 줄과 회색 선으로 가른다 */
+      .brow.base {
+        margin-bottom: 6px;
+        border-bottom: 1px solid var(--line);
+        border-radius: 6px 6px 0 0;
+      }
       .blabel {
+        align-self: center;
         font-size: 13.5px;
         font-weight: 500;
         line-height: 1.35;
@@ -519,6 +576,17 @@
         align-items: center;
         gap: 8px;
         min-width: 0;
+      }
+      /* 막대가 그려지는 자리. 행 높이를 다 쓰고 막대는 가운데에 둔다 */
+      .bplot {
+        position: relative;
+        align-self: stretch;
+        display: flex;
+        align-items: center;
+        min-width: 0;
+      }
+      .bplot > .btrack {
+        flex: 1;
       }
       .cap {
         display: none;
@@ -605,6 +673,19 @@
       .scatter .k-other circle {
         stroke: var(--series-other);
       }
+      .scatter .k-base circle {
+        stroke: var(--series-base);
+      }
+      /* 기준선의 체크 통과율을 잇는 가로 점선과 그 이름 */
+      .scatter .refl {
+        stroke: var(--ink-2);
+        stroke-width: 1.5;
+        stroke-dasharray: 6 4;
+      }
+      .scatter .refl-label {
+        fill: var(--ink-2);
+        font-weight: 600;
+      }
       td.letter {
         font-family: var(--f-mono);
         font-weight: 800;
@@ -630,6 +711,11 @@
         }
         .cap {
           display: block;
+        }
+        /* 한 행 안에 지표가 세로로 쌓이므로 기준선 점선은 이웃 지표에 닿지 않는 짧은 눈금으로 줄인다 */
+        .bplot > .ref {
+          top: -3px;
+          bottom: -3px;
         }
         /* 가로로 밀어야 보이는 표에서 묶음 머리글이 가운데에 있으면 화면 밖으로 나간다 */
         .data th.grp {
@@ -837,6 +923,35 @@
             데 걸린 시간의 중앙값입니다. 생성 속도는 짧은 프롬프트로 잰
             <a class="term" href="#g-tps">tok/s</a>, 최대 메모리는 속도 측정
             동안 모델이 쓴 메모리의 최댓값입니다.
+          </p>
+        </div>
+        <div class="block base-only" data-live id="vs-base" hidden>
+          <h3><span data-base="name"></span>와 견준 Gemma 4</h3>
+          <p id="vs-lede"></p>
+          <div
+            class="scroll"
+            tabindex="0"
+            role="region"
+            aria-label="기준선과 견준 Gemma 4 표"
+          >
+            <table id="vs-table" class="pin data">
+              <thead>
+                <tr>
+                  <th scope="col">모델</th>
+                  <th scope="col">기준선과 견준 수준</th>
+                  <th scope="col">맡길 수 있는 일</th>
+                  <th scope="col">맡기지 않을 일</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <p class="note">
+            <a class="term" href="#g-baseline">기준선</a>과 로컬 모델 모두 파일
+            하나짜리 과제를 첫 답 한 번으로 채점한 결과입니다. 여러 파일을 읽고
+            고치는 에이전트 작업, 대화로 답을 고쳐 가며 쓰는 경우, 긴 문맥을
+            주는 경우는 재지 않았으므로 그런 일에서의 수준은 이 표로 알 수
+            없습니다. 맡길 수 있는 일은 이 측정의 결과에서 읽은 판단입니다.
           </p>
         </div>
       </section>
@@ -1114,7 +1229,15 @@
           <h3>전체 통과율</h3>
           <p class="note">
             세 열 모두 0~100% 눈금이고 클수록 좋습니다. 체크 통과율이 큰 순서로
-            놓았습니다.
+            놓았습니다.<span class="base-only" hidden>
+              맨 위 회색 막대는 같은 과제를 클라우드 모델에 풀게 한 참고
+              <a class="term" href="#g-baseline">기준선</a>(<span
+                data-base="name"
+              ></span
+              >)이고, 아래 로컬 모델 줄의 세로 점선은 그 열에서 기준선의
+              값입니다. 기준선은 로컬 모델이 아니어서 순위에는 넣지
+              않았습니다.</span
+            >
           </p>
           <figure class="chart">
             <div
@@ -1126,41 +1249,19 @@
             <div class="bars" id="chart-quality" style="--valw: 3.2rem"></div>
           </figure>
         </div>
-        <div class="block base-only" data-live id="baseline-block" hidden>
-          <h3>기준선 (클라우드)</h3>
-          <p class="note">
-            <a class="term" href="#g-baseline">기준선</a>은 같은 과제를 클라우드
-            모델에 한 번씩 풀게 해, 로컬 모델의 결과를 견주어 볼 참고로 둔
-            것입니다. 로컬 모델이 아니어서 순위와 다른 표에는 넣지 않았습니다.
-          </p>
-          <div
-            class="scroll"
-            tabindex="0"
-            role="region"
-            aria-label="기준선 결과 표"
-          >
-            <table id="baseline-table" class="pin data">
-              <thead>
-                <tr>
-                  <th scope="col">모델</th>
-                  <th scope="col">체크 통과율</th>
-                  <th scope="col">전부 통과한 과제</th>
-                  <th scope="col">빌드 성공</th>
-                  <th scope="col" class="num">과제당 시간 (중앙값)</th>
-                  <th scope="col" class="num">전체 과제 생성 시간</th>
-                </tr>
-              </thead>
-              <tbody></tbody>
-            </table>
-          </div>
-        </div>
         <div class="block" data-live>
           <h3>언어별 체크 통과율</h3>
           <p class="note">
             칸의 숫자는 그 언어의 체크 통과율이고, 아래 작은 글씨는 통과한 체크
             수와 전체 체크 수, 그리고 체크를 하나도 빠짐없이 통과한 과제 수와
             과제 수입니다. 언어마다 과제가 몇 개뿐이라, 과제 하나가 빌드에
-            실패해 체크가 한꺼번에 빠지면 통과율이 크게 움직입니다.
+            실패해 체크가 한꺼번에 빠지면 통과율이 크게 움직입니다.<span
+              class="base-only"
+              hidden
+            >
+              맨 위 줄은 참고 기준선입니다. 로컬 모델 칸에 마우스를 올리면 같은
+              언어에서 기준선의 통과율이 함께 보입니다.</span
+            >
           </p>
           <div
             class="scroll"
@@ -1180,7 +1281,12 @@
             <a class="term" href="#g-kind">언어 고유 과제</a>는 그 언어의 관용
             표현과 표준 라이브러리를 제대로 쓰는지 보고, 공통 과제는 다섯 언어가
             같은 문제를 풉니다. 두 열 모두 체크 통과율(0~100%)이고, 옆의 작은
-            글씨는 체크를 하나도 빠짐없이 통과한 과제 수와 과제 수입니다.
+            글씨는 체크를 하나도 빠짐없이 통과한 과제 수와 과제 수입니다.<span
+              class="base-only"
+              hidden
+            >
+              맨 위 회색 막대와 세로 점선은 기준선입니다.</span
+            >
           </p>
           <figure class="chart">
             <div class="bars" id="chart-kind" style="--valw: 7.6rem"></div>
@@ -1216,7 +1322,9 @@
           <p class="note">
             칸의 숫자는 통과한 체크 수와 전체 체크 수입니다. 모두 통과하지 못한
             칸은 음영으로 표시했습니다. 칸에 마우스를 올리면 생성 토큰 수와 걸린
-            시간이 보입니다.
+            시간이 보입니다.<span class="base-only" hidden>
+              첫 열은 참고 기준선입니다.</span
+            >
           </p>
           <div class="legend" role="group" aria-label="범례">
             <span><i class="swatch st-pass"></i>통과 (체크 모두 통과)</span>
@@ -1263,8 +1371,15 @@
           <p class="note">
             점 안의 글자는 아래 표의 글자와 같습니다. 점이 겹치면 글자가
             보이도록 가로로 조금 벌려 그렸으니 정확한 값은 표로 확인하세요.<span
-              id="scatter-missing"
-            ></span>
+              class="base-only"
+              hidden
+            >
+              회색 점 <b data-base="letter"></b>는 참고
+              <a class="term" href="#g-baseline">기준선</a>이고, 가로 점선은
+              기준선의 체크 통과율입니다. 기준선의 시간은 클라우드 API 호출
+              시간이라 이 맥에서 잰 로컬 모델의 시간과 그대로 견줄 수
+              없습니다.</span
+            ><span id="scatter-missing"></span>
           </p>
           <div
             class="scroll"
@@ -1317,7 +1432,7 @@
                 <th scope="col">종류</th>
                 <th scope="col">난이도</th>
                 <th scope="col" class="num">체크 수</th>
-                <th scope="col" class="num">모두 통과한 모델</th>
+                <th scope="col" class="num">모두 통과한 로컬 모델</th>
               </tr>
             </thead>
           </table>
@@ -1403,8 +1518,11 @@
               ></span
               >)에 한 번씩 풀게 했습니다. 이것이
               <a class="term" href="#g-baseline">기준선</a>입니다. 로컬 모델이
-              아니어서 순위와 다른 표에는 넣지 않고
-              <a href="#baseline-block">품질 절</a>에 따로 적었습니다.
+              아니어서 순위에는 넣지 않고, <a href="#quality">품질 절</a>과
+              <a href="#tradeoff">속도와 품질 절</a>의 표와 차트에 비교 기준으로
+              함께 그렸습니다(맨 위 줄, 격자의 첫 열, 막대 차트의 세로 점선,
+              산점도의 가로 점선). 속도와 메모리는 재지 않아 속도 절에는
+              없습니다.
             </li>
             <li>
               기준선은 Claude Code를 화면 없이(헤드리스) 과제마다 한 번씩 호출해
@@ -1557,10 +1675,10 @@
               늘었습니다(과제별 기록 기준).
             </li>
             <li id="allfail-note" hidden>
-              <span id="allfail-list"></span>는 측정한 모델
+              <span id="allfail-list"></span>는 측정한 로컬 모델
               <span id="allfail-n"></span>개가 모두 빌드에 실패했습니다. 오류
               내용은 모델마다 달랐고(모델마다 첫 오류 줄을 읽어 확인), 정답
-              풀이는 통과합니다.
+              풀이는 통과합니다.<span id="allfail-base"></span>
             </li>
             <li id="rerun-note" data-model="qwen38-27b-mlx" hidden>
               <span id="rerun-name"></span>의 과제 6개를 다시 쟀을 때 답의 토큰
@@ -1960,8 +2078,10 @@
                 </th>
                 <td>
                   로컬 모델의 결과를 견주어 보려고 같은 과제를 풀게 한 클라우드
-                  모델(<span data-base="name"></span>)의 결과입니다. 참고로만
-                  싣고, 로컬 모델이 아니어서 순위에는 넣지 않았습니다.
+                  모델(<span data-base="name"></span>)의 결과입니다. 로컬 모델이
+                  아니어서 순위에는 넣지 않고, 품질 표와 차트의 맨 위 줄(격자는
+                  첫 열)에 회색으로 실었습니다. 막대 차트에서는 로컬 모델 줄에
+                  그 값을 세로 점선으로 그었습니다.
                 </td>
               </tr>
               <tr>
@@ -2261,6 +2381,63 @@ python3 -m http.server 8000</pre>
           `언어별로는 Python과 JavaScript가 쉽고 Rust가 가장 어려웠습니다. Rust의 체크 통과율은 가장 높은 로컬 모델도 ${fmtPct(v.bestLang("rust"))}입니다.`,
       ];
 
+      // 요약 절의 "기준선과 견준 Gemma 4" 표. 측정이 끝난 뒤 사람이 정한 내용이고, 문장 속 수치는 results.json 에서 읽는다.
+      // v 에 모델 key 대신 BASE 를 주면 기준선 값을 읽는다. 기준선이나 모델이 없으면 그 문장(또는 줄)이 빠진다.
+      // lede 는 표 위의 한 문단, rows 는 모델마다 한 줄(label: 한 줄 요약, level: 기준선과 견준 수준, use: 맡길 일, avoid: 맡기지 않을 일)
+      const BASE = "@base";
+      // 체크 통과율이 이 값(%) 이상인 언어를 "맡길 수 있는 언어"로 적는다
+      const VS_LANG_OK = 75;
+      const VS_BASE = {
+        lede: (v) =>
+          `${v.base.name()}는 같은 과제 ${v.tasks(BASE)}개 가운데 ${v.passed(BASE)}개를 첫 답 한 번으로 끝냈습니다(체크 통과율 ${fmtPct(v.check(BASE))}). 이 기준으로 보면 로컬 모델 가운데 가장 나은 ${v.name(TOP)}도 답을 직접 컴파일하고 테스트해 볼 수 있는 사람이 쓰는 초안 도구 수준이고, ${v.name(MID)} 이하는 짧은 코드 조각을 돕는 정도입니다.`,
+        rows: [
+          {
+            key: TOP,
+            label: "검증하며 쓰는 초안 도구",
+            level: (v) => {
+              const common = "common";
+              const idiom = "idiom";
+              const even = v.kind(TOP, common) >= v.kind(BASE, common);
+              const first = `통과한 체크는 기준선의 ${v.part(v.checks(TOP), v.checks(BASE))}, 전부 통과한 과제는 ${v.part(v.passed(TOP), v.passed(BASE))}입니다(${v.passed(TOP)}개 대 ${v.passed(BASE)}개).`;
+              const kinds = even
+                ? `입력과 출력이 분명한 공통 과제는 ${v.kindPassed(TOP, common)}/${v.kindTasks(TOP, common)}개를 통과해 기준선(${v.kindPassed(BASE, common)}/${v.kindTasks(BASE, common)}개)에 뒤지지 않았지만`
+                : `공통 과제는 체크 ${fmtPct(v.kind(TOP, common))}로 기준선(${fmtPct(v.kind(BASE, common))})에 조금 못 미쳤고`;
+              return `${first} ${kinds}, 언어의 관용 표현과 표준 라이브러리를 보는 언어 고유 과제는 ${v.kindPassed(TOP, idiom)}/${v.kindTasks(TOP, idiom)}개(체크 ${fmtPct(v.kind(TOP, idiom))})로 기준선(${v.kindPassed(BASE, idiom)}/${v.kindTasks(BASE, idiom)}개)과 차이가 큽니다.`;
+            },
+            use: (v) =>
+              `입력과 출력이 분명한 함수나 파일 하나짜리 코드(파싱, 집계, 탐색 같은 알고리즘)의 첫 초안. ${v.langsAbove(TOP, VS_LANG_OK)}에서 체크 통과율이 ${VS_LANG_OK}% 이상이었습니다. 답을 컴파일하고 테스트로 확인한 뒤 경계 조건을 손본다는 전제이고, 인터넷 없이 쓰거나 코드를 밖으로 보낼 수 없을 때 맞습니다.`,
+            avoid: (v) => {
+              const pool = v.status(TOP, "go-worker-pool") === "build";
+              return `Rust(체크 ${fmtPct(v.lang(TOP, "rust"))}, 과제 ${v.langTasks(TOP, "rust")}개 가운데 ${v.buildFails(TOP, "rust")}개가 빌드 실패)${pool ? ", 동시성 코드(Go 작업자 풀 과제가 빌드 실패)" : ""}, 언어의 관용 표현과 표준 라이브러리를 깊게 쓰는 코드, 테스트 없이 그대로 붙여 넣는 코드.`;
+            },
+          },
+          {
+            key: MID,
+            label: "다 읽고 고쳐 쓰는 코드 조각 보조",
+            level: (v) => {
+              const none = ["go", "rust"].filter(
+                (l) => v.langPassed(MID, l) === 0,
+              );
+              return `통과한 체크는 기준선의 ${v.part(v.checks(MID), v.checks(BASE))}, 전부 통과한 과제는 ${v.part(v.passed(MID), v.passed(BASE))}입니다(${v.passed(MID)}개 대 ${v.passed(BASE)}개). 빌드에 실패한 답이 ${v.tasks(MID) - v.built(MID)}개이고${none.length ? `, ${none.map((l) => LANGS[l]).join("와 ")} 과제는 하나도 전부 통과하지 못했습니다` : ""}.`;
+            },
+            use: (v) =>
+              `짧은 함수, 코드 뼈대, ${v.langsAbove(MID, 55)}의 간단한 알고리즘 초안처럼 답을 모두 읽고 고칠 수 있는 일. 최대 메모리가 ${fmt1(v.mem(MID))}GB로 ${v.name(TOP)}(${fmt1(v.mem(TOP))}GB)를 올리기 어려운 맥에서의 대안입니다.`,
+            avoid: (v) =>
+              `Go와 Rust(체크 ${fmtPct(v.lang(MID, "go"))} · ${fmtPct(v.lang(MID, "rust"))}), 파일 하나를 통째로 맡겨 그대로 쓰는 일(빌드 성공 ${v.built(MID)}/${v.tasks(MID)}개).`,
+          },
+          {
+            key: SMALL_TOP,
+            label: "코드 작성에는 권하지 않음",
+            level: (v) =>
+              `통과한 체크는 기준선의 ${v.part(v.checks(SMALL_TOP), v.checks(BASE))}, 전부 통과한 과제는 ${v.passed(SMALL_TOP)}개이고, 빌드에 성공한 답도 ${v.built(SMALL_TOP)}/${v.tasks(SMALL_TOP)}개뿐입니다.`,
+            use: () =>
+              "이 페이지 수준의 코드 작성은 맡기기 어렵습니다. 쓴다면 결과를 눈으로 바로 확인할 수 있는 한두 줄 완성이나 코드 설명 정도로 한정합니다(이 측정에서는 재지 않았습니다).",
+            avoid: (v) =>
+              `파일 하나짜리 코드 작성 전반${v.lang(SMALL_TOP, "go") === 0 ? ". Go 과제는 체크를 하나도 통과하지 못했습니다" : ""}.`,
+          },
+        ],
+      };
+
       const LANGS = {
         go: "Go",
         rust: "Rust",
@@ -2274,7 +2451,10 @@ python3 -m http.server 8000</pre>
         mlx: "mlx-lm으로 실행",
         ollama: "Ollama로 실행",
         other: "그 밖의 런타임",
+        base: "참고 기준선 (클라우드, 순위 밖)",
       };
+      // 속도와 품질 산점도와 표에서 기준선을 가리키는 글자 (로컬 모델은 A, B, C …)
+      const BASE_LETTER = "기";
       const KINDS = { idiom: "언어 고유", common: "공통" };
       const DIFFICULTY = { easy: "쉬움", medium: "보통", hard: "어려움" };
       const TOOLCHAINS = {
@@ -2385,11 +2565,14 @@ python3 -m http.server 8000</pre>
 
       const backendName = (m) =>
         BACKENDS[m.backend] ?? String(m.backend ?? "?");
-      const seriesKey = (m) => (BACKENDS[m.backend] ? m.backend : "other");
+      // 참고 기준선(클라우드 모델)인가
+      const isBase = (m) => m.reference === true || m.backend === "claude_cli";
+      const seriesKey = (m) =>
+        isBase(m) ? "base" : BACKENDS[m.backend] ? m.backend : "other";
       const seriesClass = (m) => `s-${seriesKey(m)}`;
       // 기준선(클라우드 모델)은 think 값과 상관없이 생각 켬/끔을 적지 않는다
       const thinkText = (m) =>
-        m.reference === true || m.backend === "claude_cli"
+        isBase(m)
           ? null
           : m.think === true
             ? "생각 켬"
@@ -2399,7 +2582,7 @@ python3 -m http.server 8000</pre>
       // 이름 둘째 줄: 런타임 · 양자화. mlx-lm 모델의 양자화 이름 앞에 붙은 "MLX"는 런타임과 겹치는 말이라 뺀다
       function modelSub(m) {
         // 기준선(클라우드 모델)은 런타임과 양자화가 없다
-        if (m.reference === true)
+        if (isBase(m))
           return ["클라우드", m.effort ? `effort ${m.effort}` : null]
             .filter(Boolean)
             .join(" · ");
@@ -2414,12 +2597,13 @@ python3 -m http.server 8000</pre>
       const modelLabel = (m) => String(m.label ?? m.key);
       // 툴팁과 문장에 쓰는 한 줄 이름. think 를 false 로 주면 생각 켬/끔을 뺀다
       const modelText = (m, think = true) =>
-        `${modelLabel(m)} (${[modelSub(m), think ? thinkText(m) : null].filter(Boolean).join(" · ")})`;
-      // 이름 첫 줄: 이름 + 생각 켬/끔 표시. 생각 기능이 없는 모델(think 가 null)은 이름만 나온다
+        `${modelLabel(m)} (${[isBase(m) ? "기준선" : null, modelSub(m), think ? thinkText(m) : null].filter(Boolean).join(" · ")})`;
+      // 이름 첫 줄: 이름 + 생각 켬/끔 또는 기준선 표시. 생각 기능이 없는 로컬 모델(think 가 null)은 이름만 나온다
       function modelTitle(m, think = true) {
         const line = el("span", null, modelLabel(m));
         const state = think ? thinkText(m) : null;
-        if (state)
+        if (isBase(m)) line.append(" ", el("span", "chip base-tag", "기준선"));
+        else if (state)
           line.append(
             " ",
             el("span", m.think ? "chip think on" : "chip think", state),
@@ -2494,11 +2678,10 @@ python3 -m http.server 8000</pre>
             (x) => x?.by_kind?.[kind],
             (t) => t.kind === kind,
           );
-        // 참고 기준선(클라우드 모델): 로컬 모델과 견주어 보려고 같은 과제를 풀게 했고, 순위와 다른 표에는 넣지 않는다
-        const baseline =
-          listed.find(
-            (m) => m.reference === true || m.backend === "claude_cli",
-          ) ?? null;
+        // 참고 기준선(클라우드 모델): 로컬 모델과 견주어 보려고 같은 과제를 풀게 했다.
+        // models 에는 넣지 않아 순위, 모델 · 속도 절, 문장의 집계에서 빠지고,
+        // 품질 절과 속도와 품질 절의 표와 차트만 withBase 로 맨 위 줄(격자는 첫 열)에 함께 그린다
+        const baseline = listed.find(isBase) ?? null;
 
         // 생각 모드를 켠 항목(옛 results.json 의 -think 시범 측정)은 페이지 어디에도 넣지 않는다
         const main = listed.filter((m) => m.think !== true && m !== baseline);
@@ -2573,12 +2756,14 @@ python3 -m http.server 8000</pre>
           langs,
           groups,
           unknownKeys,
-          letter: (m) => letters.get(m.key),
+          letter: (m) => (m === baseline ? BASE_LETTER : letters.get(m.key)),
           result,
           total,
           byLang,
           byKind,
           baseline,
+          // 기준선을 맨 앞에 붙인 목록. 기준선이 없으면 models 와 같다
+          withBase: baseline ? [baseline, ...ordered] : ordered,
         };
       }
 
@@ -2624,7 +2809,13 @@ python3 -m http.server 8000</pre>
       // 순위 이유와 결론 문단에 넣을 수치를 results.json 에서 읽는 도우미.
       // 없는 모델이나 값을 물으면 예외를 던져, 부른 쪽이 그 문장을 통째로 빼게 한다
       function valuesOf(P) {
+        const have = (x) => {
+          if (!x) throw new Error("값 없음");
+          return x;
+        };
+        // key 가 BASE 면 기준선을 돌려준다 (기준선 값은 v.check(BASE) 처럼 읽는다)
         const of = (key) => {
+          if (key === BASE) return have(P.baseline);
           const m = P.models.find((x) => x.key === key);
           if (!m) throw new Error(`모델 없음: ${key}`);
           return m;
@@ -2633,10 +2824,11 @@ python3 -m http.server 8000</pre>
           if (!isNum(x)) throw new Error("값 없음");
           return x;
         };
-        const have = (x) => {
-          if (!x) throw new Error("값 없음");
-          return x;
-        };
+        // 과제별 결과 가운데 test 를 만족하는 과제 수 (lang 을 주면 그 언어만)
+        const countTasks = (key, test, lang) =>
+          P.tasks.filter(
+            (t) => (!lang || t.lang === lang) && test(P.result(of(key), t)),
+          ).length;
         const rate = (s) => pct(s.checks_passed, s.checks_total);
         const v = {
           name: (key) => modelLabel(of(key)),
@@ -2648,6 +2840,48 @@ python3 -m http.server 8000</pre>
           passed: (key) => need(P.total(of(key)).tasks_passed),
           tasks: (key) => need(P.total(of(key)).tasks_total),
           lang: (key, lang) => need(rate(P.byLang(of(key), lang))),
+          // 언어별 · 과제 종류별 전부 통과한 과제 수와 과제 수, 종류별 체크 통과율(%)
+          langPassed: (key, lang) => need(P.byLang(of(key), lang).tasks_passed),
+          langTasks: (key, lang) => need(P.byLang(of(key), lang).tasks_total),
+          kind: (key, kind) => need(rate(P.byKind(of(key), kind))),
+          kindPassed: (key, kind) => need(P.byKind(of(key), kind).tasks_passed),
+          kindTasks: (key, kind) => need(P.byKind(of(key), kind).tasks_total),
+          // 빌드에 성공한 과제 수, 빌드에 실패한 과제 수 (lang 을 주면 그 언어만)
+          built: (key, lang) => countTasks(key, (r) => r?.build === "ok", lang),
+          buildFails: (key, lang) =>
+            countTasks(key, (r) => r?.build === "fail", lang),
+          // 과제 하나의 상태 (pass, partial, zero, build, unknown, none)
+          status: (key, id) =>
+            statusOf(P.result(of(key), have(P.tasks.find((t) => t.id === id)))),
+          // 체크 통과율이 min(%) 이상인 언어를 높은 순서로 (예: "Python · JavaScript")
+          langsAbove: (key, min) =>
+            have(
+              P.langs
+                .filter((l) => v.lang(key, l) >= min)
+                .sort((a, b) => v.lang(key, b) - v.lang(key, a))
+                .map((l) => LANGS[l] ?? l)
+                .join(" · "),
+            ),
+          // a 가 b 의 어느 만큼인가를 말로 (예: "약 3분의 2", "절반", "약 4분의 1")
+          part: (a, b) => {
+            const r = need(a) / need(b);
+            if (!(r > 0)) throw new Error("값 없음");
+            if (r >= 0.95) return "거의 전부";
+            if (r < 0.5) {
+              const n = Math.round(1 / r);
+              return n === 2 ? "약 절반" : `약 ${n}분의 1`;
+            }
+            const near = [
+              [1 / 2, "약 절반"],
+              [2 / 3, "약 3분의 2"],
+              [3 / 4, "약 4분의 3"],
+              [4 / 5, "약 5분의 4"],
+              [9 / 10, "약 10분의 9"],
+            ];
+            return near.reduce((x, y) =>
+              Math.abs(y[0] - r) < Math.abs(x[0] - r) ? y : x,
+            )[1];
+          },
           // 참고 기준선(클라우드 모델). 기준선이 없으면 그 문장은 빠진다
           base: {
             name: () => modelLabel(have(P.baseline)),
@@ -2920,16 +3154,21 @@ python3 -m http.server 8000</pre>
       // 행 = 모델, 열 = 지표. shared 면 모든 열이 같은 눈금을 쓰고, 아니면 열마다 눈금을 따로 잡는다.
       // by 번째 열의 값으로 줄을 세우고 값이 없는 모델은 맨 뒤로 보낸다
       // order 가 none 이면 준 순서 그대로 둔다. 열에 sub 가 있으면 그 값을 숫자 옆에 작은 글씨로 덧붙인다
+      // base 를 주면 기준선을 정렬과 상관없이 맨 위 줄에 두고, 로컬 모델 줄마다 그 열의 기준선 값에 세로 점선을 긋는다
       function renderBars(
         id,
         P,
         cols,
-        { shared = false, order = "desc", by = 0 } = {},
+        { shared = false, order = "desc", by = 0, base = false } = {},
       ) {
         const items = P.models;
+        const ref = base ? P.baseline : null;
         const target = byId(id);
         target.style.setProperty("--n", cols.length);
-        const values = (c) => items.map((m) => c.value(m)).filter(isNum);
+        const values = (c) =>
+          [...items, ...(ref ? [ref] : [])]
+            .map((m) => c.value(m))
+            .filter(isNum);
         if (!cols.some((c) => values(c).length)) {
           target.append(el("p", "note", "측정값이 없습니다."));
           return;
@@ -2957,9 +3196,18 @@ python3 -m http.server 8000</pre>
           const more = c.sub?.(m);
           return more ? `${c.text(m)} (${more})` : c.text(m);
         };
-        for (const m of rows) {
-          const summary = `${modelText(m)}: ${cols.map((c) => `${c.label} ${said(c, m)}`).join(", ")}`;
-          const row = el("div", "brow");
+        // 막대 길이(%). 값이 없거나 눈금이 0 이면 null
+        const width = (c, v) => {
+          const max = top(c);
+          return isNum(v) && max > 0 ? Math.min(100, (v / max) * 100) : null;
+        };
+        // 로컬 모델 줄의 툴팁과 읽기 글에는 그 열의 기준선 값을 함께 적는다
+        const versus = (c) =>
+          ref && isNum(c.value(ref)) ? ` (기준선 ${c.text(ref)})` : "";
+        const draw = (m) => {
+          const mine = m === ref;
+          const summary = `${modelText(m)}: ${cols.map((c) => `${c.label} ${said(c, m)}${mine ? "" : versus(c)}`).join(", ")}`;
+          const row = el("div", mine ? "brow base" : "brow");
           row.setAttribute("role", "img");
           row.setAttribute("aria-label", summary);
           row.title = summary;
@@ -2969,12 +3217,21 @@ python3 -m http.server 8000</pre>
           for (const c of cols) {
             const v = c.value(m);
             const cell = el("div", "bcell");
+            const plot = el("span", "bplot");
             const track = el("span", "btrack");
-            const max = top(c);
-            if (isNum(v) && max > 0) {
+            const w = width(c, v);
+            if (w != null) {
               const bar = el("span", `bar ${seriesClass(m)}`);
-              bar.style.width = `${Math.min(100, (v / max) * 100)}%`;
+              bar.style.width = `${w}%`;
               track.append(bar);
+            }
+            plot.append(track);
+            const at = ref && !mine ? width(c, c.value(ref)) : null;
+            if (at != null) {
+              const line = el("i", "ref");
+              line.setAttribute("aria-hidden", "true");
+              line.style.left = `${at}%`;
+              plot.append(line);
             }
             const val = el(
               "span",
@@ -2983,11 +3240,13 @@ python3 -m http.server 8000</pre>
             );
             // 보조 값(sub)이 있는 열은 값 옆에 작은 글씨로 붙인다
             if (isNum(v) && c.sub) val.append(el("small", null, c.sub(m)));
-            cell.append(el("span", "cap", c.label), track, val);
+            cell.append(el("span", "cap", c.label), plot, val);
             row.append(cell);
           }
           target.append(row);
-        }
+        };
+        if (ref) draw(ref);
+        for (const m of rows) draw(m);
       }
 
       const speedCol = (kind, label, field, fmt) => ({
@@ -3166,11 +3425,16 @@ python3 -m http.server 8000</pre>
       };
 
       function renderQuality(P) {
-        renderBars("chart-quality", P, [
-          rateCol("체크 통과율", P.total, "checks_passed", "checks_total"),
-          rateCol("빌드 성공률", P.total, "build_ok", "tasks_total"),
-          rateCol("과제 통과율", P.total, "tasks_passed", "tasks_total"),
-        ]);
+        renderBars(
+          "chart-quality",
+          P,
+          [
+            rateCol("체크 통과율", P.total, "checks_passed", "checks_total"),
+            rateCol("빌드 성공률", P.total, "build_ok", "tasks_total"),
+            rateCol("과제 통과율", P.total, "tasks_passed", "tasks_total"),
+          ],
+          { base: true },
+        );
         renderBars(
           "chart-kind",
           P,
@@ -3186,6 +3450,7 @@ python3 -m http.server 8000</pre>
               sub: (m) =>
                 `과제 ${fmtFrac(P.byKind(m, kind).tasks_passed, P.byKind(m, kind).tasks_total)}`,
             })),
+          { base: true },
         );
       }
 
@@ -3208,11 +3473,12 @@ python3 -m http.server 8000</pre>
         const best = `${fmtInt(top.tasks_total)}개 가운데 ${fmtInt(top.tasks_passed)}개(${fmtPct(Math.max(...task))})`;
         const range = `${fmtPct(Math.min(...check))}에서 ${fmtPct(Math.max(...check))}까지`;
         const low = Math.max(...task) < 50;
-        const rate = "체크 통과율";
+        // 표와 차트에 기준선이 함께 있으므로 이 문장의 집계가 로컬 모델만이라는 것을 밝힌다
+        const rate = "로컬 모델의 체크 통과율";
         const parts = [
           low && spread(task) < spread(check)
-            ? `이번 측정에서는 과제를 가장 많이 통과한 모델도 ${best}에 그쳐 과제 통과율로는 모델 사이의 차이가 잘 드러나지 않았고, ${rate}은 ${range} 갈렸습니다.`
-            : `이번 측정에서 과제를 가장 많이 통과한 모델은 ${best}를 통과했고, ${rate}은 ${range} 나왔습니다.`,
+            ? `이번 측정에서는 과제를 가장 많이 통과한 로컬 모델도 ${best}에 그쳐 과제 통과율로는 모델 사이의 차이가 잘 드러나지 않았고, ${rate}은 ${range} 갈렸습니다.`
+            : `이번 측정에서 과제를 가장 많이 통과한 로컬 모델은 ${best}를 통과했고, ${rate}은 ${range} 나왔습니다.`,
         ];
         if (low)
           parts.push(
@@ -3256,7 +3522,10 @@ python3 -m http.server 8000</pre>
         head.append(th("전체", "gs"));
         table.tHead.append(head);
         const body = table.tBodies[0];
-        const cell = (m, s, cls) => {
+        const ref = P.baseline;
+        // 기준선은 맨 위 줄에 둔다. 칸 안 막대에 기준선 눈금을 그으면 100% 자리에서 숫자 앞의 "|" 처럼 읽혀
+        // 눈금은 긋지 않고, 로컬 모델 칸의 툴팁에만 같은 범위의 기준선 값을 적는다
+        const cell = (m, s, cls, base) => {
           const td = el("td", cls);
           if (!s.tasks_total) {
             td.classList.add("none");
@@ -3269,6 +3538,12 @@ python3 -m http.server 8000</pre>
           const bar = el("span", `bar ${seriesClass(m)}`);
           bar.style.width = `${rate ?? 0}%`;
           if (rate > 0) track.append(bar);
+          const at =
+            ref && m !== ref && base?.tasks_total
+              ? pct(base.checks_passed, base.checks_total)
+              : null;
+          if (isNum(at))
+            td.title = `${modelText(m)}: ${fmtPct(rate)} (기준선 ${fmtPct(at)})`;
           box.append(
             track,
             el("span", "num", fmtPct(rate)),
@@ -3281,11 +3556,15 @@ python3 -m http.server 8000</pre>
           td.append(box);
           return td;
         };
-        for (const m of P.models) {
+        for (const m of P.withBase) {
           const tr = document.createElement("tr");
+          if (m === ref) tr.className = "base";
           tr.append(th(modelName(m), null, "row"));
-          for (const lang of P.langs) tr.append(cell(m, P.byLang(m, lang)));
-          tr.append(cell(m, P.total(m), "gs"));
+          for (const lang of P.langs)
+            tr.append(
+              cell(m, P.byLang(m, lang), null, ref && P.byLang(ref, lang)),
+            );
+          tr.append(cell(m, P.total(m), "gs", ref && P.total(ref)));
           body.append(tr);
         }
       }
@@ -3315,7 +3594,7 @@ python3 -m http.server 8000</pre>
         const rowsOf = (m) =>
           P.tasks.map((t) => P.result(m, t)).filter(Boolean);
         const flagsOf = (r) => (Array.isArray(r.flags) ? r.flags : []);
-        const all = P.models.flatMap(rowsOf);
+        const all = P.withBase.flatMap(rowsOf);
         const seen = new Set(all.flatMap(flagsOf));
         const cols = [
           ...kinds
@@ -3372,9 +3651,10 @@ python3 -m http.server 8000</pre>
           frac(s?.build_ok, s?.tasks_total),
           frac(s?.tasks_passed, s?.tasks_total),
         ];
-        for (const m of P.models) {
+        for (const m of P.withBase) {
           const rows = rowsOf(m);
           const tr = document.createElement("tr");
+          if (m === P.baseline) tr.className = "base";
           tr.append(th(modelName(m), null, "row"), ...three(P.total(m)));
           tr.append(el("td", "num", fmtInt(m.summary?.lint_warnings)));
           cols.forEach(([, test], i) => {
@@ -3409,10 +3689,16 @@ python3 -m http.server 8000</pre>
       }
 
       function renderGrid(P) {
+        // 기준선이 있으면 과제 열 바로 다음의 첫 모델 열에 두고 오른쪽에 회색 선을 긋는다
+        const models = P.withBase;
+        const sep = (m, e) => {
+          if (m === P.baseline) e.classList.add("base-col");
+          return e;
+        };
         const table = byId("grid");
-        table.style.minWidth = `${230 + P.models.length * 104}px`;
+        table.style.minWidth = `${230 + models.length * 104}px`;
         const cols = el("colgroup");
-        for (let i = 0; i <= P.models.length; i++) cols.append(el("col"));
+        for (let i = 0; i <= models.length; i++) cols.append(el("col"));
         table.prepend(cols);
         const head = document.createElement("tr");
         head.append(th("과제"));
@@ -3422,8 +3708,8 @@ python3 -m http.server 8000</pre>
           title.prepend(el("i", `swatch ${seriesClass(m)}`));
           return title;
         };
-        for (const m of P.models) {
-          const h = th(colTitle(m));
+        for (const m of models) {
+          const h = sep(m, th(colTitle(m)));
           h.append(el("small", null, modelSub(m)));
           head.append(h);
         }
@@ -3433,8 +3719,8 @@ python3 -m http.server 8000</pre>
           const gr = el("tr", "rg");
           gr.append(th(LANGS[lang] ?? lang, null, "rowgroup"));
           // 머리행을 되풀이하는 칸이라 보조 기술에는 숨긴다 (열 머리글은 thead 가 맡는다)
-          for (const m of P.models) {
-            const td = el("td");
+          for (const m of models) {
+            const td = sep(m, el("td"));
             td.setAttribute("aria-hidden", "true");
             td.title = modelText(m);
             td.append(colTitle(m));
@@ -3444,10 +3730,10 @@ python3 -m http.server 8000</pre>
           for (const t of P.tasks.filter((x) => x.lang === lang)) {
             const tr = document.createElement("tr");
             tr.append(th(taskName(t), null, "row"));
-            for (const m of P.models) {
+            for (const m of models) {
               const r = P.result(m, t);
               const st = statusOf(r);
-              const td = el("td", st);
+              const td = sep(m, el("td", st));
               if (st === "none") {
                 td.textContent = "—";
                 td.title = `${modelText(m)} · ${taskTitle(t)}: 측정하지 않음`;
@@ -3494,9 +3780,10 @@ python3 -m http.server 8000</pre>
         const body = byId("tradeoff-table").tBodies[0];
         const rowsOf = (m) =>
           P.tasks.map((t) => P.result(m, t)).filter(Boolean);
-        for (const m of P.models) {
+        for (const m of P.withBase) {
           const s = P.total(m);
           const tr = document.createElement("tr");
+          if (m === P.baseline) tr.className = "base";
           tr.append(
             el("td", "letter", P.letter(m)),
             th(modelName(m), null, "row"),
@@ -3527,7 +3814,7 @@ python3 -m http.server 8000</pre>
       // 가로 = 과제당 걸린 시간(중앙값), 세로 = 체크 통과율. 글자 크기를 지키려고 상자 폭에 맞춰 다시 그린다
       function drawScatter(P) {
         const box = byId("scatter");
-        const pts = P.models
+        const pts = P.withBase
           .map((m) => {
             const s = P.total(m);
             return {
@@ -3604,6 +3891,28 @@ python3 -m http.server 8000</pre>
             "과제당 걸린 시간, 중앙값 (초)",
           ),
         );
+        // 기준선의 체크 통과율: 그림 폭 전체에 가로 점선을 긋고 오른쪽 끝 위에 이름과 값을 적는다
+        const base = pts.find((p) => p.m === P.baseline);
+        if (base)
+          svg.append(
+            sv("line", {
+              class: "refl",
+              x1: pad.l,
+              x2: W - pad.r,
+              y1: Y(base.y),
+              y2: Y(base.y),
+            }),
+            sv(
+              "text",
+              {
+                class: "refl-label",
+                x: W - pad.r,
+                y: Y(base.y) - 6,
+                "text-anchor": "end",
+              },
+              `기준선 ${fmtPct(base.y)}`,
+            ),
+          );
 
         // 겹치는 점은 글자가 보이도록 가로로만 조금 벌린다
         const R = 11;
@@ -3644,7 +3953,7 @@ python3 -m http.server 8000</pre>
           svg.append(g);
         }
         box.replaceChildren(svg);
-        const missing = P.models.filter((m) => !pts.some((p) => p.m === m));
+        const missing = P.withBase.filter((m) => !pts.some((p) => p.m === m));
         byId("scatter-missing").textContent = missing.length
           ? ` 값이 없어 그리지 못한 모델: ${missing.map((m) => modelText(m)).join(", ")}.`
           : "";
@@ -3806,6 +4115,7 @@ python3 -m http.server 8000</pre>
         };
         fill("name", modelLabel(m));
         fill("effort", m.effort ? `, effort ${m.effort}` : "");
+        fill("letter", BASE_LETTER);
 
         // 기준선이 받은 입력과 생각에 쓴 토큰. 머리말이 붙은 입력 토큰의 범위, 생각 토큰을 쓴 과제 수,
         // 출력 토큰(생각 포함) 가운데 생각의 비율, 과제당 생각 토큰의 중앙값(생각하지 않은 과제는 0으로 센다)
@@ -3827,46 +4137,36 @@ python3 -m http.server 8000</pre>
         }
       }
 
+      // 요약 절의 "기준선과 견준 Gemma 4" 표. 값이 없어 만들지 못한 문장은 빠지고, 수준 문장도 못 만든 줄은 통째로 뺀다
+      function renderVsBase(P) {
+        const box = byId("vs-base");
+        if (!P.baseline) return;
+        const v = valuesOf(P);
+        byId("vs-lede").textContent = sentence(VS_BASE.lede, v);
+        const body = byId("vs-table").tBodies[0];
+        for (const row of VS_BASE.rows) {
+          const m = P.models.find((x) => x.key === row.key);
+          const level = sentence(row.level, v);
+          if (!m || !level) continue;
+          const tr = document.createElement("tr");
+          const head = el("td", "lv");
+          head.append(el("strong", null, row.label), el("span", null, level));
+          tr.append(
+            th(modelName(m), null, "row"),
+            head,
+            el("td", "lv", sentence(row.use, v) || "—"),
+            el("td", "lv", sentence(row.avoid, v) || "—"),
+          );
+          body.append(tr);
+        }
+        box.hidden = !body.rows.length;
+      }
+
       // 값 범위를 "작은값~큰값"으로 적는다 (양끝이 같으면 하나만)
       function fmtRange(values) {
         const lo = Math.min(...values);
         const hi = Math.max(...values);
         return lo === hi ? fmtInt(lo) : `${fmtInt(lo)}~${fmtInt(hi)}`;
-      }
-
-      // 참고 기준선(클라우드 모델)의 결과. 로컬 모델과 섞지 않고 따로 한 줄로 보여 준다
-      function renderBaseline(P) {
-        const m = P.baseline;
-        if (!m) return;
-        const s = P.total(m);
-        const pair = (main, small) => {
-          const td = el("td");
-          const mv = el("span", "mv");
-          mv.append(el("span", "num", main), el("small", null, small));
-          td.append(mv);
-          return td;
-        };
-        const share = (a, b) => pair(fmtFrac(a, b), fmtPct(pct(a, b)));
-        const walls = P.tasks.map((t) => P.result(m, t)?.wall_s).filter(isNum);
-        const tr = document.createElement("tr");
-        tr.append(
-          th(modelName(m), null, "row"),
-          pair(
-            fmtPct(pct(s.checks_passed, s.checks_total)),
-            `체크 ${fmtFrac(s.checks_passed, s.checks_total)}`,
-          ),
-          share(s.tasks_passed, s.tasks_total),
-          share(s.build_ok, s.tasks_total),
-          el("td", "num", fmtDur(m.summary?.median_wall_s ?? median(walls))),
-          el(
-            "td",
-            "num",
-            fmtDur(
-              m.summary?.total_wall_s ?? (walls.length ? sum(walls) : null),
-            ),
-          ),
-        );
-        byId("baseline-table").tBodies[0].append(tr);
       }
 
       // 제외한 모델과 측정 중 특이사항의 문장 가운데 데이터로 채우는 부분
@@ -4004,6 +4304,14 @@ python3 -m http.server 8000</pre>
           byId("allfail-n").textContent = fmtInt(
             Math.max(...dead.map(({ done }) => done.length)),
           );
+          // 같은 과제를 기준선은 통과했는지 (격자의 첫 열과 맞춰 적는다)
+          const base = P.baseline
+            ? dead.map(({ t }) => statusOf(P.result(P.baseline, t)))
+            : [];
+          byId("allfail-base").textContent =
+            base.length && base.every((st) => st === "pass")
+              ? ` 기준선(${modelLabel(P.baseline)})은 ${dead.length > 1 ? "이 과제들을 모두" : "이 과제를"} 통과했습니다.`
+              : "";
         }
       }
 
@@ -4087,19 +4395,16 @@ python3 -m http.server 8000</pre>
         renderBase(P);
         renderMeta(P);
         renderRank(P);
-        for (const id of [
-          "legend-models",
-          "legend-speed",
-          "legend-quality",
-          "legend-scatter",
-        ])
-          renderLegend(P, id);
+        renderVsBase(P);
+        // 기준선은 품질 절과 속도와 품질 절의 차트에만 있으므로 그 범례에만 넣는다
+        for (const id of ["legend-models", "legend-speed"]) renderLegend(P, id);
+        for (const id of ["legend-quality", "legend-scatter"])
+          renderLegend(P, id, [...P.models, P.baseline].filter(Boolean));
         renderModels(P);
         renderSources(P);
         renderSpeed(P);
         renderSpeedTable(P);
         renderQuality(P);
-        renderBaseline(P);
         renderQualityWhy(P);
         renderBuildDrop(P);
         renderLangTable(P);
