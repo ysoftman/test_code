@@ -310,7 +310,7 @@ for kind, preset in MODELS.items():
         ):
             load_pipeline(kind, preset.repo, torch.bfloat16)
         from_pretrained.assert_called_once_with(
-            preset.repo, torch_dtype=torch.bfloat16, local_files_only=offline
+            preset.repo, dtype=torch.bfloat16, local_files_only=offline
         )
 # a component that fails to load is named, and the message points at the warning
 # that has the cause instead of guessing one

@@ -542,9 +542,7 @@ def load_pipeline(kind: str, model: str, dtype: torch.dtype) -> Pipeline:
     # a sharded model's file list even when it was set in time - so pass it on
     offline = hub_offline()
     if not issubclass(pipeline, ModularPipeline):
-        return pipeline.from_pretrained(
-            model, torch_dtype=dtype, local_files_only=offline
-        )
+        return pipeline.from_pretrained(model, dtype=dtype, local_files_only=offline)
     # FLUX 3 ships only as a modular pipeline, and its default blocks run a prompt
     # upsampler first: a separate 9B model (18.8GB) that does not fit next to the
     # 20GB model in 32GB. Drop that step and encode the prompt as given, as the
