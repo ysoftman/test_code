@@ -4,16 +4,18 @@
 A reference model (Claude through the Claude Code CLI) solves the same tasks once and is
 shown next to the local models as a baseline; it is not ranked.
 
-Usage (always through the system interpreter; the MLX backend re-executes itself
-under the mlx-lm tool interpreter when mlx_lm is not importable):
+Usage (from this directory, always through the system interpreter; the MLX backend
+re-executes itself under the mlx-lm tool interpreter when mlx_lm is not importable):
 
-    python3 bench/run.py selftest [--tasks GLOB]
-    python3 bench/run.py bench --model KEY [--tasks GLOB] [--force]
-    python3 bench/run.py speed --model KEY
-    python3 bench/run.py regrade [--tasks GLOB] [--model KEY,...] [--dry-run]
-    python3 bench/run.py aggregate
+    python3 run.py selftest [--tasks GLOB]
+    python3 run.py bench --model KEY [--tasks GLOB] [--force]
+    python3 run.py speed --model KEY
+    python3 run.py regrade [--tasks GLOB] [--model KEY,...] [--dry-run]
+    python3 run.py aggregate
 
-The task layout and the grading contract are described in bench/tasks/README.md.
+The task layout and the grading contract are described in tasks/README.md.
+aggregate writes results.json next to this file; the comparison page in
+test_pages/local-coding-llm-comparison shows a copy of it.
 Only the standard library is used; mlx_lm is imported lazily for MLX models.
 """
 
@@ -47,7 +49,6 @@ from pathlib import Path
 from typing import Any, Self
 
 BENCH_DIR = Path(__file__).resolve().parent
-PAGE_DIR = BENCH_DIR.parent
 
 # Generation settings shared by every model. They are copied into results.json.
 SEED = 42
@@ -211,7 +212,7 @@ def make_paths(args: argparse.Namespace) -> Paths:
         else BENCH_DIR / "models.json",
         raw_dir=(out or BENCH_DIR) / "raw",
         results_dir=(out or BENCH_DIR) / "results",
-        results_json=(out or PAGE_DIR) / "results.json",
+        results_json=(out or BENCH_DIR) / "results.json",
     )
 
 
@@ -528,7 +529,7 @@ def make_grading_root() -> Path:
 
 
 def grade(task: Task, code: str) -> dict[str, Any]:
-    """Grade one answer the way bench/tasks/README.md prescribes."""
+    """Grade one answer the way tasks/README.md prescribes."""
     root = make_grading_root()
     try:
         work = root / "work"
@@ -2926,7 +2927,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser(
         "bench", parents=[common], help="solve and grade tasks with one model"
     )
-    p.add_argument("--model", required=True, help="model key from bench/models.json")
+    p.add_argument("--model", required=True, help="model key from models.json")
     p.add_argument("--tasks", help="comma separated globs over task ids")
     p.add_argument(
         "--force", action="store_true", help="rerun tasks that already have a result"
@@ -2936,7 +2937,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser(
         "speed", parents=[common], help="standard speed test for one model"
     )
-    p.add_argument("--model", required=True, help="model key from bench/models.json")
+    p.add_argument("--model", required=True, help="model key from models.json")
     p.set_defaults(func=cmd_speed)
 
     p = sub.add_parser(
@@ -2959,7 +2960,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_regrade)
 
     p = sub.add_parser(
-        "aggregate", parents=[common], help="write results.json for the page"
+        "aggregate", parents=[common], help="merge results/*.json into results.json"
     )
     p.set_defaults(func=cmd_aggregate)
 

@@ -268,7 +268,7 @@ jobs:
           cp "$SRC/local-image-model-comparison/results.json" "$OUT/local-image-model-comparison/"
           cp diffusers/bench/results/*.png "$OUT/local-image-model-comparison/images/"
 
-          # local-coding-llm-comparison: 단일 정적 페이지 + 실측 결과 JSON. bench/ · README.md 는 배포하지 않는다
+          # local-coding-llm-comparison: 단일 정적 페이지 + 실측 결과 JSON. README.md 는 배포하지 않는다. 하니스와 과제는 llm-coding-bench/ 에 있다
           mkdir -p "$OUT/local-coding-llm-comparison"
           cp "$SRC/local-coding-llm-comparison/index.html" "$OUT/local-coding-llm-comparison/"
           cp "$SRC/local-coding-llm-comparison/results.json" "$OUT/local-coding-llm-comparison/"

@@ -1,12 +1,12 @@
 # 과제 형식
 
-로컬 코딩 모델에게 풀게 하는 과제의 디렉터리 구성과 채점 규약입니다. 하니스(`bench/run.py`)와
+로컬 코딩 모델에게 풀게 하는 과제의 디렉터리 구성과 채점 규약입니다. 하니스(`llm-coding-bench/run.py`)와
 모든 과제가 이 규약을 따릅니다.
 
 ## 디렉터리
 
 ```text
-bench/tasks/<lang>/<task-id>/
+llm-coding-bench/tasks/<lang>/<task-id>/
   task.json            과제 정보
   prompt.md            모델에게 그대로 주는 지시문 (영어)
   run.sh               빌드 + 테스트 + 결과 한 줄 출력
@@ -112,9 +112,11 @@ RESULT build=ok passed=7 total=8
 
 ## 과제를 추가하거나 고친 뒤 확인
 
+아래 명령은 `llm-coding-bench` 디렉터리에서 실행합니다.
+
 ```bash
 # 정답과 오답을 하니스와 같은 경로로 채점
-python3 bench/run.py selftest
+python3 run.py selftest
 ```
 
 정답은 전부 통과하고, 오답은 `build=ok` 이면서 `passed < total` 이어야 합니다.
@@ -125,13 +127,13 @@ python3 bench/run.py selftest
 
 ```bash
 # 다시 채점할 대상만 확인 (아무것도 쓰지 않음)
-python3 bench/run.py regrade --dry-run
+python3 run.py regrade --dry-run
 
 # 과제가 바뀐 결과를 저장된 답으로 다시 채점
-python3 bench/run.py regrade
+python3 run.py regrade
 
 # 과제와 모델을 골라서 다시 채점
-python3 bench/run.py regrade --tasks cpp-ring-buffer --model qwen38-27b-mlx,qwen3-8b-mlx
+python3 run.py regrade --tasks cpp-ring-buffer --model qwen38-27b-mlx,qwen3-8b-mlx
 ```
 
 - 바뀌는 값은 `build`, `passed`, `total`, `lint_warnings`, `timeout` 플래그뿐입니다. 생성 중에
