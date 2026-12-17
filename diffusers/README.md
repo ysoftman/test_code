@@ -100,31 +100,34 @@ leaves the left side in gentle shadow. Plain pale wall behind her, slightly out 
 focus. {realism}"
 
 # Z-Image-Turbo(기본)로 생성 (1024x1024, 9스텝)
-.venv/bin/python generate_image.py --offline --prompt "$IMAGE_PROMPT"
+uv run generate_image.py --offline --prompt "$IMAGE_PROMPT"
 
 # Lumina-2 로 생성 (1024x1024, 50스텝)
-.venv/bin/python generate_image.py --model lumina2 --offline --prompt "$IMAGE_PROMPT"
+uv run generate_image.py --model lumina2 --offline --prompt "$IMAGE_PROMPT"
 
 # Z-Image 로 생성 (50스텝, guidance 4.0, 네거티브 프롬프트 사용 가능)
-.venv/bin/python generate_image.py --model z-image --offline --prompt "$IMAGE_PROMPT" \
+uv run generate_image.py --model z-image --offline --prompt "$IMAGE_PROMPT" \
   --negative-prompt "blurry, oversaturated, plastic skin"
 
 # FLUX.2 klein 4B 로 생성 (4스텝)
-.venv/bin/python generate_image.py --model flux2-klein-4b --offline --prompt "$IMAGE_PROMPT"
+uv run generate_image.py --model flux2-klein-4b --offline --prompt "$IMAGE_PROMPT"
 
 # FLUX 3 Image Klein 으로 생성 (16스텝, 처음 한 번은 --offline 없이)
-.venv/bin/python generate_image.py --model flux3-klein --prompt "$IMAGE_PROMPT"
+uv run generate_image.py --model flux3-klein --prompt "$IMAGE_PROMPT"
 
 # 프롬프트당 3장 (시드 42, 43, 44)
-.venv/bin/python generate_image.py --offline -n 3 --seed 42 --prompt "$IMAGE_PROMPT"
+uv run generate_image.py --offline -n 3 --seed 42 --prompt "$IMAGE_PROMPT"
 
 # 인터랙티브 모드: 모델을 한 번만 로딩하고 프롬프트를 계속 입력
-.venv/bin/python generate_image.py --offline -i
+uv run generate_image.py --offline -i
 
 # 로딩과 생성만 빠르게 확인 (256x256, 3스텝)
-.venv/bin/python generate_image.py --offline --steps 3 --width 256 --height 256 --output outputs/smoke.png
+uv run generate_image.py --offline --steps 3 --width 256 --height 256 --output outputs/smoke.png
 ```
 
+- `uv run` 은 `.venv` 를 `uv.lock` 에 맞춘 뒤 그 환경의 Python 으로 스크립트를
+  실행합니다. 이 디렉터리에서 실행하고, 다른 곳에서는 `uv run --project <이 디렉터리 경로>`
+  처럼 경로를 줍니다.
 - 프롬프트 안의 줄바꿈은 공백 하나로 합쳐지므로 여러 줄로 나눠 써도 됩니다.
 - `{realism}` 같은 마커는 스타일 설명 문장으로 바뀝니다(아래 "프롬프트 요령" 참고).
 - 결과는 `outputs/<모델명>_<YYYY-MM-DD_hh-mm-ss>.png` 로 저장됩니다.
@@ -334,13 +337,13 @@ Lumina-2 는 작은 모델이라 프롬프트를 고쳐도 FLUX.1-dev 급 인물
 
 ```bash
 # 저장된 정보 전체 보기
-.venv/bin/python png_info.py outputs/*.png
+uv run png_info.py outputs/*.png
 
 # 특정 항목만 보기 (--json 을 붙이면 JSON 으로 출력)
-.venv/bin/python png_info.py -k seed -k prompt outputs/xxx.png
+uv run png_info.py -k seed -k prompt outputs/xxx.png
 
 # 테스트
-.venv/bin/python test_generate_image.py
+uv run test_generate_image.py
 
 # 의존성 새 버전 확인
 uv tree --outdated --depth 1
