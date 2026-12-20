@@ -1,0 +1,10 @@
+# ysoftman
+# 구구단 Rattle 예제. rule 이름(gugudan)이 crate 이름이 된다.
+# 빌드하면 src/ 의 코드를 컴파일하면서 proofs/ 의 증명도 함께 검사하고, 증명이 하나라도 안 맞으면 빌드가 실패한다.
+
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+rattle_binary(
+    name = "gugudan",
+    deps = ["@rattle//library/std"],
+)

@@ -1,0 +1,10 @@
+# ysoftman
+# Rattle 저장소 밖에서 Rattle 의 Bazel rule 을 쓰기 위한 모듈 선언.
+# 참고: https://github.com/anthropics/rattle/tree/main/rattle/tests/outside
+
+bazel_dep(name = "rattle")
+local_path_override(
+    module_name = "rattle",
+    # anthropics/rattle 을 clone 한 위치의 rattle/ 폴더로 바꾼다.
+    path = "../../../rattle/rattle",
+)

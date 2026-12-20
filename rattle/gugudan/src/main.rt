@@ -1,0 +1,40 @@
+//! ysoftman
+//! 구구단 (multiplication table) in Rattle
+//! https://github.com/anthropics/rattle
+//!
+//! Rattle 문서(rattle/docs/GUIDE.md, REFERENCE.md)와 저장소의 테스트 예제를 보고 작성했다.
+//! Rattle 컴파일러는 x86-64 Linux 전용이고 부트스트랩에 4~6시간이 걸려서, 이 파일은 아직 빌드/검증하지 못했다.
+
+/// 구구단 한 칸의 값.
+///
+/// - `requires`: 호출하는 쪽이 "두 수 모두 9 이하" 임을 컴파일 시점에 증명해야 한다. 런타임 검사는 없다.
+/// - `ensures`: 반환값이 수학적인(자연수) 곱 `dan * n` 과 같다.
+/// - `#[total]`: panic 하지 않고 반드시 끝난다. IO 도 하지 않는다.
+///
+/// 중괄호 안은 Rattle 코드가 아니라 AnTT(증명 보조기) 명제이고 실행되지 않는다.
+/// `≤` 는 자연수 비교, `×` 는 "그리고", `≡` 는 같음, `*` 는 자연수 곱이다.
+#[total]
+pub fn times(dan: u8, n: u8) -> u8
+    requires { dan ≤ 9 × n ≤ 9 }
+    ensures { result ≡ dan * n }
+{
+    // plain Rattle 의 `*` 는 overflow 를 런타임에 검사하지 않는다.
+    // 대신 "dan * n 이 u8 범위를 넘지 않는다" 는 증명 의무(overflow_mul-result)가 생기고,
+    // proofs/Lib.antt 에서 위 requires 를 근거로 증명한다.
+    dan * n
+}
+
+/// `println!` 은 시스템 콜(IO)이라 `#[unconfined]` 가 필요하다.
+/// 그래서 이 `main` 은 `#[total]` 일 수 없고 `ensures` 도 붙일 수 없다.
+#[unconfined]
+fn main() {
+    for dan in 2..10 {
+        for n in 1..10 {
+            // times 를 부르려면 requires(dan ≤ 9 × n ≤ 9)를 여기서 증명해야 한다.
+            // 루프 범위(2..10, 1..10)에서 나오는 사실로 기본 tactic 이 증명한다.
+            // 범위를 2..11 로 바꾸면 증명이 안 되어 빌드가 실패한다.
+            println!("{} x {} = {}", dan, n, times(dan, n));
+        }
+        println!();
+    }
+}

@@ -1,0 +1,20 @@
+-- ysoftman
+-- 구구단 증명 (AnTT)
+-- 컴파일러가 남긴 goal(증명 의무) 중 기본 tactic 이 못 푸는 것만 직접 답한다.
+
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+-- 직접 답하지 않은 goal 은 기본 tactic(auto)이 시도한다.
+-- 예: times 의 ensures(result ≡ dan * n), main 에서 times 를 부를 때의 requires
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+use Rattle.gugudan.crate.needs as needs
+from native.Nat use mul-le-mul
+
+-- goal: times 의 `dan * n` 이 u8 을 넘지 않는다.
+-- 변수끼리의 곱은 선형 산술 tactic(omega)만으로는 못 푼다. 그래서 곱셈의 단조성 보조정리
+--   mul-le-mul : n₁ ≤ n₂ → m₁ ≤ m₂ → n₁ * m₁ ≤ n₂ * m₂
+-- 에 requires 의 두 사실(dan ≤ 9, n ≤ 9)을 넣어 `dan * n ≤ 9 * 9` 를 만들고 omega 에 넘긴다.
+pub times-overflow_mul-result {𝓁} : needs.times-overflow_mul-result-goal {𝓁}
+times-overflow_mul-result known = omega only (mul-le-mul known.requires.0 known.requires.1)
