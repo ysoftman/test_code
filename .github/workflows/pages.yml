@@ -273,6 +273,10 @@ jobs:
           cp "$SRC/local-coding-model-comparison/index.html" "$OUT/local-coding-model-comparison/"
           cp "$SRC/local-coding-model-comparison/results.json" "$OUT/local-coding-model-comparison/"
 
+          # rattle: 단일 정적 페이지 (Rattle 구구단 예제 · Rust 비교 · AnTT 관계). 예제 소스는 저장소의 rattle/gugudan 에 있다
+          mkdir -p "$OUT/rattle"
+          cp "$SRC/rattle/index.html" "$OUT/rattle/"
+
           # 최상위 랜딩(index.html) 우하단에만 빌드/배포 시간 배지 삽입
           # (모든 페이지에 넣으면 iframe 으로 띄우는 데모·앱 화면 안에도 배지가 겹쳐 보인다)
           BUILT_AT=$(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M KST')

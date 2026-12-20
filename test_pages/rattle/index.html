@@ -1,0 +1,960 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Rattle: 구구단으로 보는 검증 언어</title>
+    <script>
+      (() => {
+        let saved = null;
+        try {
+          saved = localStorage.getItem("theme");
+        } catch {}
+        const os = matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.dataset.theme =
+          saved || (os ? "dark" : "light");
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;800&display=swap"
+    />
+    <link rel="stylesheet" href="../common/doc.css" />
+    <style>
+      /* 코드 블록: 주석은 흐리게, AnTT 로 쓴 부분은 배경 음영으로 표시한다 */
+      pre {
+        margin: 0;
+        font-family: var(--f-mono);
+        font-size: 13px;
+        line-height: 1.65;
+        background: var(--code-bg);
+        border-radius: 10px;
+        padding: 16px 18px;
+        overflow-x: auto;
+        color: var(--ink);
+      }
+      pre .c {
+        color: var(--muted);
+      }
+      pre .a,
+      .swatch.a {
+        background: color-mix(in srgb, var(--link) 22%, transparent);
+      }
+      pre .a {
+        border-radius: 3px;
+      }
+      .code h3 {
+        font-family: var(--f-mono);
+        font-size: 15px;
+      }
+      /* 코드 카드 두 개: 긴 증명 줄이 가로 스크롤되지 않도록 넓은 화면에서만 나란히 둔다 */
+      .code-pair {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 20px;
+        padding: 0;
+        list-style: none;
+      }
+      @media (min-width: 1500px) {
+        .code-pair {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+
+      /* 표 */
+      tbody th[scope="row"] {
+        min-width: 9.5rem;
+      }
+      .cmp,
+      .vs {
+        min-width: 960px;
+      }
+      .cmp td,
+      .vs td {
+        width: 42%;
+      }
+      .goals,
+      .ops,
+      .layout {
+        min-width: 760px;
+      }
+      .goals td:last-child {
+        color: var(--ink-2);
+      }
+
+      /* 빌드 흐름: 단계 알약 + 화살표, 좁으면 줄바꿈 */
+      .flow {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 4px;
+        padding: 0;
+        margin: 0;
+        list-style: none;
+      }
+      .flow li {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .flow li + li::before {
+        content: "→";
+        color: var(--muted);
+        margin-right: 4px;
+      }
+      .flow span {
+        font-size: 13px;
+        line-height: 1.4;
+        padding: 4px 10px;
+        border-radius: 6px;
+        background: var(--code-bg);
+        color: var(--ink);
+      }
+      .flow li.antt span {
+        font-weight: 600;
+        background: color-mix(in srgb, var(--link) 22%, transparent);
+      }
+    </style>
+  </head>
+  <body>
+    <a class="skip" href="#main">본문으로 건너뛰기</a>
+    <header class="navbar">
+      <div class="nav-inner">
+        <div class="nav-brand">
+          <a class="nav-back" href="../">← test_pages</a>
+          <span class="nav-sep">/</span>
+          <span class="nav-title">Rattle</span>
+        </div>
+        <div class="nav-actions">
+          <nav class="section-nav" aria-label="Sections">
+            <a href="#overview">개요</a>
+            <a href="#example">구구단</a>
+            <a href="#rust">Rust 비교</a>
+            <a href="#antt">AnTT</a>
+            <a href="#status">상태</a>
+            <a href="#refs">참고</a>
+          </nav>
+          <button
+            class="theme-btn"
+            id="theme-btn"
+            type="button"
+            aria-label="Toggle theme"
+          >
+            <span id="theme-icon" aria-hidden="true"></span>
+            <span id="theme-text">Dark</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="page" id="main">
+      <header>
+        <div class="eyebrow">
+          anthropics/rattle · 검증되는 Rust 계열 언어 · 2026-12-20
+        </div>
+        <h1>Rattle</h1>
+        <p class="lede">
+          Rattle 은 Rust 와 문법이 거의 같은 언어인데,
+          <strong
+            >타입 시스템만으로 안전함을 보일 수 없는 곳마다 증명을
+            요구합니다</strong
+          >. 같은 장치로 프로그램이 맞는 값을 내는지까지 증명할 수 있고, 계약과
+          증명은 함께 공개된 증명 보조기 <strong>AnTT</strong> 로 씁니다. 이
+          페이지는 구구단 예제로 Rust 와 무엇이 다른지, Rattle 과 AnTT 는 어떻게
+          나뉘는지 정리합니다.
+        </p>
+        <div class="meta">
+          <span><b>research preview</b> · 유지보수 · 기여 받지 않음</span>
+          <span>x86-64 Linux 전용</span>
+          <span>구구단 예제는 문서 기준 작성 · 빌드 검증 전</span>
+        </div>
+      </header>
+
+      <section id="overview">
+        <h2><small>01 · 개요</small>Rattle 은 무엇인가</h2>
+        <p>
+          문법, 타입 시스템, MIR(컴파일러 중간 표현), 표준 라이브러리는 Rust 를
+          따르고, 함수에 <code>requires</code> · <code>ensures</code> 계약을
+          붙입니다. 컴파일러는 계약을 MIR 위의 증명 의무(goal)로 바꾸고, 빌드는
+          모든 증명이 맞아야 성공합니다. 저장소가 내세우는 목표는 세 가지입니다.
+        </p>
+        <ul class="cols-3">
+          <li class="card">
+            <h3>정확성</h3>
+            <p>
+              실행 파일의 바이트가 프로세서에서 돌아가는 단계까지 이어지는 검증.
+              기본으로 메모리 안전성을 증명하고, 큰 시스템의 기능 정확성까지
+              넓힐 수 있다.
+            </p>
+          </li>
+          <li class="card">
+            <h3>빠른 컴파일</h3>
+            <p>
+              debug 빌드를 Rust 보다 10배 빠르게, 증분 빌드는 수정에서
+              바이너리까지 100ms 미만이 목표다.
+            </p>
+          </li>
+          <li class="card">
+            <h3>빠른 바이너리</h3>
+            <p>
+              Rust 만큼 표현력이 있어 OS 커널부터 분산 시스템까지 겨냥한다.
+              검증된 self-hosted O3 백엔드가 LLVM O3 와 경쟁한다.
+            </p>
+          </li>
+        </ul>
+
+        <h3>crate 구성</h3>
+        <p>
+          코드, 스펙, 증명을 폴더로 나눕니다. crate 가 무엇을 약속하는지 알려면
+          계약과 <code>specs/</code> 만 읽으면 되고, <code>proofs/</code> 는
+          AnTT 가 검사하므로 읽지 않아도 됩니다.
+        </p>
+        <div class="scroll" tabindex="0" role="region" aria-label="crate 구성">
+          <table class="layout pin">
+            <thead>
+              <tr>
+                <th scope="col">경로</th>
+                <th scope="col">내용</th>
+                <th scope="col">언어</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row"><code>src/</code></th>
+                <td>
+                  코드와 계약. 계약이 없는 코드는 <code>.rs</code> 도 된다
+                </td>
+                <td>Rattle (<code>.rt</code>)</td>
+              </tr>
+              <tr>
+                <th scope="row"><code>specs/</code></th>
+                <td>계약이 쓰는 정의 (예: "두 수 중 큰 수")</td>
+                <td>AnTT</td>
+              </tr>
+              <tr>
+                <th scope="row"><code>proofs/</code></th>
+                <td>증명, 루프 불변식, 종료를 보이는 measure</td>
+                <td>AnTT</td>
+              </tr>
+              <tr>
+                <th scope="row"><code>lemmas/</code></th>
+                <td>다른 crate 가 가져다 쓸 수 있는 증명</td>
+                <td>AnTT</td>
+              </tr>
+              <tr>
+                <th scope="row"><code>BUILD.bazel</code></th>
+                <td>
+                  <code>rattle_library</code> 또는
+                  <code>rattle_binary</code> rule. 빌드는 Bazel 로만 한다
+                </td>
+                <td>Starlark</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>저장소에 있는 데모</h3>
+        <ul class="facts">
+          <li>
+            작은 식 언어를 x86 실행 파일로 옮기는 검증된 컴파일러. 정리는 "Linux
+            가 내보낸 바이트를 실행하면 인터프리터가 돌려주는 값을 출력한다" 한
+            줄이다.
+          </li>
+          <li>
+            검증된 zlib. 예비 벤치마크에서 가장 빠른 비검증 라이브러리
+            libdeflate 보다 압축 해제가 약 1.5배 빠르고, 인라인 AVX-512
+            어셈블리까지 증명했다.
+          </li>
+          <li>
+            검증된 레이 트레이서. 실수 위의 물리 법칙에서 부동소수점, SIMD,
+            스레드까지 증명한다.
+          </li>
+          <li>
+            AnTT 로 옮긴 Lean Mathlib 거의 전부 (정리 23만여 개), x86 프로세서
+            모델 위에서 Linux 부팅.
+          </li>
+        </ul>
+      </section>
+
+      <section id="example">
+        <h2><small>02 · 구구단</small>구구단 예제</h2>
+        <p>
+          2단부터 9단까지 출력합니다. 곱셈은 <code>times</code> 함수로 빼고, "두
+          수가 9 이하면 결과는 수학적인 곱과 같다"는 계약을 붙였습니다. 파일은
+          <code>test_code/rattle/gugudan/</code> 에 있습니다.
+        </p>
+        <p class="callout">
+          <strong>빌드 검증 전</strong>Rattle 컴파일러는 x86-64 Linux(AVX2)
+          전용이고, 소스에서 부트스트랩하는 데 12코어 기준 4~6시간과 메모리
+          32GiB 가 필요합니다. 이 예제는 Rattle 의 가이드 · 레퍼런스와 저장소의
+          테스트 예제를 보고 작성했고, 아직 빌드해 보지 못했습니다.
+        </p>
+        <div class="legend" role="group" aria-label="범례">
+          <span><i class="swatch a"></i>AnTT 로 쓴 부분 (실행되지 않음)</span>
+        </div>
+        <ul class="code-pair">
+          <li class="card code">
+            <h3>src/main.rt<span class="chip">Rattle</span></h3>
+            <pre><span class="c">/// 구구단 한 칸의 값</span>
+#[total]
+pub fn times(dan: u8, n: u8) -&gt; u8
+    requires { <span class="a">dan ≤ 9 × n ≤ 9</span> }
+    ensures { <span class="a">result ≡ dan * n</span> }
+{
+    <span class="c">// overflow 를 런타임에 검사하지 않는다.</span>
+    <span class="c">// 대신 증명 의무가 생긴다.</span>
+    dan * n
+}
+
+<span class="c">/// println! 은 IO 라서 #[unconfined] 가 필요하다</span>
+#[unconfined]
+fn main() {
+    for dan in 2..10 {
+        for n in 1..10 {
+            println!("{} x {} = {}", dan, n, times(dan, n));
+        }
+        println!();
+    }
+}</pre>
+            <ul class="facts">
+              <li>
+                <code>requires</code>: 호출하는 쪽이 컴파일 시점에 증명한다.
+                런타임 검사는 없다.
+              </li>
+              <li>
+                <code>ensures</code>: 반환값이 자연수 곱 <code>dan * n</code> 과
+                같다.
+              </li>
+              <li>
+                <code>#[total]</code>: panic 하지 않고 반드시 끝나며 IO 를 하지
+                않는다.
+              </li>
+            </ul>
+          </li>
+          <li class="card code">
+            <h3>proofs/Lib.antt<span class="chip">AnTT</span></h3>
+            <pre><span class="c">-- 증명 파일의 공통 머리</span>
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+<span class="c">-- 직접 답하지 않은 goal 은 기본 tactic 이 시도한다</span>
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+use Rattle.gugudan.crate.needs as needs
+from native.Nat use mul-le-mul
+
+<span class="c">-- goal: times 의 dan * n 이 u8 을 넘지 않는다</span>
+<span class="c">-- mul-le-mul : n₁ ≤ n₂ → m₁ ≤ m₂ → n₁ * m₁ ≤ n₂ * m₂</span>
+pub times-overflow_mul-result {𝓁} : needs.times-overflow_mul-result-goal {𝓁}
+times-overflow_mul-result known = omega only (mul-le-mul known.requires.0 known.requires.1)</pre>
+            <ul class="facts">
+              <li>
+                <code>known</code> 은 그 지점에서 알려진 사실의 묶음이다.
+                <code>known.requires.0</code> 은 <code>dan ≤ 9</code>,
+                <code>.1</code> 은 <code>n ≤ 9</code>.
+              </li>
+              <li>
+                변수끼리의 곱은 선형 산술 tactic <code>omega</code> 만으로는 못
+                푼다. 곱셈 단조성 보조정리로 <code>dan * n ≤ 9 * 9</code> 를
+                만들어 넘긴다.
+              </li>
+            </ul>
+          </li>
+        </ul>
+
+        <h3>컴파일러가 남기는 goal</h3>
+        <div
+          class="scroll"
+          tabindex="0"
+          role="region"
+          aria-label="구구단 예제의 goal"
+        >
+          <table class="goals pin">
+            <thead>
+              <tr>
+                <th scope="col">goal</th>
+                <th scope="col">증명할 내용</th>
+                <th scope="col">누가 증명하나</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row"><code>times-overflow_mul-result</code></th>
+                <td>
+                  <code>dan * n</code> 이 <code>u8</code>(255)을 넘지 않는다
+                </td>
+                <td>
+                  직접. <code>mul-le-mul</code> 로 81 이하임을 보이고
+                  <code>omega</code>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row"><code>times</code> 의 <code>returns</code></th>
+                <td>
+                  반환값이 <code>dan * n</code> 과 같다 (<code>ensures</code>)
+                </td>
+                <td>기본 tactic <code>auto</code></td>
+              </tr>
+              <tr>
+                <th scope="row">
+                  <code>main</code> 의 <code>times</code> 호출
+                </th>
+                <td>
+                  <code>dan ≤ 9 × n ≤ 9</code> (<code>times</code> 의
+                  <code>requires</code>)
+                </td>
+                <td>
+                  기본 tactic. 루프 범위 <code>2..10</code>,
+                  <code>1..10</code> 에서 나오는 사실을 쓴다
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note">
+          goal 이름은 문서의 명명 규칙을 따른 것입니다. 기본 tactic 이 세 번째
+          goal 을 루프 범위만으로 푸는지도 문서를 근거로 한 추정이라, 빌드가
+          출력하는 남은 goal 에 맞춰 고쳐야 할 수 있습니다.
+        </p>
+
+        <h3>빌드와 실행</h3>
+        <pre><span class="c"># Rattle 컴파일러 부트스트랩 (x86-64 Linux, 12코어 4~6시간, 메모리 32GiB)</span>
+cd rattle/rattle
+(cd ../antt &amp;&amp; rustup target add x86_64-unknown-linux-musl)
+./bootstrap.sh
+
+<span class="c"># 증명을 검사하면서 빌드하고 실행. 증명이 하나라도 안 맞으면 빌드가 실패한다</span>
+cd test_code/rattle/gugudan
+bazel run //:gugudan
+
+<span class="c"># 수정한 부분의 증명만 다시 검사 (전체 검증은 위의 일반 빌드로)</span>
+bazel run //:gugudan.dev</pre>
+      </section>
+
+      <section id="rust">
+        <h2><small>03 · Rust 비교</small>Rust 와 다른 점</h2>
+        <div
+          class="scroll"
+          tabindex="0"
+          role="region"
+          aria-label="Rust 와 Rattle 비교"
+        >
+          <table class="cmp pin">
+            <thead>
+              <tr>
+                <th scope="col">항목</th>
+                <th scope="col">Rust</th>
+                <th scope="col">Rattle</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row"><code>dan * n</code> overflow</th>
+                <td>런타임 처리. debug 는 panic, release 는 wrap</td>
+                <td>
+                  런타임 검사 없음. overflow 가 없다는 증명이 있어야 빌드된다
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">함수의 전제 조건</th>
+                <td>타입, <code>assert!</code>, 문서로 표현</td>
+                <td>
+                  <code>requires</code> 를 호출하는 쪽이 컴파일 시점에 증명
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">결과의 정확성</th>
+                <td>테스트로 일부 입력만 확인</td>
+                <td>
+                  <code>ensures</code> 를 <code>requires</code> 를 만족하는 모든
+                  입력에 대해 증명
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">panic · 종료 · IO</th>
+                <td>시그니처에 표현할 방법 없음</td>
+                <td>
+                  <code>#[total]</code>, <code>#[never_panics]</code>,
+                  <code>#[unconfined]</code> 로 선언하고 증명
+                </td>
+              </tr>
+              <tr>
+                <th scope="row"><code>unsafe</code></th>
+                <td>작성자를 신뢰</td>
+                <td><code>unsafe</code> 블록도 증명 대상</td>
+              </tr>
+              <tr>
+                <th scope="row">컴파일러 신뢰 범위</th>
+                <td>rustc 와 LLVM 을 신뢰</td>
+                <td>
+                  백엔드가 검증되어 증명이 실행 파일까지 이어진다. 소스에서 MIR
+                  로 가는 프런트엔드는 신뢰
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">값의 소멸</th>
+                <td>스코프를 벗어나면 drop (affine)</td>
+                <td>
+                  기본은 linear 라 반드시 한 번 소비해야 한다.
+                  <code>#[derive(Drop)]</code> 를 붙여야 Rust 처럼 동작
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">panic 동작</th>
+                <td>unwinding 하며 destructor 실행</td>
+                <td>
+                  unwinding 없이 <code>SIGILL</code> 로 프로세스 종료.
+                  destructor 는 실행되지 않는다
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>같은 구구단을 Rust 로 실행하면</h3>
+        <p>
+          범위를 벗어난 <code>times(20, 20)</code> 호출을 덧붙여 rustc
+          1.100.1(macOS arm64)로 빌드했습니다. 컴파일은 통과하고, 결과는 빌드
+          모드에 따라 갈립니다.
+        </p>
+        <pre>fn times(dan: u8, n: u8) -&gt; u8 {
+    dan * n
+}
+
+fn main() {
+    <span class="c">// ... 구구단 출력은 같다</span>
+    <span class="c">// 상수로 접히지 않도록 20 을 실행 중에 만든다</span>
+    let big: u8 = std::env::args().count() as u8 + 19;
+    println!("20 x 20 = {}", times(big, big));
+}</pre>
+        <ul class="cols-2">
+          <li class="card code">
+            <h3>rustc gugudan.rs<span class="chip">debug</span></h3>
+            <pre>
+9 x 9 = 81
+
+thread 'main' panicked at gugudan.rs:2:5:
+attempt to multiply with overflow</pre>
+            <p class="note">실행 중에 panic 으로 끝난다.</p>
+          </li>
+          <li class="card code">
+            <h3>rustc -O gugudan.rs<span class="chip">release</span></h3>
+            <pre>
+9 x 9 = 81
+
+20 x 20 = 144</pre>
+            <p class="note">
+              400 이 256 으로 나눈 나머지 144 로 wrap 되어 틀린 값을 출력한다.
+            </p>
+          </li>
+        </ul>
+        <p class="callout">
+          <strong>Rattle 에서는</strong>이 호출이
+          <code>requires { dan ≤ 9 × n ≤ 9 }</code> 를 증명할 수 없어 빌드
+          단계에서 막힙니다. <code>main</code> 의 범위를 <code>2..11</code> 로만
+          바꿔도 빌드가 실패합니다.
+        </p>
+
+        <h3>연산자마다 생기는 증명 의무</h3>
+        <p>
+          plain Rattle 은 아래 연산을 런타임에 검사하지 않고, 대신 각 연산이
+          goal 을 만듭니다. wrap 을 원하면 <code>wrapping_add</code> 같은
+          메서드를, NaN 을 허용하려면 <code>std::num::MaybeNan&lt;f64&gt;</code>
+          를 씁니다.
+        </p>
+        <div
+          class="scroll"
+          tabindex="0"
+          role="region"
+          aria-label="연산자의 증명 의무"
+        >
+          <table class="ops pin">
+            <thead>
+              <tr>
+                <th scope="col">쓰는 것</th>
+                <th scope="col">증명할 것</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">
+                  <code>a + b</code> <code>a - b</code> <code>a * b</code>
+                  <code>-a</code>
+                </th>
+                <td>overflow 하지 않는다</td>
+              </tr>
+              <tr>
+                <th scope="row"><code>a / b</code> <code>a % b</code></th>
+                <td><code>b</code> 가 0 이 아니고 몫이 overflow 하지 않는다</td>
+              </tr>
+              <tr>
+                <th scope="row">
+                  <code>a &lt;&lt; n</code> <code>a &gt;&gt; n</code>
+                </th>
+                <td>
+                  <code>n</code> 이 음수가 아니고 <code>a</code> 의 비트 수보다
+                  작다
+                </td>
+              </tr>
+              <tr>
+                <th scope="row"><code>a[i]</code></th>
+                <td><code>i</code> 가 범위 안에 있다</td>
+              </tr>
+              <tr>
+                <th scope="row"><code>&amp;a[i..j]</code></th>
+                <td>범위가 맞고, 문자열이면 문자 경계에 걸친다</td>
+              </tr>
+              <tr>
+                <th scope="row"><code>n as u8</code></th>
+                <td>값이 들어간다</td>
+              </tr>
+              <tr>
+                <th scope="row"><code>f32</code> · <code>f64</code> 산술</th>
+                <td>결과가 NaN 이 아니다</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>그 밖의 차이</h3>
+        <ul class="facts">
+          <li>
+            제네릭은 Swift 처럼 한 번만 컴파일하고 타입의 크기와 메서드를
+            런타임에 넘길 수 있다. monomorphization 은 최적화일 뿐이고, 증명도
+            bound 를 만족하는 모든 타입에 대해 한 번 한다.
+          </li>
+          <li>
+            <code>str</code>, <code>[T]</code>, <code>dyn Trait</code> 는 타입이
+            아니다. <code>&amp;[T]</code>, <code>Box&lt;dyn Trait&gt;</code> 는
+            두 워드짜리 라이브러리 struct 다.
+          </li>
+          <li>
+            <code>Mutex&lt;T, Leveled&gt;</code> 로 잠금 순서를 증명하면
+            deadlock 이 없다는 것까지 증명된다. <code>lock()</code> 과
+            <code>join()</code> 에 <code>unwrap()</code> 이 필요 없다.
+          </li>
+          <li>
+            pinning 이 언어 기능이라 future 는 <code>&amp;pin mut</code> 참조로
+            poll 한다.
+          </li>
+          <li>
+            <code>static mut</code>, <code>union</code>, <code>asm!</code>,
+            procedural macro, build script, 패키지 매니저가 없다.
+          </li>
+        </ul>
+        <p class="callout">
+          <strong>증명 없이 시작하기</strong>파일 맨 위에
+          <code>#![dialect(Rust)]</code> 를 쓰거나 확장자를 <code>.rs</code> 로
+          하면 Rust 처럼 overflow 와 범위 밖 인덱스가 panic 하고, 대개 계약과
+          <code>proofs/</code> 없이도 메모리 안전성은 증명됩니다. 이때 증명되는
+          것은 안전성뿐이라 panic 하거나, 끝나지 않거나, 틀린 값을 출력할 수는
+          있습니다.
+        </p>
+      </section>
+
+      <section id="antt">
+        <h2><small>04 · AnTT</small>Rattle 과 AnTT</h2>
+        <p>
+          Rattle 은 실행되는 <strong>프로그램을 쓰는 언어</strong>이고, AnTT 는
+          그 프로그램에 대한 <strong>명제와 증명을 쓰는 언어</strong>(증명
+          보조기)입니다. 한 crate 안에서 역할을 나눠 같이 씁니다.
+        </p>
+        <div
+          class="scroll"
+          tabindex="0"
+          role="region"
+          aria-label="Rattle 과 AnTT 비교"
+        >
+          <table class="vs pin">
+            <thead>
+              <tr>
+                <th scope="col">항목</th>
+                <th scope="col">Rattle</th>
+                <th scope="col">AnTT</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">정체</th>
+                <td>Rust 와 비슷한 시스템 프로그래밍 언어</td>
+                <td>Agda, Lean 과 비슷한 증명 보조기 (발음은 "ant")</td>
+              </tr>
+              <tr>
+                <th scope="row">쓰는 것</th>
+                <td>함수, 구조체, 루프 등 실제 동작</td>
+                <td>계약의 내용, 스펙 정의, 증명</td>
+              </tr>
+              <tr>
+                <th scope="row">실행 여부</th>
+                <td>x86 실행 파일로 컴파일되어 실행된다</td>
+                <td>실행 파일에 들어가지 않고 빌드 때 검사만 된다</td>
+              </tr>
+              <tr>
+                <th scope="row">다루는 값</th>
+                <td>
+                  <code>u8</code>, <code>Vec</code>, 참조 같은 기계 수준의 값
+                </td>
+                <td>자연수 <code>ℕ</code>, 리스트 같은 수학적 값</td>
+              </tr>
+              <tr>
+                <th scope="row">파일</th>
+                <td><code>src/*.rt</code></td>
+                <td><code>specs/*.antt</code>, <code>proofs/*.antt</code></td>
+              </tr>
+              <tr>
+                <th scope="row">단독 사용</th>
+                <td>AnTT 없이는 계약과 증명을 쓸 수 없다</td>
+                <td>
+                  단독으로 쓸 수 있다 (Mathlib 번역본 검사 같은 순수 수학 증명)
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>한 함수 안의 경계</h3>
+        <pre>#[total]
+pub fn times(dan: u8, n: u8) -&gt; u8      <span class="c">// Rattle</span>
+    requires { <span class="a">dan ≤ 9 × n ≤ 9</span> }        <span class="c">// 중괄호 안은 AnTT</span>
+    ensures { <span class="a">result ≡ dan * n</span> }        <span class="c">// 중괄호 안은 AnTT</span>
+{
+    dan * n                             <span class="c">// Rattle</span>
+}</pre>
+        <ul class="facts">
+          <li>
+            <strong>같은 <code>*</code> 라도 뜻이 다르다.</strong> 본문의
+            <code>dan * n</code> 은 <code>u8</code> 곱셈이라 overflow 가 있을 수
+            있고, <code>ensures</code> 안의 <code>dan * n</code> 은 자연수
+            곱셈이라 overflow 가 없다. "기계의 곱셈 결과가 수학의 곱셈 결과와
+            같다"가 이 계약의 내용이다.
+          </li>
+          <li>
+            <strong>증명 파일은 전부 AnTT 다.</strong>
+            <code>omega only (mul-le-mul ...)</code> 는 AnTT 의 tactic 과
+            보조정리다.
+          </li>
+          <li>
+            <strong>문법도 다르다.</strong> Rattle 은
+            <code>specs::larger(x, y)</code> 처럼 Rust 식으로 쓰고, AnTT 는
+            <code>specs.larger x y</code> 처럼 괄호 없이 함수를 적용한다.
+            <code>≡</code> 는 같음, <code>×</code> 는 "그리고",
+            <code>⊎</code> 는 "또는", <code>→</code> 는 "이면"이다.
+          </li>
+        </ul>
+
+        <h3>빌드할 때 둘이 이어지는 과정</h3>
+        <ol class="flow" aria-label="Rattle 빌드 과정">
+          <li><span>.rt 소스</span></li>
+          <li><span>프런트엔드가 MIR 로 낮춤 (신뢰)</span></li>
+          <li><span>계약 → goal 목록</span></li>
+          <li><span>메모리 goal 은 borrow checker 정보로 자동</span></li>
+          <li class="antt"><span>남은 goal 은 AnTT 증명 · tactic</span></li>
+          <li class="antt"><span>AnTT 검사기가 확인</span></li>
+          <li><span>검증된 백엔드가 x86 실행 파일로 (의미 보존 증명)</span></li>
+        </ol>
+        <p class="note">
+          그래서 Rattle 프로그램의 검증 결과는 AnTT 검사기를 신뢰한다는 전제
+          위에 있습니다. <code>rattle</code> 실행 파일은 AnTT 를 정적 링크하고,
+          컴파일러 자신도 AnTT 로 부트스트랩합니다.
+        </p>
+
+        <h3>AnTT 자체</h3>
+        <ul class="facts">
+          <li>
+            Cartesian cubical type theory 를 구현한 증명 보조기로, Cubical Agda
+            와 cooltt 의 영향을 가장 많이 받았다.
+          </li>
+          <li>
+            에이전트가 대부분의 코드를 쓰는 대규모 검증을 겨냥한다. implicit ·
+            instance 해결을 예측 가능한 알고리즘으로 두는 대신 가끔 주석을 더
+            요구한다.
+          </li>
+          <li>
+            <code>rw</code>, <code>simp</code>, 선형 산술
+            <code>omega</code> 같은 tactic 이 있고, Lean 과 달리 바뀌는 goal
+            상태가 없다.
+          </li>
+          <li>
+            선언 단위로 병렬 검사하고 캐시한다. Mathlib 번역본을 16코어에서 약
+            6분에 검사한다 (예비 수치).
+          </li>
+          <li>
+            elaborator 가 만든 항을 작은 커널이 다시 검사한다. 느린 커널은
+            Aeneas 로 검증했다.
+          </li>
+          <li>
+            Rust 라이브러리로 묶여 있어 Rattle 같은 호스트가 품을 수 있다.
+          </li>
+        </ul>
+      </section>
+
+      <section id="status">
+        <h2><small>05 · 상태</small>상태와 한계</h2>
+        <ul class="facts">
+          <li>
+            research preview 다. 유지보수하지 않고 기여도 받지 않는다. 보안
+            감사를 받지 않아 신뢰할 수 없는 코드의 검증이나 배포에 쓰면 안 되고,
+            AnTT 와 Rattle 모두 알려진 구멍이 있다.
+          </li>
+          <li>
+            x86-64 Linux(glibc 없음)만 지원한다. 빌드는 Bazel 이고 패키지
+            레지스트리가 없다.
+          </li>
+          <li>
+            증명은 x86 과 Linux 모델에서 끝난다. 모델과 실제가 맞는지는
+            테스트했을 뿐 증명하지 않았다. 소스에서 MIR 로 가는 프런트엔드도
+            신뢰 대상이다.
+          </li>
+          <li>
+            검증된 프로그램도 스택이나 힙이 모자라면 중단될 수 있다. 외부 함수
+            호출(FFI)은 그 계약을 공리로 받아들인다.
+          </li>
+          <li>
+            표준 라이브러리는 몇 모듈을 빼고 안전성은 증명했지만, 기능 계약은
+            아직 적다. 예를 들어 일부 iterator 가 무엇을 내는지에 기대는 성질은
+            증명할 수 없다.
+          </li>
+        </ul>
+      </section>
+
+      <section id="refs">
+        <h2><small>06 · 참고</small>참고</h2>
+        <ul class="links">
+          <li>
+            <a href="https://github.com/anthropics/rattle"
+              >github.com/anthropics/rattle</a
+            >
+            · 저장소 README
+          </li>
+          <li>
+            <a
+              href="https://github.com/anthropics/rattle/blob/main/rattle/docs/GUIDE.md"
+              >A guide to Rattle</a
+            >
+            ·
+            <a
+              href="https://github.com/anthropics/rattle/blob/main/rattle/docs/REFERENCE.md"
+              >Rattle reference</a
+            >
+          </li>
+          <li>
+            <a
+              href="https://github.com/anthropics/rattle/blob/main/rattle/docs/THREAT_MODEL.md"
+              >Threat model</a
+            >
+            · 신뢰 기반과 알려진 구멍
+          </li>
+          <li>
+            <a
+              href="https://github.com/anthropics/rattle/blob/main/antt/README.md"
+              >AnTT README</a
+            >
+            ·
+            <a
+              href="https://github.com/anthropics/rattle/blob/main/antt/docs/primer.md"
+              >AnTT primer</a
+            >
+          </li>
+          <li>
+            <a
+              href="https://github.com/ysoftman/test_code/tree/main/rattle/gugudan"
+              >test_code/rattle/gugudan</a
+            >
+            · 이 페이지의 구구단 예제 소스
+          </li>
+        </ul>
+      </section>
+
+      <footer>
+        Rattle 저장소 문서(2026-12-20 기준)를 바탕으로 정리했습니다. 구구단
+        예제는 빌드 검증 전이고, Rust 결과만 실제로 실행했습니다. · Source:
+        <a
+          href="https://github.com/ysoftman/test_code/tree/main/test_pages/rattle"
+          >github.com/ysoftman/test_code</a
+        >
+      </footer>
+    </main>
+
+    <script>
+      (() => {
+        const root = document.documentElement;
+        const icon = document.getElementById("theme-icon");
+        const text = document.getElementById("theme-text");
+        const apply = (theme) => {
+          root.dataset.theme = theme;
+          icon.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block"><path d="${theme === "dark" ? "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" : "M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"}"/></svg>`;
+          text.textContent = theme === "dark" ? "Light" : "Dark";
+        };
+        apply(root.dataset.theme);
+        document.getElementById("theme-btn").addEventListener("click", () => {
+          const next = root.dataset.theme === "dark" ? "light" : "dark";
+          apply(next);
+          try {
+            localStorage.setItem("theme", next);
+          } catch {}
+        });
+
+        // 지금 읽는 절을 navbar 에 표시한다. 기준선(화면 위에서 30%)을 지난 마지막 절이 지금 읽는 절이다.
+        // 페이지 끝이 가까워지면 기준선을 화면 아래쪽으로 내린다. 뒤쪽 절은 끝까지 스크롤해도
+        // 화면 위쪽에 닿지 못해, 기준선이 그대로면 영영 표시되지 않는다
+        const nav = document.querySelector(".section-nav");
+        const links = new Map(
+          [...nav.querySelectorAll("a")].map((a) => [
+            a.getAttribute("href").slice(1),
+            a,
+          ]),
+        );
+        const sections = [...links.keys()].map((id) =>
+          document.getElementById(id),
+        );
+        // 링크로 이동한 절. 짧은 절이나 뒤쪽 절은 이동해도 기준선으로는 고를 수 없으므로,
+        // 사용자가 직접 스크롤하기 전까지는 이동한 절을 그대로 표시한다
+        let pinned = null;
+        let current = null;
+        const spy = () => {
+          const rest =
+            document.documentElement.scrollHeight - scrollY - innerHeight;
+          const line = Math.max(innerHeight * 0.3, innerHeight - rest);
+          let cur = pinned;
+          if (!cur) {
+            for (const s of sections) {
+              if (s.getBoundingClientRect().top <= line) cur = s;
+            }
+          }
+          if (cur === current) return;
+          current = cur;
+          for (const a of links.values()) a.removeAttribute("aria-current");
+          if (!cur) return;
+          const a = links.get(cur.id);
+          a.setAttribute("aria-current", "true");
+          nav.scrollLeft = a.offsetLeft - nav.offsetLeft - 16;
+        };
+        document.addEventListener("click", (e) => {
+          const a = e.target.closest('a[href^="#"]');
+          if (!a) return;
+          const id = a.getAttribute("href").slice(1);
+          pinned = sections.find((s) => s.id === id) ?? null;
+          spy();
+        });
+        // 사용자가 직접 움직이면 다시 기준선으로 고른다
+        const unpin = () => {
+          pinned = null;
+        };
+        for (const type of ["wheel", "keydown", "pointerdown"]) {
+          addEventListener(type, unpin, { passive: true });
+        }
+        // 브라우저의 뒤로 · 앞으로 가기는 이동 전 스크롤 위치로 돌아간다
+        addEventListener("hashchange", () => {
+          if (location.hash.slice(1) === pinned?.id) return;
+          unpin();
+          spy();
+        });
+        addEventListener("scroll", spy, { passive: true });
+        addEventListener("resize", spy);
+        spy();
+      })();
+    </script>
+  </body>
+</html>
