@@ -1,35 +1,35 @@
 # argo-cd
 
-- chart 원본은 `.gitignore` 로 커밋 대상에서 제외되어 있다.
-  git 으로 관리하는 파일은 `values-ysoftman.yaml`, `README-ysoftman.md`, `.gitignore` 뿐이다.
-- 클론 직후에는 chart 원본이 없으므로 이 디렉토리 안에서 helm fetch 로 받아서 압축을 푼다.
-  압축을 풀면 chart 는 중첩된 `argo-cd/` 디렉토리에 들어간다.
+- upstream [argo-cd chart](https://github.com/argoproj/argo-helm/tree/main/charts/argo-cd) 를 `Chart.yaml` 의 dependency 로 두고 버전을 고정한다.
+  git 으로 관리하는 파일은 `Chart.yaml`, `Chart.lock`, `values-ysoftman.yaml`, `README-ysoftman.md`, `.gitignore`, `.helmignore` 다.
+- `values-ysoftman.yaml` 은 upstream 값을 `argo-cd:` 키(dependency 이름) 아래에 쓴다. `global:` 만 최상위에 둔다 (helm 이 subchart 로 전달).
+- 클론 직후에는 upstream chart 가 없으므로 `Chart.lock` 에 고정된 버전을 `charts/` 로 받는다 (git 미추적).
 
 ```bash
+# argo helm repo 등록 (최초 1회, 없으면 dependency build 가 "no repository definition" 으로 실패)
 helm repo add argo https://argoproj.github.io/argo-helm
-helm repo update
-helm fetch argo/argo-cd --version 10.19.1
-tar zxvf argo-cd-10.19.1.tgz
-rm argo-cd-10.19.1.tgz
+
+# 이 디렉토리(helm/argo-cd)에서 실행
+helm dependency build .
 ```
 
-- 버전을 올릴 때는 기존 `argo-cd/` 를 지우고 새 버전으로 위 절차를 반복한 뒤 아래 설치 명령을 실행한다.
+- 버전을 올릴 때는 `Chart.yaml` > dependencies > version 과 appVersion 을 바꾸고 `helm dependency update .` 로 `Chart.lock` 을 갱신한 뒤 아래 설치 명령을 실행한다.
+  올릴 버전은 `helm repo update argo && helm search repo argo/argo-cd --versions | head` 로 확인한다 (Chart.yaml 에는 CHART VERSION 을 쓴다).
   helm-diff 플러그인(3.12.4)은 helm 4 에서 `--validate` flag 충돌로 실패하므로,
   변경 확인은 `helm get manifest argocd` 와 `helm template` 결과를 직접 비교한다.
 
-- ⚠️ helm 명령은 반드시 중첩된 `argo-cd/` (chart 루트) 에서 실행한다.
-  chart 디렉토리에 다른 chart 복사본이나 tgz 가 섞여 있으면 helm 이 릴리스 secret 에
-  통째로 패키징해서 k8s secret 1MB 제한을 초과해 upgrade 가 실패한다.
+- ⚠️ 이 디렉토리에 다른 chart 복사본(예전 방식의 중첩 `argo-cd/`)이나 tgz 를 두지 않는다.
+  helm 이 릴리스 secret 에 통째로 패키징해서 k8s secret 1MB 제한을 초과해 upgrade 가 실패한다.
+  `charts/` 의 dependency tgz 만 예외다.
 
 - argo-cd 설치
 
 ```bash
-# 설치/업그레이드시 (중첩된 chart 디렉토리로 이동)
-cd argo-cd
+# 설치/업그레이드시 (이 디렉토리에서 실행)
 helm upgrade --install argocd . \
 --namespace argocd \
 --create-namespace \
---values ../values-ysoftman.yaml
+--values values-ysoftman.yaml
 
 # 서비스 연결시
 # admin / ysoftman

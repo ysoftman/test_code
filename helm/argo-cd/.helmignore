@@ -1,0 +1,4 @@
+# 차트 패키징·릴리스 secret 에 넣지 않을 파일
+# charts/ 의 dependency tgz 는 무시하면 안 되므로 *.tgz 는 넣지 않는다
+.gitignore
+README-ysoftman.md
