@@ -231,11 +231,12 @@
             <svg class="icon mt-2.5 h-4 w-4 text-code-ok" aria-hidden="true">
               <use href="#i-terminal" />
             </svg>
+            <!-- 화면과 복사 값에 줄바꿈이 들어가지 않도록 명령을 한 줄로 둔다 -->
+            <!-- prettier-ignore -->
             <code
               id="install-cmd"
               class="flex-1 whitespace-pre-wrap break-all py-2 font-mono text-[13px] leading-6 text-code-fg"
-              >helm install driftlog-agent driftlog/agent --set
-              apiKey=$DRIFTLOG_API_KEY</code
+              >helm install driftlog-agent driftlog/agent --set apiKey=$DRIFTLOG_API_KEY</code
             >
             <button
               type="button"

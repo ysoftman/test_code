@@ -180,14 +180,14 @@ tbody tr[style*="background"] > * {
 .badge-fastest,
 .badge-success {
   color: var(--pro);
-  border-color: color-mix(in srgb, var(--pro) 40%, transparent);
+  border-color: var(--line);
 }
 .badge-fastest {
   font-weight: 800;
 }
 .badge-warning {
   color: var(--warn);
-  border-color: color-mix(in srgb, var(--warn) 40%, transparent);
+  border-color: var(--line);
 }
 
 /* bar chart cards */

@@ -195,8 +195,8 @@
                 <strong>네이티브 vs JS:</strong> esbuild(Go) · bun build(Rust,
                 v1.4.0+) · Rolldown · Rspack(Rust)은 파싱 · 링크 · minify 를
                 네이티브 코드로 병렬 처리합니다. Rollup · webpack 은 번들링과
-                minify 가 모두 JS 라 시간이 10배 이상, 메모리가 GB 단위로
-                듭니다.
+                minify 가 모두 JS 라 시간이 약 7~107배 걸리고, ×10 에서는
+                메모리도 GB 단위로 듭니다.
               </li>
               <li>
                 <strong>minify 비중:</strong> Rollup · webpack 시간의 대부분은
@@ -218,8 +218,10 @@
               <li>
                 <strong>고정 비용:</strong> Rolldown · Vite · Rspack 은 Node.js
                 위에서 CLI 와 설정을 읽고 Rust 코어를 napi 로 부르는 구조라,
-                단일 네이티브 바이너리인 esbuild · bun 보다 기동 비용이 커서
-                작은 입력에서 차이가 더 벌어집니다.
+                단일 네이티브 바이너리인 esbuild · bun 보다 기동 비용이 큽니다.
+                그래서 Rolldown · Vite 는 작은 입력에서 차이가 더 벌어집니다.
+                Rspack 은 반대로 입력이 커질수록 차이가 커집니다(bun 대비 ×1
+                5.8배, ×10 9.2배).
               </li>
               <li>
                 <strong>결과물 크기:</strong> gzip 기준 차이는 몇 % 안쪽입니다.

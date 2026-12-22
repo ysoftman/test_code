@@ -65,7 +65,9 @@
         <h1>Bun Benchmark Overview</h1>
         <p class="lede">
           각 벤치마크의 대표 결과를 한 화면에서 비교합니다. 표의 실행 시간은
-          낮을수록, HTTP 처리량은 높을수록 빠릅니다.
+          낮을수록, HTTP 처리량은 높을수록 빠릅니다. 1위와의 차이가 측정 편차
+          안이면(한 번만 잰 HTTP 는 1% 안이면) 함께 강조하고 비슷하다고
+          적습니다.
         </p>
         <div class="meta" id="data-meta">측정 환경 정보를 불러오는 중...</div>
       </header>
@@ -95,6 +97,7 @@
             </tbody>
           </table>
         </div>
+        <p class="note" id="formatter-env"></p>
       </section>
 
       <section id="lint">
@@ -123,6 +126,7 @@
           </table>
         </div>
         <p class="note" id="lint-note"></p>
+        <p class="note" id="lint-env"></p>
       </section>
 
       <section id="runtime">
@@ -150,6 +154,7 @@
             </tbody>
           </table>
         </div>
+        <p class="note" id="runtime-env"></p>
       </section>
 
       <section id="test">
@@ -179,6 +184,7 @@
           </table>
         </div>
         <p class="note" id="test-note"></p>
+        <p class="note" id="test-env"></p>
       </section>
 
       <section id="bundler">
@@ -205,6 +211,7 @@
             </tbody>
           </table>
         </div>
+        <p class="note" id="bundler-env"></p>
       </section>
       <footer>
         Source:
@@ -241,6 +248,24 @@
           ? `${value.toFixed(2)} s`
           : `${(value * 1000).toFixed(1)} ms`;
       const runtime = (value) => `${(value * 1000).toFixed(1)} ms`;
+
+      // 1위와의 평균 차이가 두 표준편차의 합 안이면 비슷한 것으로 보고 함께 돌려준다
+      const fastestTools = (results) => {
+        const first = results.reduce((a, b) => (b.mean < a.mean ? b : a));
+        return results
+          .filter(
+            (r) =>
+              r === first || r.mean - first.mean <= r.stddev + first.stddev,
+          )
+          .map((r) => r.tool);
+      };
+      const lintNames = {
+        eslint: "ESLint",
+        "eslint-mt": "ESLint MT",
+        oxlint: "oxlint",
+        biome: "Biome",
+        bun: "Bun",
+      };
 
       async function loadOverview() {
         try {
@@ -287,9 +312,9 @@
           const lintResults = Object.fromEntries(
             largeLint.results.map((result) => [result.tool, result.mean]),
           );
-          const lintFastest = Math.min(...Object.values(lintResults));
+          const lintBest = fastestTools(largeLint.results);
           $("lint-overview").innerHTML =
-            `<tr><td>Large</td><td class="td-num">${largeLint.files.toLocaleString()}</td><td class="td-num ${lintResults.eslint === lintFastest ? "best" : ""}">${duration(lintResults.eslint)}</td><td class="td-num ${lintResults["eslint-mt"] === lintFastest ? "best" : ""}">${duration(lintResults["eslint-mt"])}</td><td class="td-num ${lintResults.oxlint === lintFastest ? "best" : ""}">${duration(lintResults.oxlint)}</td><td class="td-num ${lintResults.biome === lintFastest ? "best" : ""}">${duration(lintResults.biome)}</td><td class="td-num ${lintResults.bun === lintFastest ? "best" : ""}">${duration(lintResults.bun)}</td></tr>`;
+            `<tr><td>Large</td><td class="td-num">${largeLint.files.toLocaleString()}</td><td class="td-num ${lintBest.includes("eslint") ? "best" : ""}">${duration(lintResults.eslint)}</td><td class="td-num ${lintBest.includes("eslint-mt") ? "best" : ""}">${duration(lintResults["eslint-mt"])}</td><td class="td-num ${lintBest.includes("oxlint") ? "best" : ""}">${duration(lintResults.oxlint)}</td><td class="td-num ${lintBest.includes("biome") ? "best" : ""}">${duration(lintResults.biome)}</td><td class="td-num ${lintBest.includes("bun") ? "best" : ""}">${duration(lintResults.bun)}</td></tr>`;
           const matched = lint.parity
             .filter((item) => item.tool === "bun")
             .reduce((sum, item) => sum + item.matched, 0);
@@ -297,7 +322,10 @@
             .filter((item) => item.tool === "bun")
             .reduce((sum, item) => sum + item.count, 0);
           $("lint-note").textContent =
-            `Bun 진단 일치: ${matched}/${rules}개 비교 규칙`;
+            `Bun 진단 일치: ${matched}/${rules}개 비교 규칙` +
+            (lintBest.length > 1
+              ? `. ${lintBest.map((tool) => lintNames[tool]).join(", ")} 의 차이는 측정 편차 안이라 비슷합니다.`
+              : "");
 
           const toolNames = { node: "Node.js", deno: "Deno", bun: "Bun" };
           const runtimeRows = [
@@ -341,18 +369,22 @@
             serveResults.map((result) => [result.tool, result.rps]),
           );
           const fastestServe = Math.max(...Object.values(serveValues));
+          // 한 번만 재서 편차가 없으므로 1% 안의 차이를 비슷한 것으로 본다
+          const serveBest = Object.keys(serveValues)
+            .filter((tool) => serveValues[tool] >= fastestServe * 0.99)
+            .sort((a, b) => serveValues[b] - serveValues[a]);
+          const serveLabel =
+            serveBest.map((tool) => toolNames[tool]).join(" · ") +
+            (serveBest.length > 1 ? " 비슷함" : "");
           const serveCells = ["node", "deno", "bun"]
             .map(
               (tool) =>
-                `<td class="td-num ${serveValues[tool] === fastestServe ? "best" : ""}">${Math.round(serveValues[tool]).toLocaleString()} req/s</td>`,
+                `<td class="td-num ${serveBest.includes(tool) ? "best" : ""}">${Math.round(serveValues[tool]).toLocaleString()} req/s</td>`,
             )
             .join("");
-          const serveWinner = Object.keys(serveValues).find(
-            (tool) => serveValues[tool] === fastestServe,
-          );
           $("runtime-overview").insertAdjacentHTML(
             "beforeend",
-            `<tr><td>HTTP 처리량</td><td class="td-num">${runtimeData.http.secs}s</td>${serveCells}<td class="best">${toolNames[serveWinner]}</td></tr>`,
+            `<tr><td>HTTP 처리량</td><td class="td-num">${runtimeData.http.secs}s</td>${serveCells}<td class="best">${serveLabel}</td></tr>`,
           );
 
           const testLabels = { single: "파일 1개", suite: "스위트" };
@@ -404,9 +436,17 @@
             })
             .join("");
 
-          const meta = formatter.meta;
+          for (const [id, { meta }] of Object.entries({
+            formatter,
+            lint,
+            runtime: runtimeData,
+            test: testData,
+            bundler,
+          }))
+            $(`${id}-env`).textContent =
+              `측정일 ${new Date(meta.date).toLocaleDateString("ko-KR")} · ${meta.os} · Bun ${meta.versions.bun.split("+")[0]}`;
           $("data-meta").textContent =
-            `측정 환경: ${meta.cpu}, ${meta.os} · formatter 측정일 ${meta.date.slice(0, 10)} · 데이터는 결과 JSON 기준입니다.`;
+            `측정 환경: ${formatter.meta.cpu} · 데이터는 결과 JSON 기준입니다. 측정일, OS, Bun 버전은 표마다 달라 표 아래에 적었습니다.`;
         } catch (error) {
           document.querySelectorAll("tbody").forEach((body) => {
             body.innerHTML = `<tr><td colspan="7">벤치마크 결과를 불러오지 못했습니다. ${error.message}</td></tr>`;

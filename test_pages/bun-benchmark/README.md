@@ -1,6 +1,6 @@
 # Bun Benchmark
 
-Formatter, lint, runtime, test, bundler 벤치마크는 각각 별도 결과 페이지에서 확인한다. 상위 `test_pages` 페이지에서 다섯 결과 페이지로 바로 이동할 수 있고, 측정 파일은 접두사로 구분한다.
+Formatter, lint, runtime, test, bundler 벤치마크는 각각 별도 결과 페이지에서 확인한다. 상위 `test_pages` 목록의 Bun Benchmark 카드는 Overview 페이지를 열고, 여기서 다섯 결과 페이지로 이동한다. 측정 파일은 접두사로 구분한다.
 
 ## 설치 및 실행
 
@@ -21,7 +21,7 @@ bun run bench:test
 bun run bench:bundler
 ```
 
-`bun run serve`를 실행하면 `http://localhost:3000/`에서 Formatter 페이지가 열린다. Formatter, Lint, Runtime, Test, Bundler 페이지는 각각 `/formatter`, `/lint`, `/runtime`, `/test`, `/bundler`에서 볼 수 있으며, 상위 `test_pages` 목록에서도 다섯 페이지로 바로 이동할 수 있다. 페이지가 쓰는 공용 스타일(`../common/doc.css`)은 이 서버가 `/common/` 경로로 함께 서빙한다.
+`bun run serve`를 실행하면 `http://localhost:3000/`에서 Overview 페이지가 열린다. Formatter, Lint, Runtime, Test, Bundler 페이지는 각각 `/formatter`, `/lint`, `/runtime`, `/test`, `/bundler`에서 볼 수 있다. 페이지가 쓰는 공용 스타일(`../common/doc.css`)은 이 서버가 `/common/` 경로로 함께 서빙한다.
 
 - [`formatter.html`](formatter.html): Prettier · Biome · bun fmt의 포맷 속도와 출력 일치율
 - [`lint.html`](lint.html): ESLint · oxlint · Biome · bun lint의 린트 속도와 진단 결과
@@ -31,7 +31,7 @@ bun run bench:bundler
 
 ## Formatter
 
-`bun fmt`은 main 브랜치 canary 빌드를 내려받아 사용한다. `BUN`으로 직접 빌드한 바이너리를 지정할 수 있다. 코퍼스는 저장소의 추적된 HTML, CSS, JS, TS, Vue, JSON 파일로 구성하며 `bun-benchmark/`는 제외한다. 속도 측정은 hyperfine 쓰기 모드로 수행하고, Prettier 결과와 Biome·Bun 출력의 일치율도 비교한다.
+`bun fmt`은 main 브랜치 canary 빌드를 내려받아 사용한다. `BUN`으로 직접 빌드한 바이너리를 지정할 수 있다. 코퍼스는 저장소의 추적된 HTML, CSS, JS, TS, Vue, JSON 파일로 구성하며 `bun-benchmark/`는 제외한다. 속도는 각 도구의 쓰기 모드를 hyperfine으로 측정하고, Prettier 결과와 Biome·Bun 출력의 일치율도 비교한다.
 
 큰 코퍼스는 `COPIES`만큼 복제하며 기본값은 40이다. 각 실행 전 코퍼스를 원복하고 워밍업 1회 후 측정한다. Biome HTML 포맷터를 켜고, Prettier와 가깝도록 공백 들여쓰기와 void element self-close 설정을 맞춘다.
 

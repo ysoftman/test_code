@@ -119,9 +119,9 @@
           </div>
         </div>
         <p>
-          <code>hyperfine --write</code> 측정 기준 평균 실행 시간입니다. 바
-          길이가 짧을수록 빠르며, 상대 배수는 해당 코퍼스의 최고 속도
-          기준입니다.
+          <code>hyperfine</code> 으로 각 도구의 쓰기 모드를 잰 평균 실행
+          시간입니다. 바 길이가 짧을수록 빠르며, 상대 배수는 해당 코퍼스의 최고
+          속도 기준입니다.
         </p>
         <div class="cols-2" id="chart-container"></div>
       </section>
@@ -163,8 +163,8 @@
             <h3>측정 방식 및 재현 (Methodology)</h3>
             <ul class="facts">
               <li>
-                <strong>측정 도구:</strong> <code>hyperfine</code> 쓰기
-                모드(<code>--write</code>), 워밍업 1회. 매 반복마다
+                <strong>측정 도구:</strong> <code>hyperfine</code> 으로 각
+                도구의 쓰기 모드를 실행, 워밍업 1회. 매 반복마다
                 <code>--prepare</code>를 통해 코퍼스를 초기 상태로 원복하며,
                 원복 시간은 측정에서 제외합니다.
               </li>
@@ -181,8 +181,8 @@
               </li>
               <li>
                 <strong>재현 명령:</strong>
-                <code>bun install &amp;&amp; bun run bench</code> 실행 시
-                벤치마크가 재수행되고 <code>formatter-results.json</code>이
+                <code>bun install &amp;&amp; bun run bench:formatter</code> 실행
+                시 벤치마크가 재수행되고 <code>formatter-results.json</code>이
                 업데이트됩니다.
               </li>
             </ul>

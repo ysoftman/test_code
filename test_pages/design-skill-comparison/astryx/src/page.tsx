@@ -259,7 +259,7 @@ export default function LandingPage() {
 							<Section variant="transparent" padding={6} paddingBlock={0}>
 								<VStack gap={3}>
 									<Text type="supporting" justify="center" id="demo">
-										제품 미리보기 · 쿼리와 레벨 필터를 직접 바꿔 보세요
+										제품 미리보기 · 레벨 필터를 직접 바꿔 보세요
 									</Text>
 									<ProductPreview />
 								</VStack>

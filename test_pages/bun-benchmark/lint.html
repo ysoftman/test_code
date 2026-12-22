@@ -180,7 +180,7 @@
               </li>
               <li>
                 <strong>재현 명령:</strong>
-                <code>bun install &amp;&amp; bun run bench</code> 실행 시
+                <code>bun install &amp;&amp; bun run bench:lint</code> 실행 시
                 벤치마크가 재수행되고 <code>lint-results.json</code>이
                 업데이트됩니다.
               </li>
@@ -384,7 +384,10 @@
         const eslintMean = large.results.find((r) => r.tool === "eslint").mean;
         const fastest = large.results.reduce((a, b) =>
           b.mean < a.mean ? b : a,
-        ).tool;
+        );
+        // 1위와의 평균 차이가 두 표준편차의 합 안이면 비슷한 것으로 보고 함께 강조한다
+        const isFastest = (r) =>
+          r === fastest || r.mean - fastest.mean <= r.stddev + fastest.stddev;
         const eslintCount = paritySum(parity, "eslint").count;
 
         $("overview-tbody").innerHTML = TOOLS.map((tool) => {
@@ -397,7 +400,7 @@
           const speedup =
             tool === "eslint"
               ? `<span style="color: var(--text-muted);">1.0× (기준)</span>`
-              : `<span class="badge-tag ${tool === fastest ? "badge-fastest" : ""}">${(eslintMean / r.mean).toFixed(1)}× faster</span>`;
+              : `<span class="badge-tag ${isFastest(r) ? "badge-fastest" : ""}">${(eslintMean / r.mean).toFixed(1)}× faster</span>`;
           const parityCell = tool.startsWith("eslint")
             ? `<span style="color: var(--text-muted);">기준</span>`
             : parityBadge(eslintCount, paritySum(parity, tool));

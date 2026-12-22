@@ -23,6 +23,10 @@
     />
     <link rel="stylesheet" href="../common/doc.css" />
     <style>
+      /* OS 가 dark 여도 Light 를 고르면 미리보기 iframe 이 light 로 열린다 */
+      :root[data-theme="light"] {
+        color-scheme: light;
+      }
       .controls {
         display: flex;
         flex-wrap: wrap;
@@ -52,6 +56,16 @@
         border-color: var(--ink);
         background: var(--code-bg);
         color: var(--ink);
+      }
+      .previews {
+        position: relative;
+      }
+      .skip-preview {
+        top: 8px;
+        clip-path: inset(50%);
+      }
+      .skip-preview:focus {
+        clip-path: none;
       }
       .shot {
         padding: 0;
@@ -160,7 +174,8 @@
           </button>
         </div>
 
-        <div class="cols-3">
+        <div class="cols-3 previews">
+          <a class="skip skip-preview" href="#compare">미리보기 건너뛰기</a>
           <article class="card shot">
             <header>
               <h3>astryx</h3>
@@ -312,9 +327,9 @@
               </tr>
               <tr>
                 <th scope="row">산출물 크기</th>
-                <td>약 1.7MB (JS gzip 약 471KB)</td>
-                <td>약 928KB (kit asset 41개 포함, 전송 약 327KiB)</td>
-                <td>약 84KB (gzip 약 22KB)</td>
+                <td>약 1.84MB (JS gzip 약 485KB)</td>
+                <td>약 886KB (kit asset 41개 포함, 전송 약 323KB)</td>
+                <td>약 92KB (gzip 약 23KB)</td>
               </tr>
               <tr>
                 <th scope="row">장점</th>
@@ -364,6 +379,9 @@
             </tbody>
           </table>
         </div>
+        <p class="note">
+          산출물 크기는 2026-12-22 배포본의 파일 합계다(1MB = 1,000KB).
+        </p>
       </section>
 
       <section id="brief">

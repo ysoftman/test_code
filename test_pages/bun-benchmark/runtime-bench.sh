@@ -56,7 +56,7 @@ done
 #   한 번에 여러 런타임을 재면 앞 런타임의 RSS 가 뒤로 이어진다 → 런타임마다 따로 실행
 for f in $WORKLOADS; do
     w=1 r=10
-    [[ $f == startup* ]] && w=3 r=30
+    [[ $f == runtime-startup* ]] && w=3 r=30
     for rt in node deno bun; do
         name=${f#runtime-}
         name=${name%.*}
