@@ -7,6 +7,7 @@
 // 하는 일 (엔진 도구는 작업 디렉터리를 기준으로 src/ 를 찾으므로 엔진 디렉터리로 chdir 한다)
 //   1. src/mukmae.ts · src/page-mukmae.ts 를 엔진의 src/canvas-core · src/hosts 에 복사
 //   2. 32개 화풍의 그려지는 필름 + mukmae 를 tools/build-page.mjs 로 HTML 한 파일씩 → films/<id>.html
+//      신문 망점(halftone)은 점을 나눠 칠하게 고쳐 내보낸다 (아래 chunkInkDots)
 //   3. 화풍 메타데이터(styles.gen.json + 한국어 이름 + 필름 길이) → styles.json
 //   4. headless Chromium 으로 각 필름의 마지막 프레임을 540px 로 캡처 → thumbs/<id>.webp (ImageMagick)
 //   5. 각 필름을 216px 로 한 프레임씩 그려 바뀐 픽셀의 양 · 채도 · 위치를 재고, 화풍별 소리로 바꾼 큐 시트 → sfx/cues.json
@@ -132,13 +133,45 @@ const films = [
   { id: "mukmae", film: "mukmae" },
   { id: "ysoftman", film: "ysoftman" },
 ];
+// halftoneKit 의 inkDots 는 판 한 장의 점을 모두 path 하나에 넣고 한 번에 칠한다. Chrome 은 그런 path 에
+// 수 초씩 걸려 페이지가 멈춘다. 점 400개마다 끊어 칠하면 훨씬 빠르다.
+// 픽셀은 GPU 로 그리는 Chrome 에서 같고, 소프트웨어 렌더링(headless shell)에서는 점 가장자리가 아주 조금 다르다.
+// 엔진이 바뀌어 고칠 자리를 못 찾으면 멈춘다
+const chunkInkDots = {
+  name: "chunk-ink-dots",
+  setup(b) {
+    b.onLoad({ filter: /[\\/]halftoneKit\.ts$/ }, (a) => {
+      const src = readFileSync(a.path, "utf8");
+      const from =
+        "  c.beginPath();\n  for (const [x, y, r] of dots) {\n    if (r < 0.35) continue;\n";
+      if (src.split(from).length !== 2)
+        throw new Error("halftoneKit.ts 의 inkDots 가 바뀌어 고칠 수 없다");
+      const to =
+        "  c.beginPath();\n  let drawn = 0;\n  for (const [x, y, r] of dots) {\n    if (r < 0.35) continue;\n" +
+        "    if (++drawn % 400 === 0) { c.fill(); c.beginPath(); }\n";
+      return { contents: src.replace(from, to), loader: "ts" };
+    });
+  },
+};
 const meta = {};
 for (const { id, film } of films) {
   const r = await buildPage({
     entry: `src/hosts/page-${film}.ts`,
     out: resolve(DEMO, `films/${id}.html`),
     title: film,
+    plugins: id === "halftone" ? [chunkInkDots] : [],
   });
+  if (id === "halftone") {
+    // Apache-2.0 4(b): 고친 파일이라는 표시를 남긴다
+    const file = resolve(DEMO, `films/${id}.html`);
+    writeFileSync(
+      file,
+      readFileSync(file, "utf8").replace(
+        "<!doctype html>",
+        "<!doctype html><!-- modified by ysoftman/test_code: inkDots fills in chunks of 400 dots (_build/build.mjs) -->",
+      ),
+    );
+  }
   meta[id] = r.meta;
   console.log(
     `film   ${id.padEnd(16)} ${r.meta.W}x${r.meta.H} ${r.meta.durationFrames}f  ${(r.bytes / 1024).toFixed(0)} KB`,

@@ -167,7 +167,6 @@
         <div class="stage">
           <iframe
             id="stage"
-            src="./demo/"
             title="pixelcore Riverside Night 데모"
             allow="fullscreen; autoplay"
           ></iframe>
@@ -721,7 +720,10 @@
           material: "material: 빛에 반응하는 방식별 재질 id",
           bloom: "bloom: 밝은 곳 주변의 번짐",
         };
-        const state = { view: "final", weather: "rain", paused: false };
+        // 동작 줄이기 설정이면 멈춘 채 연다 (resume 으로 움직인다)
+        const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const state = { view: "final", weather: "rain", paused: REDUCED };
+        let onscreen = true;
         const px = () => {
           try {
             return frame.contentWindow && frame.contentWindow.__px;
@@ -735,6 +737,23 @@
           if (state.view !== "final") q.set("view", state.view);
           const s = q.toString();
           return s ? `?${s}` : "";
+        };
+        // src 를 바꾸면 뒤로 가기 기록이 쌓이므로 replace 로 연다
+        const load = () => {
+          const url = new URL(`./demo/${query()}`, location.href);
+          if (state.paused) url.searchParams.set("paused", "1");
+          frame.contentWindow.location.replace(url);
+        };
+        // 멈춤 버튼을 눌렀거나 무대가 화면 밖이면 멈춘다. 장면이 준비되기 전이면 기다렸다가 맞춘다
+        let waiting = 0;
+        const applyPause = () => {
+          clearTimeout(waiting);
+          const api = px();
+          if (!api || !api.ready) {
+            waiting = setTimeout(applyPause, 200);
+            return;
+          }
+          api.pause(state.paused || !onscreen);
         };
         const press = (attr, value) =>
           document
@@ -758,7 +777,7 @@
             state.view = b.dataset.view;
             const api = px();
             if (api && api.set) api.set({ view: state.view });
-            else frame.src = `./demo/${query()}`;
+            else load();
             sync();
           }),
         );
@@ -766,17 +785,22 @@
           b.addEventListener("click", () => {
             if (state.weather === b.dataset.weather) return;
             state.weather = b.dataset.weather;
-            state.paused = false;
-            frame.src = `./demo/${query()}`;
+            if (!REDUCED) state.paused = false;
+            load();
             sync();
           }),
         );
         pauseBtn.addEventListener("click", () => {
-          const api = px();
-          if (!api || !api.pause) return;
-          state.paused = api.pause(!state.paused);
+          state.paused = !state.paused;
+          applyPause();
           sync();
         });
+        frame.addEventListener("load", applyPause);
+        new IntersectionObserver(([e]) => {
+          onscreen = e.isIntersecting;
+          applyPause();
+        }).observe(frame.parentElement);
+        load();
         sync();
 
         // 무대 크기 = 480×270 의 정수 배율(기기 픽셀 기준). 폭과 화면 높이 80% 안에 드는 가장 큰 배율
@@ -784,15 +808,12 @@
         const fit = () => {
           const dpr = window.devicePixelRatio || 1;
           const avail = stage.parentElement.clientWidth;
-          const k = Math.max(
-            1,
-            Math.floor(
-              Math.min(
-                (avail * dpr) / 480,
-                (window.innerHeight * 0.8 * dpr) / 270,
-              ),
-            ),
+          const room = Math.min(
+            (avail * dpr) / 480,
+            (window.innerHeight * 0.8 * dpr) / 270,
           );
+          // 1배도 안 들어가는 좁은 화면(배율 1 의 375px 등)은 폭에 맞춰 줄인다. 엔진이 줄여서 그린다
+          const k = room < 1 ? room : Math.floor(room);
           stage.style.width = `${(k * 480) / dpr}px`;
           stage.style.height = `${(k * 270) / dpr}px`;
           stage.style.maxWidth = "none";

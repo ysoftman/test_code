@@ -23,7 +23,7 @@
 | `_build/sfx.mjs`             | 프레임 변화량 → 효과음 큐 변환과 화풍별 소리 표, 믹스 음량 측정 (배포 제외)                                               |
 | `_build/export.mjs`          | 필름을 한 프레임씩 그려 MP4 · GIF 로 내보내는 스크립트 (배포 제외)                                                        |
 
-원본 버전은 0.10.1, 커밋 `4ae27d2` 다.
+원본 버전은 0.10.1, 커밋 `4ae27d2` 다. 필름은 엔진 출력 그대로이고 `films/halftone.html` 만 다르다. 원본 `inkDots` 는 판 한 장의 점을 path 하나로 칠해 Chrome 에서 페이지가 약 12초 멈추므로, `_build/build.mjs` 가 점 400개마다 끊어 칠하게 고쳐 내보낸다(M1 Max 에서 약 0.7초). 픽셀은 GPU 로 그리는 Chrome 에서 원본과 같고, 소프트웨어 렌더링(headless shell)에서는 점 가장자리가 아주 조금 다르다.
 
 ## 페이지가 필름을 다루는 방식
 
@@ -34,6 +34,7 @@
 - 화면 밖의 플레이어는 멈춘다(IntersectionObserver). `prefers-reduced-motion` 이면 자동 재생하지 않고 완성 프레임을 보여 준다.
 - 「다시 그려서 비교」는 현재 프레임 해시를 구하고 `mount` 로 캐시를 버린 뒤 같은 프레임을 다시 그려 해시를 비교한다. 같은 브라우저 · 같은 해상도 안에서의 결정성이다.
 - iframe 주소는 확장자 없이(`films/x?adapter=page`) 요청한다. `bunx serve` 는 `films/x.html?…` 을 `films/x` 로 리다이렉트하면서 쿼리를 버리고, GitHub Pages 와 serve 모두 `films/x` 를 `films/x.html` 로 서빙한다.
+- 필름은 `iframe.contentWindow.location.replace()` 로 바꾼다. `src` 를 바꾸면 필름을 고를 때마다 뒤로 가기 기록이 쌓이고, 뒤로 가면 무대만 이전 필름으로 돌아간다.
 - `?style=<화풍 id>` 로 스튜디오의 첫 필름을 고를 수 있다 (예: `?style=ysoftman`, `?style=pixelArt`, `?style=mukmae`).
 - 재생 루프의 프레임은 시작 프레임 아래로 내려가지 않게 막는다. `requestAnimationFrame` 의 타임스탬프가 `play()` 에서 잰 시각보다 이를 수 있어 음수 프레임을 `seek` 하게 되는데, `charcoalErasure` 필름은 음수 프레임에서 예외를 던지고 재생이 멈췄다.
 

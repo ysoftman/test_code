@@ -9,6 +9,8 @@ const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const REPO =
   "https://github.com/alexgreensh/anidoodle/blob/4ae27d2c281fcfd01bce87ab13dc5ad4df81a795/";
+const HERE =
+  "https://github.com/ysoftman/test_code/blob/main/test_pages/anidoodle/"; // Pages 는 .ts 를 내려받게 한다
 const HOLD_MS = 2200; // 끝 프레임(완성된 그림)을 보여 주고 처음부터 다시 그리기까지
 
 const fmt = (frame, fps) => {
@@ -113,7 +115,10 @@ class FilmPlayer {
     });
     // 확장자 없이 요청한다: GitHub Pages 와 `serve` 모두 films/x 를 films/x.html 로 서빙하고, serve 는
     // films/x.html?… 을 films/x 로 리다이렉트하면서 쿼리(adapter)를 버리기 때문이다
-    this.iframe.src = `${src.replace(/\.html$/, "")}?adapter=page`;
+    // src 를 바꾸면 필름마다 뒤로 가기 기록이 쌓이므로 replace 로 연다
+    this.iframe.contentWindow.location.replace(
+      new URL(`${src.replace(/\.html$/, "")}?adapter=page`, location.href),
+    );
     const F = await filmLoaded;
     if (tok !== this.token) return;
     await F.ready; // 계약 4번: 모든 에셋이 디코드되기 전에는 프레임 0 도 그리지 않는다
@@ -523,7 +528,7 @@ const studio = async () => {
     info.medium.textContent = s.medium;
     info.len.textContent = `${s.W}×${s.H} · ${s.frames} 프레임 · ${(s.frames / s.fps).toFixed(0)} 초 @ ${s.fps}fps`;
     info.file.href = `./films/${s.id}.html`;
-    info.src.href = s.local ? `./${s.source}` : REPO + s.source;
+    info.src.href = (s.local ? HERE : REPO) + s.source;
     info.src.textContent = s.local
       ? `${s.source} (이 저장소)`
       : s.source.replace("skills/anidoodle/engine/", "");
@@ -538,7 +543,13 @@ const studio = async () => {
   };
   grid.addEventListener("click", (e) => {
     const b = e.target.closest(".sw");
-    if (b) select(b.dataset.id);
+    if (!b) return;
+    select(b.dataset.id);
+    // 갤러리는 무대보다 한참 아래에 있다: 가려진 무대를 화면 안으로 데려온다
+    $(".stage", root).scrollIntoView({
+      block: "nearest",
+      behavior: REDUCED ? "auto" : "smooth",
+    });
   });
   $("#verify").addEventListener("click", () => {
     const r = player.verify();
