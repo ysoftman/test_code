@@ -139,6 +139,9 @@
         color: var(--ink);
         font-weight: 600;
       }
+      .matrix td .num.plain {
+        font-weight: 400;
+      }
       .matrix td code {
         font-size: 12px;
       }
@@ -985,7 +988,7 @@
                 <td class="num">약 31만</td>
                 <td>
                   <div class="mv">
-                    <span class="num">약 6,061만</span
+                    <span class="num plain">약 6,061만</span
                     ><small>제3자 래퍼 패키지 · npm 월 약 587만</small>
                   </div>
                 </td>
@@ -1587,8 +1590,8 @@
               <h4>단점</h4>
               <ul>
                 <li>
-                  1.0이 나온 지 2주가 안 됐고 열흘 사이 minor가 네 번 나옴. 버전
-                  정책상 minor 릴리스가 새 타입 오류를 낼 수 있음
+                  1.0이 2026-12-01에 나온 초기 단계이고, 첫 열흘 사이 minor가 네
+                  번 나옴. 버전 정책상 minor 릴리스가 새 타입 오류를 낼 수 있음
                 </li>
                 <li>
                   플러그인 시스템이 없고 계획도 없음. SQLAlchemy 전용 지원 없음
@@ -2348,9 +2351,10 @@
           <div class="block">
             <h3>요약</h3>
             <p class="note">
-              두 체커의 평균 차이가 두 값의 표준편차 중 큰 쪽보다 작으면 순위를
-              가르지 않고 비슷하다고 적었습니다. 빠른 순서에서는 이런 이웃을 ≈로
-              이었습니다. 배율은 hyperfine 평균끼리의 비입니다.
+              두 체커의 평균 차이가 두 값의 표준편차 중 큰 쪽보다 작거나, ty ·
+              Pyrefly가 낀 비교에서 30% 미만이면 순위를 가르지 않고 비슷하다고
+              적었습니다. 빠른 순서에서는 이런 이웃을 ≈로 이었습니다. 배율은
+              hyperfine 평균끼리의 비입니다.
             </p>
             <ul class="facts" id="bench-summary"></ul>
           </div>
@@ -2425,13 +2429,14 @@
             </div>
             <p class="note">
               시간은 ms 단위입니다. 굵은 값은 프로젝트와 시나리오가 같은 행 중
-              평균이 가장 작은 값입니다. user · system은 모든 스레드의 CPU
-              시간을 합친 값이라 평균(벽시계)보다 클 수 있습니다. import 오류는
-              error 가운데 import를 풀지 못했거나 타입 정보가 없는 패키지를
-              import해서 생긴 진단의 수이고, error 수에 들어 있습니다. 같은
-              “패키지 소스 없음”(<code>reportMissingModuleSource</code>) 진단을
-              Pyright는 warning으로, basedpyright는 error로 보고해서
-              basedpyright 쪽 수가 더 많습니다.
+              평균이 가장 작은 값과, 요약의 기준으로 그 값과 비슷한 값입니다.
+              user · system은 모든 스레드의 CPU 시간을 합친 값이라
+              평균(벽시계)보다 클 수 있습니다. import 오류는 error 가운데
+              import를 풀지 못했거나 타입 정보가 없는 패키지를 import해서 생긴
+              진단의 수이고, error 수에 들어 있습니다. 같은 “패키지 소스
+              없음”(<code>reportMissingModuleSource</code>) 진단을 Pyright는
+              warning으로, basedpyright는 error로 보고해서 basedpyright 쪽 수가
+              더 많습니다.
             </p>
             <ol class="links" id="bench-notes" hidden></ol>
           </div>
@@ -3385,67 +3390,9 @@
             localStorage.setItem("theme", next);
           } catch {}
         });
-
-        // 지금 읽는 절을 navbar 에 표시한다. 기준선(화면 위에서 30%)을 지난 마지막 절이 지금 읽는 절이다.
-        // 페이지 끝이 가까워지면 기준선을 화면 아래쪽으로 내린다. 뒤쪽 절은 끝까지 스크롤해도
-        // 화면 위쪽에 닿지 못해, 기준선이 그대로면 영영 표시되지 않는다
-        const nav = document.querySelector(".section-nav");
-        const links = new Map(
-          [...nav.querySelectorAll("a")].map((a) => [
-            a.getAttribute("href").slice(1),
-            a,
-          ]),
-        );
-        const sections = [...links.keys()].map((id) =>
-          document.getElementById(id),
-        );
-        // 링크로 이동한 절. 짧은 절이나 뒤쪽 절은 이동해도 기준선으로는 고를 수 없으므로,
-        // 사용자가 직접 스크롤하기 전까지는 이동한 절을 그대로 표시한다
-        let pinned = null;
-        let current = null;
-        const spy = () => {
-          const rest =
-            document.documentElement.scrollHeight - scrollY - innerHeight;
-          const line = Math.max(innerHeight * 0.3, innerHeight - rest);
-          let cur = pinned;
-          if (!cur) {
-            for (const s of sections) {
-              if (s.getBoundingClientRect().top <= line) cur = s;
-            }
-          }
-          if (cur === current) return;
-          current = cur;
-          for (const a of links.values()) a.removeAttribute("aria-current");
-          if (!cur) return;
-          const a = links.get(cur.id);
-          a.setAttribute("aria-current", "true");
-          nav.scrollLeft = a.offsetLeft - nav.offsetLeft - 16;
-        };
-        document.addEventListener("click", (e) => {
-          const a = e.target.closest('a[href^="#"]');
-          if (!a) return;
-          const id = a.getAttribute("href").slice(1);
-          pinned = sections.find((s) => s.id === id) ?? null;
-          spy();
-        });
-        // 사용자가 직접 움직이면 다시 기준선으로 고른다
-        const unpin = () => {
-          pinned = null;
-        };
-        for (const type of ["wheel", "keydown", "pointerdown"]) {
-          addEventListener(type, unpin, { passive: true });
-        }
-        // 브라우저의 뒤로 · 앞으로 가기는 이동 전 스크롤 위치로 돌아간다
-        addEventListener("hashchange", () => {
-          if (location.hash.slice(1) === pinned?.id) return;
-          unpin();
-          spy();
-        });
-        addEventListener("scroll", spy, { passive: true });
-        addEventListener("resize", spy);
-        spy();
       })();
     </script>
+    <script src="../common/section-nav.js"></script>
     <script>
       // 열 · 카드 순서와 같은 고정 순서. 계열색은 순위가 아니라 체커를 따른다
       const ORDER = [
@@ -3584,6 +3531,11 @@
           load(env.loadAvg),
         );
         add("load average (끝)", load(env.loadAvgEnd));
+        if (env.loadBelowThreshold === false && isNum(env.loadThreshold))
+          add(
+            "시작 부하 기준",
+            `1분 load average ${env.loadThreshold} 이하를 ${isNum(env.loadWaitSec) ? `${env.loadWaitSec}초 ` : ""}기다렸지만 내려가지 않아, 기준을 넘은 채 측정`,
+          );
         if (isNum(env.elapsedSec))
           add("전체 소요", `${Math.round(env.elapsedSec / 60)}분`);
         if (!box.children.length)
@@ -3732,13 +3684,22 @@
         }
       }
 
-      // 두 평균의 차이가 두 표준편차 중 큰 쪽보다 작으면 순위를 가르지 않고 비슷하다고 본다
+      // 같은 조건에서 다시 재도 20~30% 달라지는 멀티스레드 체커
+      const NOISY = new Set(["ty", "pyrefly"]);
+      // 두 평균의 차이가 두 표준편차 중 큰 쪽보다 작거나, NOISY 체커가 낀 비교에서 30% 미만이면
+      // 순위를 가르지 않고 비슷하다고 본다
       function close(a, b) {
         const sd = Math.max(
           isNum(a.stddevMs) ? a.stddevMs : 0,
           isNum(b.stddevMs) ? b.stddevMs : 0,
         );
-        return Math.abs(a.meanMs - b.meanMs) < sd;
+        const diff = Math.abs(a.meanMs - b.meanMs);
+        const noisy =
+          a.checker !== b.checker &&
+          (NOISY.has(a.checker) || NOISY.has(b.checker));
+        return (
+          diff < sd || (noisy && diff < Math.min(a.meanMs, b.meanMs) * 0.3)
+        );
       }
       // group 은 평균 오름차순. 비슷한 체커가 여럿이면 배율을 범위로 적는다
       function ratioText(ms, group) {
@@ -3778,7 +3739,7 @@
             ];
             if (lead.length === ok.length) {
               li.append(
-                "모든 체커의 평균 차이가 표준편차보다 작아 비슷했습니다.",
+                "모든 체커의 평균 차이가 측정 오차 범위라 비슷했습니다.",
               );
             } else {
               if (lead.length === 1) {
@@ -3786,7 +3747,7 @@
               } else {
                 li.append("가장 빠른 쪽은 ");
                 lead.forEach((x, i) => li.append(i ? " · " : "", ...named(x)));
-                li.append("로 평균 차이가 표준편차보다 작아 비슷했습니다. ");
+                li.append("로 평균 차이가 측정 오차 범위라 비슷했습니다. ");
               }
               li.append(
                 "가장 느린 ",
@@ -3990,8 +3951,10 @@
             const rows = m.ids
               .map((id) => ({ id, r: m.get(p.id, id, scenario) }))
               .filter((x) => x.r);
-            const oks = rows.filter((x) => isOk(x.r)).map((x) => x.r.meanMs);
-            const best = oks.length > 1 ? Math.min(...oks) : null;
+            const oks = rows
+              .filter((x) => isOk(x.r))
+              .sort((a, b) => a.r.meanMs - b.r.meanMs);
+            const best = oks.length > 1 ? oks[0].r : null;
             for (const { id, r } of rows) {
               const row = document.createElement("tr");
               const th = el("th");
@@ -4010,7 +3973,11 @@
               } else {
                 for (const [key, , fmt] of COLS) {
                   const td = el("td", "num", fmt(r[key]));
-                  if (key === "meanMs" && r.meanMs === best)
+                  if (
+                    key === "meanMs" &&
+                    best &&
+                    (r === best || close(best, r))
+                  )
                     td.classList.add("best");
                   row.append(td);
                 }

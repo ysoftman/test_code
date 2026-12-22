@@ -76,9 +76,14 @@
         width: 42%;
       }
       .goals,
-      .ops,
       .layout {
         min-width: 760px;
+      }
+      /* 첫 열이 넓어 고정하면 좁은 화면에서 나머지 열을 가린다 */
+      @media (max-width: 767px) {
+        .goals.pin th:first-child {
+          position: static;
+        }
       }
       .goals td:last-child {
         color: var(--ink-2);
@@ -208,8 +213,10 @@
         <h3>crate 구성</h3>
         <p>
           코드, 스펙, 증명을 폴더로 나눕니다. crate 가 무엇을 약속하는지 알려면
-          계약과 <code>specs/</code> 만 읽으면 되고, <code>proofs/</code> 는
-          AnTT 가 검사하므로 읽지 않아도 됩니다.
+          계약, <code>specs/</code> 와 거기서 import 한 정의,
+          <code>BUILD.bazel</code> 만 읽으면 됩니다. 허용한 공리와 증명에서 뺀
+          모듈은 <code>BUILD.bazel</code> 에 적혀 있습니다.
+          <code>proofs/</code> 는 AnTT 가 검사하므로 읽지 않아도 됩니다.
         </p>
         <div class="scroll" tabindex="0" role="region" aria-label="crate 구성">
           <table class="layout pin">
@@ -247,7 +254,9 @@
                 <th scope="row"><code>BUILD.bazel</code></th>
                 <td>
                   <code>rattle_library</code> 또는
-                  <code>rattle_binary</code> rule. 빌드는 Bazel 로만 한다
+                  <code>rattle_binary</code> rule. 증명까지 검사하는 빌드는
+                  Bazel 로 한다. <code>rattle build --unproved</code> 는 Bazel
+                  없이 되지만 증명을 건너뛰어 아무것도 보장하지 않는다
                 </td>
                 <td>Starlark</td>
               </tr>
@@ -258,9 +267,9 @@
         <h3>저장소에 있는 데모</h3>
         <ul class="facts">
           <li>
-            작은 식 언어를 x86 실행 파일로 옮기는 검증된 컴파일러. 정리는 "Linux
-            가 내보낸 바이트를 실행하면 인터프리터가 돌려주는 값을 출력한다" 한
-            줄이다.
+            작은 식 언어를 x86 실행 파일로 옮기는 검증된 컴파일러. 정리는
+            "컴파일러가 내보낸 바이트를 Linux 가 실행하면 인터프리터가 돌려주는
+            값을 출력한다" 한 줄이다.
           </li>
           <li>
             검증된 zlib. 예비 벤치마크에서 가장 빠른 비검증 라이브러리
@@ -291,6 +300,7 @@
           32GiB 가 필요합니다. 이 예제는 Rattle 의 가이드 · 레퍼런스와 저장소의
           테스트 예제를 보고 작성했고, 아직 빌드해 보지 못했습니다.
         </p>
+        <p class="note">아래 코드의 주석은 저장소 파일보다 줄였습니다.</p>
         <div class="legend" role="group" aria-label="범례">
           <span><i class="swatch a"></i>AnTT 로 쓴 부분 (실행되지 않음)</span>
         </div>
@@ -420,12 +430,18 @@ times-overflow_mul-result known = omega only (mul-le-mul known.requires.0 known.
         </p>
 
         <h3>빌드와 실행</h3>
+        <p>
+          Rattle 저장소를 <code>test_code</code> 와 같은 상위 폴더에 clone
+          합니다. 다른 곳에 두었다면 <code>MODULE.bazel</code> 의
+          <code>path</code> 를 그 위치에 맞게 고칩니다. 아래 두 블록은 모두 이
+          상위 폴더에서 시작합니다.
+        </p>
         <pre><span class="c"># Rattle 컴파일러 부트스트랩 (x86-64 Linux, 12코어 4~6시간, 메모리 32GiB)</span>
+git clone https://github.com/anthropics/rattle.git
 cd rattle/rattle
 (cd ../antt &amp;&amp; rustup target add x86_64-unknown-linux-musl)
-./bootstrap.sh
-
-<span class="c"># 증명을 검사하면서 빌드하고 실행. 증명이 하나라도 안 맞으면 빌드가 실패한다</span>
+./bootstrap.sh</pre>
+        <pre><span class="c"># 증명을 검사하면서 빌드하고 실행. 증명이 하나라도 안 맞으면 빌드가 실패한다</span>
 cd test_code/rattle/gugudan
 bazel run //:gugudan
 
@@ -535,9 +551,14 @@ fn main() {
             <pre>
 9 x 9 = 81
 
-thread 'main' panicked at gugudan.rs:2:5:
-attempt to multiply with overflow</pre>
-            <p class="note">실행 중에 panic 으로 끝난다.</p>
+
+thread 'main' (1339414) panicked at gugudan.rs:2:5:
+attempt to multiply with overflow
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace</pre>
+            <p class="note">
+              실행 중에 panic 으로 끝난다. 괄호 안 스레드 번호는 실행할 때마다
+              다르다.
+            </p>
           </li>
           <li class="card code">
             <h3>rustc -O gugudan.rs<span class="chip">release</span></h3>
@@ -604,7 +625,7 @@ attempt to multiply with overflow</pre>
               </tr>
               <tr>
                 <th scope="row"><code>&amp;a[i..j]</code></th>
-                <td>범위가 맞고, 문자열이면 문자 경계에 걸친다</td>
+                <td>범위가 맞고, 문자열이면 양 끝이 문자 경계에 있다</td>
               </tr>
               <tr>
                 <th scope="row"><code>n as u8</code></th>
@@ -631,8 +652,10 @@ attempt to multiply with overflow</pre>
             두 워드짜리 라이브러리 struct 다.
           </li>
           <li>
-            <code>Mutex&lt;T, Leveled&gt;</code> 로 잠금 순서를 증명하면
-            deadlock 이 없다는 것까지 증명된다. <code>lock()</code> 과
+            <code>Mutex&lt;T, Leveled&gt;</code> 를 쓰면 잠금 순서를 증명한다.
+            프로그램 전체에 deadlock 이 없다는 것은 <code>main</code> 이
+            <code>#[total]</code> 일 때만 증명되고, 그런 <code>main</code> 은
+            읽기 · 쓰기를 할 수 없다. <code>lock()</code> 과
             <code>join()</code> 에 <code>unwrap()</code> 이 필요 없다.
           </li>
           <li>
@@ -781,8 +804,9 @@ pub fn times(dan: u8, n: u8) -&gt; u8      <span class="c">// Rattle</span>
             6분에 검사한다 (예비 수치).
           </li>
           <li>
-            elaborator 가 만든 항을 작은 커널이 다시 검사한다. 느린 커널은
-            Aeneas 로 검증했다.
+            elaborator 가 만든 항을 작은 커널이 다시 검사한다. 평소
+            <code>antt check</code> 는 검증되지 않은 빠른 커널을 쓰고, Aeneas 로
+            검증한 느린 커널로 따로 재검사할 수 있다.
           </li>
           <li>
             Rust 라이브러리로 묶여 있어 Rattle 같은 호스트가 품을 수 있다.
@@ -799,8 +823,8 @@ pub fn times(dan: u8, n: u8) -&gt; u8      <span class="c">// Rattle</span>
             AnTT 와 Rattle 모두 알려진 구멍이 있다.
           </li>
           <li>
-            x86-64 Linux(glibc 없음)만 지원한다. 빌드는 Bazel 이고 패키지
-            레지스트리가 없다.
+            x86-64 Linux(glibc 없음)만 지원한다. 증명까지 검사하는 빌드는 Bazel
+            로 하고, 패키지 레지스트리가 없다.
           </li>
           <li>
             증명은 x86 과 Linux 모델에서 끝난다. 모델과 실제가 맞는지는
@@ -895,66 +919,8 @@ pub fn times(dan: u8, n: u8) -&gt; u8      <span class="c">// Rattle</span>
             localStorage.setItem("theme", next);
           } catch {}
         });
-
-        // 지금 읽는 절을 navbar 에 표시한다. 기준선(화면 위에서 30%)을 지난 마지막 절이 지금 읽는 절이다.
-        // 페이지 끝이 가까워지면 기준선을 화면 아래쪽으로 내린다. 뒤쪽 절은 끝까지 스크롤해도
-        // 화면 위쪽에 닿지 못해, 기준선이 그대로면 영영 표시되지 않는다
-        const nav = document.querySelector(".section-nav");
-        const links = new Map(
-          [...nav.querySelectorAll("a")].map((a) => [
-            a.getAttribute("href").slice(1),
-            a,
-          ]),
-        );
-        const sections = [...links.keys()].map((id) =>
-          document.getElementById(id),
-        );
-        // 링크로 이동한 절. 짧은 절이나 뒤쪽 절은 이동해도 기준선으로는 고를 수 없으므로,
-        // 사용자가 직접 스크롤하기 전까지는 이동한 절을 그대로 표시한다
-        let pinned = null;
-        let current = null;
-        const spy = () => {
-          const rest =
-            document.documentElement.scrollHeight - scrollY - innerHeight;
-          const line = Math.max(innerHeight * 0.3, innerHeight - rest);
-          let cur = pinned;
-          if (!cur) {
-            for (const s of sections) {
-              if (s.getBoundingClientRect().top <= line) cur = s;
-            }
-          }
-          if (cur === current) return;
-          current = cur;
-          for (const a of links.values()) a.removeAttribute("aria-current");
-          if (!cur) return;
-          const a = links.get(cur.id);
-          a.setAttribute("aria-current", "true");
-          nav.scrollLeft = a.offsetLeft - nav.offsetLeft - 16;
-        };
-        document.addEventListener("click", (e) => {
-          const a = e.target.closest('a[href^="#"]');
-          if (!a) return;
-          const id = a.getAttribute("href").slice(1);
-          pinned = sections.find((s) => s.id === id) ?? null;
-          spy();
-        });
-        // 사용자가 직접 움직이면 다시 기준선으로 고른다
-        const unpin = () => {
-          pinned = null;
-        };
-        for (const type of ["wheel", "keydown", "pointerdown"]) {
-          addEventListener(type, unpin, { passive: true });
-        }
-        // 브라우저의 뒤로 · 앞으로 가기는 이동 전 스크롤 위치로 돌아간다
-        addEventListener("hashchange", () => {
-          if (location.hash.slice(1) === pinned?.id) return;
-          unpin();
-          spy();
-        });
-        addEventListener("scroll", spy, { passive: true });
-        addEventListener("resize", spy);
-        spy();
       })();
     </script>
+    <script src="../common/section-nav.js"></script>
   </body>
 </html>

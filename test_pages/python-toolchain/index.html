@@ -328,6 +328,10 @@
           white-space: normal;
           overflow-wrap: anywhere;
         }
+        /* 첫 열은 가장 긴 단어보다 좁아지지 않게 해 명령이 단어 중간에서 꺾이지 않게 한다 */
+        table:not(.matrix) td:first-child code {
+          overflow-wrap: break-word;
+        }
       }
       @media (prefers-reduced-motion: no-preference) {
         .bar {
@@ -815,6 +819,7 @@ python-build 3.13.17 $W/pyb    <span class="c"># pyenv install 과 같은 소스
         });
       })();
     </script>
+    <script src="../common/section-nav.js"></script>
     <script>
       // ms 단위. med 가 있으면 막대는 중앙값, 없으면 평균. gen_charts.py 가 out/*.json 에서 생성한다
       const CHARTS = [
@@ -1191,6 +1196,8 @@ python-build 3.13.17 $W/pyb    <span class="c"># pyenv install 과 같은 소스
       function hideTip() {
         tip.hidden = true;
       }
+      // 키보드로 포커스한 막대의 툴팁을 다시 그리는 함수. 포커스가 일으킨 스크롤에서 쓴다
+      let redrawTip = null;
 
       const tbody = document.querySelector("#table tbody");
       const SCALE = 0.8; // leave room past the longest bar for its value label
@@ -1237,8 +1244,15 @@ python-build 3.13.17 $W/pyb    <span class="c"># pyenv install 과 같은 소스
             row.append(lab, track);
             row.addEventListener("pointerenter", () => showTip(row, r));
             row.addEventListener("pointerleave", hideTip);
-            row.addEventListener("focus", () => showTip(row, r));
-            row.addEventListener("blur", hideTip);
+            row.addEventListener("focus", () => {
+              showTip(row, r);
+              if (row.matches(":focus-visible"))
+                redrawTip = () => showTip(row, r);
+            });
+            row.addEventListener("blur", () => {
+              redrawTip = null;
+              hideTip();
+            });
             grp.append(row);
 
             const tr = document.createElement("tr");
@@ -1273,7 +1287,9 @@ python-build 3.13.17 $W/pyb    <span class="c"># pyenv install 과 같은 소스
         if (c.takeaway) card.append(el("p", "takeaway", c.takeaway));
         document.getElementById("charts").append(card);
       }
-      window.addEventListener("scroll", hideTip, { passive: true });
+      window.addEventListener("scroll", () => (redrawTip ?? hideTip)(), {
+        passive: true,
+      });
     </script>
   </body>
 </html>

@@ -6,7 +6,7 @@ Docker Desktop · Podman · Colima · Kiri 의 지원 환경, 만든 언어, 라
 - `results.json` — `bench.sh` 가 만든 실측 결과. 페이지가 `fetch` 해서 렌더링한다
 - `bench.sh` — 실행 중인 엔진의 Docker API 소켓에 같은 docker CLI 로 명령을 보내 측정하는 스크립트
 
-Docker Desktop 은 측정 시점에 설치돼 있지 않아 실측 대상이 아니다 (비교표와 Kiri 저장소의 공개 벤치마크 표에만 있다). 설치돼 있으면 `~/.docker/run/docker.sock` 으로 자동 포함된다.
+Docker Desktop 은 측정 시점에 설치돼 있지 않아 실측 대상이 아니다 (비교표와 Kiri 가 공개한 벤치마크 표에만 있다). 설치돼 있으면 `~/.docker/run/docker.sock` 으로 자동 포함된다.
 
 ## 측정 항목
 

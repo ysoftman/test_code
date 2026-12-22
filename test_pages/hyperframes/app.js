@@ -84,6 +84,9 @@ function parseComposition(src) {
 	}
 	return {
 		rootId: root.dataset.compositionId,
+		ids: [root, ...root.querySelectorAll("[data-composition-id]")].map(
+			(node) => node.dataset.compositionId,
+		),
 		duration,
 		fps: Number(root.dataset.fps) || 30,
 		width: Number(root.dataset.width) || 1920,
@@ -113,6 +116,7 @@ let bars = [];
 let lastFrame = -1;
 let accentToggle = false;
 let orderToggle = false;
+let resume = null; // 다시 불러온 뒤 되돌릴 재생 위치와 상태
 
 const setStatus = (text, isError = false) => {
 	statusEl.textContent = text;
@@ -227,6 +231,9 @@ function load(src) {
 		setStatus(`적용하지 않음: ${err.message}`, true);
 		return;
 	}
+	// 준비되기 전에 연달아 적용하면 처음 기억한 위치를 그대로 쓴다
+	if (!firstReady)
+		resume ??= { time: player.currentTime || 0, playing: !player.paused };
 	renderTimeline(model);
 	setStatus("불러오는 중…");
 	player.setAttribute("srcdoc", src);
@@ -258,16 +265,29 @@ player.addEventListener("ready", (e) => {
 		firstReady = false;
 		startWhenVisible();
 	}
-	const keys = timelineKeys();
-	const d = e.detail ?? {};
-	setStatus(
-		`준비됨 · ${d.duration ?? model.duration}s · ${d.compositionWidth ?? model.width}×${d.compositionHeight ?? model.height}` +
-			(keys.length
-				? ` · 등록된 timeline ${keys.length}개 (${keys.join(", ")})`
-				: ""),
-	);
+	if (resume) {
+		const { time, playing } = resume;
+		resume = null;
+		seekTo(time);
+		if (playing) player.play();
+	}
+	syncPlayLabel();
 	lastFrame = -1;
 	paint(player.currentTime || 0);
+	const keys = timelineKeys();
+	const d = e.detail ?? {};
+	const missing = model.ids.filter((id) => !keys.includes(id));
+	if (missing.length) {
+		setStatus(
+			`등록되지 않은 timeline: ${missing.join(", ")} · 스크립트 오류나 composition id 를 확인하세요`,
+			true,
+		);
+		return;
+	}
+	setStatus(
+		`준비됨 · ${d.duration ?? model.duration}s · ${d.compositionWidth ?? model.width}×${d.compositionHeight ?? model.height}` +
+			` · 등록된 timeline ${keys.length}개 (${keys.join(", ")})`,
+	);
 });
 player.addEventListener("error", (e) => {
 	setStatus(`플레이어 오류: ${e.detail?.message ?? "알 수 없음"}`, true);
@@ -347,7 +367,9 @@ const followPlayer = () => {
 	const t = player.currentTime || 0;
 	if (player.paused) {
 		if (!video.paused) video.pause();
-		if (Math.abs(video.currentTime - t) > 1 / 60) video.currentTime = t;
+		// 프레임 경계로 seek 하면 앞 프레임이 나올 수 있어 프레임 한가운데로 맞춘다
+		const mid = (frameOf(t) + 0.5) / model.fps;
+		if (Math.abs(video.currentTime - mid) > 1e-3) video.currentTime = mid;
 	} else {
 		if (Math.abs(video.currentTime - t) > 0.25) video.currentTime = t;
 		if (video.paused) video.play().catch(() => {});

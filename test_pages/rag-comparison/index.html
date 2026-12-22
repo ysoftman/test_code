@@ -509,7 +509,9 @@
               <tr>
                 <th scope="row">질문당 지연 · 비용</th>
                 <td><b>중간</b>검색 1회</td>
-                <td><b>낮음</b>검색 없이 캐시 재사용</td>
+                <td>
+                  <b>지식 크기에 따름</b>작으면 낮고, 컨텍스트가 길수록 증가
+                </td>
                 <td><b>높음</b>쿼리 + LLM 추론</td>
                 <td><b>낮음~중간</b>기억 검색 + 갱신</td>
                 <td><b>중간~높음</b>전체 요약 질문은 커뮤니티를 모두 훑음</td>
@@ -616,12 +618,13 @@
               <tr>
                 <th scope="row"><span class="m">CAG</span></th>
                 <td class="pro">
-                  검색 오류가 없고 구조가 단순하다. 캐시를 재사용해 질문마다
-                  빠르게 답한다
+                  검색 오류가 없고 구조가 단순하다. 캐시를 재사용해, 질문마다
+                  지식 전체를 다시 읽히는 것보다 훨씬 빠르다
                 </td>
                 <td class="con">
                   컨텍스트 창 크기가 한계다. 지식이 바뀌면 캐시를 다시 만들어야
-                  하고, 긴 컨텍스트 가운데 정보를 놓칠 수 있다
+                  하고, 컨텍스트가 길수록 답이 느려지고 가운데 정보를 놓칠 수
+                  있다
                 </td>
                 <td class="ex">“이 제품 매뉴얼에서 초기화 방법은?”</td>
               </tr>
@@ -880,7 +883,7 @@
                   반복된다
                 </td>
                 <td class="when">CAG</td>
-                <td>검색 없이 캐시를 재사용해 단순하고 빠르다</td>
+                <td>검색 단계가 없어 단순하고, 지식이 작으면 답도 빠르다</td>
               </tr>
               <tr>
                 <td>매출 · 재고 같은 수치, 정확한 집계가 필요하다</td>
@@ -1010,66 +1013,8 @@
             localStorage.setItem("theme", next);
           } catch {}
         });
-
-        // 지금 읽는 절을 navbar 에 표시한다. 기준선(화면 위에서 30%)을 지난 마지막 절이 지금 읽는 절이다.
-        // 페이지 끝이 가까워지면 기준선을 화면 아래쪽으로 내린다. 뒤쪽 절은 끝까지 스크롤해도
-        // 화면 위쪽에 닿지 못해, 기준선이 그대로면 영영 표시되지 않는다
-        const nav = document.querySelector(".section-nav");
-        const links = new Map(
-          [...nav.querySelectorAll("a")].map((a) => [
-            a.getAttribute("href").slice(1),
-            a,
-          ]),
-        );
-        const sections = [...links.keys()].map((id) =>
-          document.getElementById(id),
-        );
-        // 링크로 이동한 절. 짧은 절이나 뒤쪽 절은 이동해도 기준선으로는 고를 수 없으므로,
-        // 사용자가 직접 스크롤하기 전까지는 이동한 절을 그대로 표시한다
-        let pinned = null;
-        let current = null;
-        const spy = () => {
-          const rest =
-            document.documentElement.scrollHeight - scrollY - innerHeight;
-          const line = Math.max(innerHeight * 0.3, innerHeight - rest);
-          let cur = pinned;
-          if (!cur) {
-            for (const s of sections) {
-              if (s.getBoundingClientRect().top <= line) cur = s;
-            }
-          }
-          if (cur === current) return;
-          current = cur;
-          for (const a of links.values()) a.removeAttribute("aria-current");
-          if (!cur) return;
-          const a = links.get(cur.id);
-          a.setAttribute("aria-current", "true");
-          nav.scrollLeft = a.offsetLeft - nav.offsetLeft - 16;
-        };
-        document.addEventListener("click", (e) => {
-          const a = e.target.closest('a[href^="#"]');
-          if (!a) return;
-          const id = a.getAttribute("href").slice(1);
-          pinned = sections.find((s) => s.id === id) ?? null;
-          spy();
-        });
-        // 사용자가 직접 움직이면 다시 기준선으로 고른다
-        const unpin = () => {
-          pinned = null;
-        };
-        for (const type of ["wheel", "keydown", "pointerdown"]) {
-          addEventListener(type, unpin, { passive: true });
-        }
-        // 브라우저의 뒤로 · 앞으로 가기는 이동 전 스크롤 위치로 돌아간다
-        addEventListener("hashchange", () => {
-          if (location.hash.slice(1) === pinned?.id) return;
-          unpin();
-          spy();
-        });
-        addEventListener("scroll", spy, { passive: true });
-        addEventListener("resize", spy);
-        spy();
       })();
     </script>
+    <script src="../common/section-nav.js"></script>
   </body>
 </html>

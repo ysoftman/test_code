@@ -572,8 +572,8 @@
                   <span class="part">상용 (조건부 무료)</span>
                   <small
                     >직원 250명 미만 <b>그리고</b> 연매출 $10M 미만, 개인 · 교육
-                    · 비상업 OSS 는 무료. 그 외 Pro $9 · Team $15 · Business $24
-                    (사용자/월, 연간)</small
+                    · 비상업 OSS 는 무료. 그 외 유료: Teams 는 사용자당 월 $15
+                    부터, 대규모 조직은 별도 견적 (2026-12-22 확인)</small
                   >
                 </td>
                 <td>
@@ -614,9 +614,10 @@
               <tr>
                 <th scope="row">Windows</th>
                 <td>
-                  <span class="yes">WSL 2 · Hyper-V</span>
-                  <small
-                    >Win10 22H2 · Win11 23H2+ · Windows 컨테이너도 지원</small
+                  <span class="yes">WSL 2 (기본) · Hyper-V · Docker VMM</span
+                  ><small
+                    >Docker VMM 은 x86_64 만 · Win10 22H2 · Win11 23H2+ ·
+                    Windows 컨테이너도 지원</small
                   >
                 </td>
                 <td>
@@ -634,8 +635,9 @@
                 <td>
                   <span class="part">지원 (VM 안에서)</span>
                   <small
-                    >KVM + QEMU 5.2+ · x86_64 .deb/.rpm · 보통은 Docker Engine
-                    직접 설치를 씀</small
+                    >KVM + QEMU 5.2+ (4.98 부터 Docker VMM 도 선택 가능) ·
+                    x86_64 .deb/.rpm · 보통은 Docker Engine 직접 설치를
+                    씀</small
                   >
                 </td>
                 <td>
@@ -657,9 +659,11 @@
               <tr>
                 <th scope="row">macOS 하이퍼바이저</th>
                 <td>
-                  Docker VMM (Apple silicon, 기본) 또는 Apple Virtualization
-                  framework
-                  <small>4.86 부터 자체 VMM (그 전엔 libkrun)</small>
+                  Apple Virtualization framework 또는 Docker VMM (Apple silicon)
+                  중 선택
+                  <small
+                    >Docker VMM 은 4.86 부터 자체 구현 (그 전엔 libkrun)</small
+                  >
                 </td>
                 <td>
                   libkrun (krunkit, 6.0 기본) 또는 applehv (vfkit)
@@ -846,9 +850,9 @@
         <p>
           macOS 기준입니다. 넷 다 Apple 의 Hypervisor / Virtualization framework
           위에 Linux VM 을 띄우지만, VM 을 띄우는 주체와 VM 안의 무게가
-          다릅니다. Docker Desktop · Colima 는 범용 Linux 배포판 위에 dockerd 를
-          그대로 올리고, Kiri 는 커널부터 PID 1 까지 컨테이너만을 위해 잘라
-          냈습니다.
+          다릅니다. Docker Desktop 은 LinuxKit 기반 전용 VM 에, Colima 는 범용
+          배포판인 Ubuntu VM 에 dockerd 를 그대로 올리고, Kiri 는 커널부터 PID 1
+          까지 컨테이너만을 위해 잘라 냈습니다.
         </p>
         <ul class="stacks">
           <li class="stack s-docker-desktop">
@@ -990,18 +994,22 @@
         </div>
 
         <div class="block" id="vendor">
-          <h3>공개 벤치마크 (Kiri 저장소 측정치)</h3>
+          <h3>공개 벤치마크 (Kiri 측정치)</h3>
           <p class="note">
-            Docker Desktop 이 포함된 비교는 Kiri 저장소 README 의 표가 유일해서
-            옮겨 둡니다. <strong>벤더가 직접 잰 값</strong>이고 우리가 재현하지
-            않았습니다. 같은 docker CLI · 이미지로 한 세션씩 잰 중앙값이며,
-            원본은 저장소의 <code>bench/</code> 디렉터리에 있습니다.
+            위 실측에 없는 Docker Desktop 값을 보려고 Kiri 가 공개한 두 측정을
+            옮겨 둡니다. 하나는 저장소 README(0.3.0)의 macOS · Linux · Windows
+            표이고, 다른 하나는
+            <a href="https://runkiri.com/benchmarks/">runkiri.com</a> 의 Mac
+            표(Kiri 0.1.13 · Docker Desktop 4.90.0)입니다. 둘 다
+            <strong>벤더가 직접 잰 중앙값</strong>이고 우리가 재현하지
+            않았습니다. 버전과 측정 조건이 다르니 묶음끼리는 비교하지 마세요.
+            굵은 값은 각 행에서 가장 좋은 값입니다.
           </p>
           <div
             class="scroll"
             tabindex="0"
             role="region"
-            aria-label="Kiri 저장소 공개 벤치마크"
+            aria-label="Kiri 공개 벤치마크"
           >
             <table class="vendor pin">
               <thead>
@@ -1017,7 +1025,8 @@
               <tbody>
                 <tr class="rg">
                   <th scope="rowgroup" colspan="6">
-                    macOS · Apple silicon · <code>alpine true</code> 30회
+                    macOS · Apple silicon · <code>alpine true</code> 30회 ·
+                    README
                   </th>
                 </tr>
                 <tr>
@@ -1038,7 +1047,45 @@
                 </tr>
                 <tr class="rg">
                   <th scope="rowgroup" colspan="6">
-                    Linux · 16코어 x86-64 · Ubuntu 24.04
+                    macOS · Apple silicon · 엔진마다 2 CPU · 8GB · runkiri.com
+                    2026-11-02
+                  </th>
+                </tr>
+                <tr>
+                  <th scope="row"><code>docker run alpine true</code></th>
+                  <td class="num k">22 ms</td>
+                  <td class="num">178 ms</td>
+                  <td class="num">152 ms</td>
+                  <td class="num">—</td>
+                  <td class="num">OrbStack 279 ms</td>
+                </tr>
+                <tr>
+                  <th scope="row">200MB 컨테이너 → 호스트</th>
+                  <td class="num k">223 MB/s</td>
+                  <td class="num">45 MB/s</td>
+                  <td class="num">63 MB/s</td>
+                  <td class="num">—</td>
+                  <td class="num">OrbStack 87 MB/s</td>
+                </tr>
+                <tr>
+                  <th scope="row">바인드 마운트 읽기 1GB</th>
+                  <td class="num">1724 MB/s</td>
+                  <td class="num">1354 MB/s</td>
+                  <td class="num k">5235 MB/s</td>
+                  <td class="num">—</td>
+                  <td class="num">OrbStack 3240 MB/s</td>
+                </tr>
+                <tr>
+                  <th scope="row">published 포트 새 HTTP 연결</th>
+                  <td class="num">1892 /s</td>
+                  <td class="num">865 /s</td>
+                  <td class="num">1484 /s</td>
+                  <td class="num">—</td>
+                  <td class="num k">OrbStack 2389 /s</td>
+                </tr>
+                <tr class="rg">
+                  <th scope="rowgroup" colspan="6">
+                    Linux · 16코어 x86-64 · Ubuntu 24.04 · README
                   </th>
                 </tr>
                 <tr>
@@ -1054,20 +1101,20 @@
                   <td class="num k">209 MB/s</td>
                   <td class="num">114 MB/s</td>
                   <td class="num">20 MB/s</td>
-                  <td class="num">—</td>
+                  <td class="num">70 MB/s</td>
                   <td class="num">Docker Engine 56 MB/s</td>
                 </tr>
                 <tr>
                   <th scope="row">published 포트 처리량</th>
                   <td class="num">10.3 Gbit/s</td>
-                  <td class="num k">87.8 Gbit/s</td>
-                  <td class="num">—</td>
-                  <td class="num">—</td>
-                  <td class="num">Docker Engine 100.7 Gbit/s</td>
+                  <td class="num">87.8 Gbit/s</td>
+                  <td class="num">0.8 Gbit/s</td>
+                  <td class="num">51.9 Gbit/s</td>
+                  <td class="num k">Docker Engine 100.7 Gbit/s</td>
                 </tr>
                 <tr class="rg">
                   <th scope="rowgroup" colspan="6">
-                    Windows 11 · 16코어 x86-64 · 둘 다 WSL 2
+                    Windows 11 · 16코어 x86-64 · 둘 다 WSL 2 · README
                   </th>
                 </tr>
                 <tr>
@@ -1098,10 +1145,12 @@
             </table>
           </div>
           <p class="note">
-            Kiri 는 published 포트를 사용자 공간에서 중계해서 대용량 포트
-            트래픽은 Docker Engine 의 10분의 1 수준이라고 README 가 직접 밝히고
-            있습니다. Better Stack 의 검토 글은 같은 공개 측정에서 바인드 마운트
-            읽기는 Colima, 초당 새 HTTP 연결 수는 OrbStack 이 앞섰다고 짚습니다.
+            Kiri 는 published 포트를 사용자 공간에서 중계합니다. README 도
+            대용량 포트 트래픽이 느리다고 밝히며, Linux 표에서는 Docker Engine
+            의 10분의 1 수준입니다. runkiri.com 의 Mac 표에서는 바인드 마운트
+            읽기는 Colima, 초당 새 HTTP 연결 수는 OrbStack 이 앞섰습니다. 1GB
+            바인드 마운트 읽기는 README 의 Linux 표에서는 반대로 Kiri(3851
+            MB/s)가 Colima(1496 MB/s)보다 빨랐습니다.
           </p>
         </div>
       </section>
@@ -1171,7 +1220,8 @@ docker context use desktop-linux</pre>
                     Docker 호환 API 라 Compose · Testcontainers 등에서 가끔 차이
                   </li>
                   <li>
-                    6.0 의 네트워킹 · 볼륨 변경으로 기존 machine 재생성 필요
+                    Linux 의 기존 machine 은 6.0 의 볼륨 마운트 변경으로 재생성
+                    필요
                   </li>
                   <li>GUI 는 Podman Desktop 을 따로 설치</li>
                 </ul>
@@ -1373,6 +1423,7 @@ kiri k8s start   # k3s</pre>
             Kiri —
             <a href="https://github.com/libracoder/kiri">GitHub README</a> ·
             <a href="https://runkiri.com/">runkiri.com</a> ·
+            <a href="https://runkiri.com/benchmarks/">Benchmarks</a> ·
             <a
               href="https://betterstack.com/community/guides/scaling-docker/kiri-container-runtime/"
               >Better Stack 가이드</a
@@ -1415,67 +1466,9 @@ kiri k8s start   # k3s</pre>
             localStorage.setItem("theme", next);
           } catch {}
         });
-
-        // 지금 읽는 절을 navbar 에 표시한다. 기준선(화면 위에서 30%)을 지난 마지막 절이 지금 읽는 절이다.
-        // 페이지 끝이 가까워지면 기준선을 화면 아래쪽으로 내린다. 뒤쪽 절은 끝까지 스크롤해도
-        // 화면 위쪽에 닿지 못해, 기준선이 그대로면 영영 표시되지 않는다
-        const nav = document.querySelector(".section-nav");
-        const links = new Map(
-          [...nav.querySelectorAll("a")].map((a) => [
-            a.getAttribute("href").slice(1),
-            a,
-          ]),
-        );
-        const sections = [...links.keys()].map((id) =>
-          document.getElementById(id),
-        );
-        // 링크로 이동한 절. 짧은 절이나 뒤쪽 절은 이동해도 기준선으로는 고를 수 없으므로,
-        // 사용자가 직접 스크롤하기 전까지는 이동한 절을 그대로 표시한다
-        let pinned = null;
-        let current = null;
-        const spy = () => {
-          const rest =
-            document.documentElement.scrollHeight - scrollY - innerHeight;
-          const line = Math.max(innerHeight * 0.3, innerHeight - rest);
-          let cur = pinned;
-          if (!cur) {
-            for (const s of sections) {
-              if (s.getBoundingClientRect().top <= line) cur = s;
-            }
-          }
-          if (cur === current) return;
-          current = cur;
-          for (const a of links.values()) a.removeAttribute("aria-current");
-          if (!cur) return;
-          const a = links.get(cur.id);
-          a.setAttribute("aria-current", "true");
-          nav.scrollLeft = a.offsetLeft - nav.offsetLeft - 16;
-        };
-        document.addEventListener("click", (e) => {
-          const a = e.target.closest('a[href^="#"]');
-          if (!a) return;
-          const id = a.getAttribute("href").slice(1);
-          pinned = sections.find((s) => s.id === id) ?? null;
-          spy();
-        });
-        // 사용자가 직접 움직이면 다시 기준선으로 고른다
-        const unpin = () => {
-          pinned = null;
-        };
-        for (const type of ["wheel", "keydown", "pointerdown"]) {
-          addEventListener(type, unpin, { passive: true });
-        }
-        // 브라우저의 뒤로 · 앞으로 가기는 이동 전 스크롤 위치로 돌아간다
-        addEventListener("hashchange", () => {
-          if (location.hash.slice(1) === pinned?.id) return;
-          unpin();
-          spy();
-        });
-        addEventListener("scroll", spy, { passive: true });
-        addEventListener("resize", spy);
-        spy();
       })();
     </script>
+    <script src="../common/section-nav.js"></script>
     <script>
       const ORDER = ["docker-desktop", "podman", "colima", "kiri"];
       const METRICS = [

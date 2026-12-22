@@ -769,7 +769,9 @@
           은 호출하지 않습니다. 미리 써 둔 모델 출력을
           <code>o200k_base</code> 토크나이저로 토큰 단위로 잘라 두 쪽에 같은
           속도로 흘려 보냅니다. 소스를 고친 뒤 다시 재생할 수 있고, 렌더된
-          버튼을 누르면 에이전트로 가는 이벤트가 아래에 찍힙니다.
+          버튼을 누르면 에이전트로 가는 이벤트가 아래에 찍힙니다. "첫 글자
+          표시"는 재생을 누른 뒤 미리보기에 글자가 처음 보일 때까지 걸린
+          시간이고, 글자 없는 빈 상자는 세지 않습니다.
         </p>
 
         <div class="demo-bar">
@@ -852,7 +854,7 @@
             </div>
             <dl class="stats">
               <div>
-                <dt>첫 화면</dt>
+                <dt>첫 글자 표시</dt>
                 <dd id="ou-first">—</dd>
               </div>
               <div>
@@ -893,7 +895,7 @@
             </div>
             <dl class="stats">
               <div>
-                <dt>첫 화면</dt>
+                <dt>첫 글자 표시</dt>
                 <dd id="a2-first">—</dd>
               </div>
               <div>
@@ -971,10 +973,12 @@
           <p class="note">
             o200k_base 토크나이저(GPT-4o 계열)로 센 값입니다. 생성 시간은 출력
             토큰 수에 비례하므로, 같은 속도에서 막대 길이가 곧 다 그려지기까지
-            걸리는 시간입니다. 와이어 JSON 은 Express 를 컴파일한 결과이고,
-            Direct JSON 형식을 고르면 모델이 이 JSON 을 공백 없이 직접 씁니다.
-            같은 메시지라도 들여쓰기만으로 토큰이 크게 늘어나므로, "JSON 보다 몇
-            배"라는 수치는 견준 JSON 의 모양까지 함께 봐야 합니다.
+            걸리는 시간입니다. 와이어 JSON 은 Express 전체를 한 번에 컴파일한
+            결과입니다. Express 를 스트리밍할 때는 바뀐 컴포넌트를 거듭 보내므로
+            렌더러가 실제로 받는 양은 이보다 많습니다. Direct JSON 형식을 고르면
+            모델이 이 JSON 을 공백 없이 직접 씁니다. 같은 메시지라도
+            들여쓰기만으로 토큰이 크게 늘어나므로, "JSON 보다 몇 배"라는 수치는
+            견준 JSON 의 모양까지 함께 봐야 합니다.
           </p>
         </div>
         <div class="chart">
@@ -1483,67 +1487,9 @@
             localStorage.setItem("theme", next);
           } catch {}
         });
-
-        // 지금 읽는 절을 navbar 에 표시한다. 기준선(화면 위에서 30%)을 지난 마지막 절이 지금 읽는 절이다.
-        // 페이지 끝이 가까워지면 기준선을 화면 아래쪽으로 내린다. 뒤쪽 절은 끝까지 스크롤해도
-        // 화면 위쪽에 닿지 못해, 기준선이 그대로면 영영 표시되지 않는다
-        const nav = document.querySelector(".section-nav");
-        const links = new Map(
-          [...nav.querySelectorAll("a")].map((a) => [
-            a.getAttribute("href").slice(1),
-            a,
-          ]),
-        );
-        const sections = [...links.keys()].map((id) =>
-          document.getElementById(id),
-        );
-        // 링크로 이동한 절. 짧은 절이나 뒤쪽 절은 이동해도 기준선으로는 고를 수 없으므로,
-        // 사용자가 직접 스크롤하기 전까지는 이동한 절을 그대로 표시한다
-        let pinned = null;
-        let current = null;
-        const spy = () => {
-          const rest =
-            document.documentElement.scrollHeight - scrollY - innerHeight;
-          const line = Math.max(innerHeight * 0.3, innerHeight - rest);
-          let cur = pinned;
-          if (!cur) {
-            for (const s of sections) {
-              if (s.getBoundingClientRect().top <= line) cur = s;
-            }
-          }
-          if (cur === current) return;
-          current = cur;
-          for (const a of links.values()) a.removeAttribute("aria-current");
-          if (!cur) return;
-          const a = links.get(cur.id);
-          a.setAttribute("aria-current", "true");
-          nav.scrollLeft = a.offsetLeft - nav.offsetLeft - 16;
-        };
-        document.addEventListener("click", (e) => {
-          const a = e.target.closest('a[href^="#"]');
-          if (!a) return;
-          const id = a.getAttribute("href").slice(1);
-          pinned = sections.find((s) => s.id === id) ?? null;
-          spy();
-        });
-        // 사용자가 직접 움직이면 다시 기준선으로 고른다
-        const unpin = () => {
-          pinned = null;
-        };
-        for (const type of ["wheel", "keydown", "pointerdown"]) {
-          addEventListener(type, unpin, { passive: true });
-        }
-        // 브라우저의 뒤로 · 앞으로 가기는 이동 전 스크롤 위치로 돌아간다
-        addEventListener("hashchange", () => {
-          if (location.hash.slice(1) === pinned?.id) return;
-          unpin();
-          spy();
-        });
-        addEventListener("scroll", spy, { passive: true });
-        addEventListener("resize", spy);
-        spy();
       })();
     </script>
+    <script src="../common/section-nav.js"></script>
 
     <script type="module">
       // 버전을 고정한다. agent · lit · markdown-it 이 같은 web_core 인스턴스를 쓰도록 deps 도 고정
@@ -1598,7 +1544,7 @@ $/booking/people = 4
 $/booking/remind = true
 </a2ui>`,
           follow: {
-            desc: "에이전트가 인원 수를 보고 더 큰 방을 권하며 값을 바꿉니다. A2UI 는 데이터 모델만 고치면 바인딩된 입력이 따라 바뀌고, OpenUI 는 해당 문장을 다시 보냅니다.",
+            desc: "에이전트가 인원 수를 보고 더 큰 방을 권하며 값을 바꿉니다. A2UI 는 데이터 모델만 고치면 바인딩된 입력이 따라 바뀌고, OpenUI 는 해당 문장을 다시 보냅니다. 회의실이나 인원을 직접 바꾼 뒤 보내면 A2UI 는 새 값으로 덮어쓰고, OpenUI 는 안내 문구만 바뀌고 직접 고른 값은 그대로 둡니다.",
             openui: `roomField = FormControl("회의실", RadioGroup("room", [small, medium, large], "medium"), "참석 인원 6명이라 중간 방을 권합니다")
 peopleField = FormControl("참석 인원", Slider("people", "discrete", 1, 16, 1, [6], "인원 수"))`,
             express: `<a2ui>
@@ -1808,6 +1754,29 @@ $/order/eta = "12월 8일"
       }
 
       // ── 스트리밍 엔진 ─────────────────────────────────────────────────────
+      // 화면에 보이는 글자가 있는지 shadow DOM 안까지 찾는다
+      function hasVisibleText(node) {
+        for (const n of node.childNodes) {
+          if (n.nodeType === Node.TEXT_NODE) {
+            if (
+              n.data.trim() &&
+              (n.parentElement ?? n.getRootNode().host).checkVisibility({
+                opacityProperty: true,
+                visibilityProperty: true,
+              })
+            )
+              return true;
+          } else if (
+            n.nodeType === Node.ELEMENT_NODE &&
+            ((n.shadowRoot && hasVisibleText(n.shadowRoot)) ||
+              hasVisibleText(n))
+          ) {
+            return true;
+          }
+        }
+        return false;
+      }
+
       let ouKey = 0;
       function makeOpenUISide(base = "") {
         const O = lib.ou;
@@ -1848,33 +1817,32 @@ $/order/eta = "12월 8일"
           first: null,
           done: null,
           dead: false,
-          handle(parts, t) {
+          handle(parts) {
             for (const p of parts) {
               if (p.type === "a2ui") {
                 side.msgs += p.a2ui.length;
-                if (side.first == null) side.first = t;
                 for (const m of p.a2ui) logWire(m);
               } else if (p.type === "error") {
                 showErr("a2", p.error);
               }
             }
           },
-          feed(chunk, t) {
+          feed(chunk) {
             if (side.dead) return;
             try {
-              side.handle(stream.feed(chunk), t);
+              side.handle(stream.feed(chunk));
             } catch (e) {
-              side.handle(e.partialResults ?? [], t);
+              side.handle(e.partialResults ?? []);
               showErr("a2", e);
               side.dead = true;
             }
           },
-          close(t) {
+          close() {
             if (side.dead) return;
             try {
-              side.handle(stream.close(), t);
+              side.handle(stream.close());
             } catch (e) {
-              side.handle(e.partialResults ?? [], t);
+              side.handle(e.partialResults ?? []);
               showErr("a2", e);
             }
           },
@@ -1906,6 +1874,8 @@ $/order/eta = "12월 8일"
         stop();
         const P = PRESETS[st.preset];
         let ouText, a2Text, ou, a2;
+        // React 가 새 화면으로 바꾸기 전까지 남아 있는 이전 재생의 DOM
+        let stale = null;
         clearErr();
         if (follow) {
           ouText = P.follow.openui;
@@ -1921,6 +1891,7 @@ $/order/eta = "12월 8일"
         } else {
           ouText = ui.ouSrc.value;
           a2Text = ui.a2Src.value;
+          stale = ui.ouPreview.firstElementChild;
           ou = makeOpenUISide();
           ou.push(true);
           ou.renders = 0;
@@ -1943,21 +1914,23 @@ $/order/eta = "12월 8일"
         };
         st.run = run;
         setBusy(true);
-        // OpenUI 첫 화면: 미리보기에 글자가 처음 생긴 시점
-        const mo = new MutationObserver(() => {
-          if (ou.first == null && ui.ouPreview.textContent.trim()) {
-            ou.first = performance.now() - run.t0;
-          }
-        });
-        if (!follow)
-          mo.observe(ui.ouPreview, {
-            childList: true,
-            subtree: true,
-            characterData: true,
-          });
+        // 첫 글자 표시: 두 미리보기를 매 프레임 같은 방법으로 확인한다
+        const timed = !follow && !instant;
+        const markFirst = () => {
+          if (!timed) return;
+          const t = performance.now() - run.t0;
+          if (
+            ou.first == null &&
+            !stale?.isConnected &&
+            hasVisibleText(ui.ouPreview)
+          )
+            ou.first = t;
+          if (a2.first == null && hasVisibleText(ui.a2Preview)) a2.first = t;
+        };
 
         const step = () => {
-          if (st.run !== run) return mo.disconnect();
+          if (st.run !== run) return;
+          markFirst();
           const t = performance.now() - run.t0;
           const due = instant ? Infinity : (t / 1000) * st.rate;
           let changed = false;
@@ -1979,23 +1952,30 @@ $/order/eta = "12월 8일"
             run.i.a2 < chunks.a2.length &&
             run.fed.a2 + chunks.a2[run.i.a2].n <= due
           ) {
-            a2.feed(chunks.a2[run.i.a2].s, t);
+            a2.feed(chunks.a2[run.i.a2].s);
             run.fed.a2 += chunks.a2[run.i.a2].n;
             run.i.a2++;
           }
           if (run.i.a2 === chunks.a2.length && a2.done == null) {
-            a2.close(t);
+            a2.close();
             a2.done = t;
           }
           paintRun(follow, instant, run, total, ou, a2);
           if (ou.done != null && a2.done != null) {
-            // 마지막 렌더 반영을 한 프레임 기다린 뒤 정리
-            requestAnimationFrame(() => {
-              if (ou.first == null && ui.ouPreview.textContent.trim())
-                ou.first = ou.done;
+            // 마지막 렌더 반영을 한 프레임 기다린 뒤 정리. 글자가 아직 안 보이면 0.5초까지 더 기다린다
+            const finish = () => {
+              if (st.run !== run) return;
+              markFirst();
+              if (
+                timed &&
+                (ou.first == null || a2.first == null) &&
+                performance.now() - run.t0 - t < 500
+              ) {
+                run.raf = requestAnimationFrame(finish);
+                return;
+              }
               paintRun(follow, instant, run, total, ou, a2);
-              mo.disconnect();
-              if (st.run === run) st.run = null;
+              st.run = null;
               if (!follow) {
                 st.rendered = true;
                 st.followed = false;
@@ -2003,7 +1983,8 @@ $/order/eta = "12월 8일"
                 st.followed = true;
               }
               setBusy(false);
-            });
+            };
+            run.raf = requestAnimationFrame(finish);
             return;
           }
           run.raf = requestAnimationFrame(step);
@@ -2225,7 +2206,7 @@ $/order/eta = "12월 8일"
             {
               c: "wire",
               label: "A2UI 와이어 JSON",
-              sub: wireErr || `공백 없이 · 렌더러가 받는 것${est}`,
+              sub: wireErr || `한 번에 컴파일 · 공백 없이${est}`,
               v: wire,
             },
             {

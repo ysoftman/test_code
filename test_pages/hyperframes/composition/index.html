@@ -134,9 +134,16 @@
       .code-card .s {
         color: var(--str);
       }
+      /* 들여쓰기는 padding 으로 준다. white-space: pre 로 두면 HTML 포매터가 넣은 줄바꿈이 화면에 그려진다 */
       .code-card .ln {
         display: block;
-        white-space: pre;
+        white-space: nowrap;
+      }
+      .code-card .in1 {
+        padding-left: 2ch;
+      }
+      .code-card .in2 {
+        padding-left: 4ch;
       }
       #write .head {
         left: 1040px;
@@ -370,19 +377,21 @@
                 >"clip"</span
               ></span
             >
-            <span class="ln">
-              <span class="a">data-start</span>=<span class="s">"1"</span></span
+            <span class="ln in2"
+              ><span class="a">data-start</span>=<span class="s"
+                >"1"</span
+              ></span
             >
-            <span class="ln">
-              <span class="a">data-duration</span>=<span class="s"
+            <span class="ln in2"
+              ><span class="a">data-duration</span>=<span class="s"
                 >"4"</span
               ></span
             >
-            <span class="ln">
-              <span class="a">data-track-index</span>=<span class="s">"1"</span
+            <span class="ln in2"
+              ><span class="a">data-track-index</span>=<span class="s">"1"</span
               ><span class="t">&gt;</span></span
             >
-            <span class="ln"> Launch day</span>
+            <span class="ln in1">Launch day</span>
             <span class="ln"><span class="t">&lt;/h1&gt;</span></span>
           </div>
           <h1 class="head">

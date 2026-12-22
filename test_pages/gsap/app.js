@@ -360,9 +360,9 @@ const demos = [
 		},
 	},
 	{
-		title: "Observer (휠 · 드래그)",
+		title: "Observer (클릭한 뒤 휠 · 드래그)",
 		tag: "Observer",
-		html: `<div class="slides">${["wheel", "touch", "pointer", "onUp / onDown"]
+		html: `<div class="slides" tabindex="0">${["wheel", "touch", "pointer", "onUp / onDown"]
 			.map((t) => `<p class="slide">${t}</p>`)
 			.join("")}</div>`,
 		run(stage) {
@@ -388,7 +388,7 @@ const demos = [
 					);
 				index = next;
 			};
-			Observer.create({
+			const observer = Observer.create({
 				target: stage,
 				type: "wheel,touch,pointer",
 				wheelSpeed: -1,
@@ -397,6 +397,11 @@ const demos = [
 				tolerance: 10,
 				preventDefault: true,
 			});
+			// 클릭해서 포커스가 있을 때만 켠다. 평소에는 휠이 페이지를 스크롤한다
+			observer.disable();
+			const [area] = gsap.utils.toArray(".slides");
+			area.onfocus = () => observer.enable();
+			area.onblur = () => observer.disable();
 		},
 	},
 	{

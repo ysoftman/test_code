@@ -11,6 +11,8 @@ LLM 은 호출하지 않는다. 미리 써 둔 모델 출력(OpenUI Lang, A2UI E
 - OpenUI: `@openuidev/browser-bundle` 의 React `Renderer` 와 기본 채팅 라이브러리가 OpenUI Lang 텍스트를 매 청크 다시 파싱해 그린다.
 - A2UI: `@a2ui/agent` 가 Express(또는 Direct JSON)를 와이어 JSON 메시지로 컴파일 · 검증하고, `@a2ui/web_core` 의 `MessageProcessor` 와 `@a2ui/lit` 의 `<a2ui-surface>` 가 그린다. 원래 서버에서 도는 Agent SDK 를 브라우저에서 같이 돌린다.
 - 예제 두 개(회의실 예약 폼, 주문 요약 카드)와 후속 응답(A2UI 는 데이터 모델 갱신, OpenUI 는 바뀐 문장만 재전송)을 제공한다. 소스를 고친 뒤 다시 재생할 수 있다.
+- 예약 폼의 값을 직접 바꾼 뒤 후속 응답을 보내면 A2UI 는 새 값으로 덮어쓰고, OpenUI 는 직접 고른 값을 유지한다.
+- "첫 글자 표시"는 재생을 누른 뒤 미리보기에 글자가 처음 보일 때까지 걸린 시간이다. 두 쪽을 매 프레임 같은 방법으로 확인하고, 글자 없는 빈 상자는 세지 않는다.
 - 렌더된 버튼을 누르면 OpenUI `onAction` 이벤트와 A2UI `action` 메시지가 로그에 찍힌다.
 - 토큰 수 막대(OpenUI Lang · Express · 와이어 JSON 압축 · 2칸 들여쓰기)와 컴포넌트 목록에서 자동 생성한 시스템 프롬프트 토큰 수를 페이지에서 직접 센다.
 

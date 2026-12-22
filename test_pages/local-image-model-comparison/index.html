@@ -682,8 +682,8 @@
                 </td>
                 <td class="num">26.0GB · +4.5GB</td>
                 <td>
-                  세 프롬프트를 가장 정확하게 그렸고, 로딩을 포함하고도 2위보다
-                  빠르며 메모리 여유가 있음
+                  세 프롬프트를 가장 정확하게 그렸고, 로딩을 포함해도 2위와
+                  속도가 비슷하며 메모리 여유가 있음
                 </td>
               </tr>
               <tr>
@@ -715,15 +715,19 @@
                   <small>diffusers · bfloat16</small>
                 </th>
                 <td>
-                  작은 글씨 일부 깨짐
-                  <small>큰 글씨와 배치는 맞음 · Elo 835</small>
+                  글씨와 책 수 틀림
+                  <small
+                    >큰 글씨 오타(FREESH), 작은 글씨 일부 깨짐, 위치는 맞지만 책
+                    3권을 4권으로 그림 · Elo 835</small
+                  >
                 </td>
                 <td class="num">
                   1분 23초 <small>4스텝 · 장당 57.9초–1분 38초</small>
                 </td>
                 <td class="num">24.1GB · +5.2GB</td>
                 <td>
-                  가장 빠르고 가벼움. 품질이 한 단계 낮아 빠른 초안에 맞음
+                  가장 빠르고 최대 메모리는 Lumina 다음으로 적음. 품질은 4위보다
+                  낮지만 한 장이 약 3분 빨라 빠른 초안에 맞음
                 </td>
               </tr>
               <tr>
@@ -735,16 +739,15 @@
                 <td>
                   책 수 틀림
                   <small
-                    >글씨는 작은 글씨까지 정확, 위치는 맞지만 책이 4권으로
-                    보이고 탑뷰가 아님, 20대 중반보다 나이 들어 보임 · Elo
-                    1038</small
+                    >글씨는 작은 글씨까지 정확, 위치는 맞지만 책 3권을 4권으로
+                    그림 · Elo 1038</small
                   >
                 </td>
                 <td class="num">4분 37초 <small>16스텝</small></td>
                 <td class="num">32.7GB · +11.2GB</td>
                 <td>
-                  공개 평가 Elo 는 가장 높지만 이 맥에서는 메모리 한계 근처(95%,
-                  스왑 +11GB). 결과도 2 · 3위보다 낫지 않고 한 장이 더 느림
+                  글씨와 Elo 는 3위보다 낫지만 이 맥에서는 메모리 한계 근처(95%,
+                  스왑 +11GB)이고 한 장이 3위의 3배 넘게 걸림
                 </td>
               </tr>
               <tr>
@@ -788,21 +791,24 @@
           <li>
             <strong>1순위는 Qwen-Image-2.1-Turbo</strong>(mflux 4-bit)입니다. 이
             맥의 세 프롬프트를 가장 정확하게 그렸고, 한 장 2분 53초(프로세스
-            시작과 로딩 포함)로 2순위 Z-Image-Turbo 보다 빠릅니다. 다만 Qwen
-            Research License 라 연구 · 평가 용도로만 쓸 수 있습니다.
+            시작과 로딩 포함)로 2순위 Z-Image-Turbo 와 속도가 비슷합니다. 다만
+            Qwen Research License 라 연구 · 평가 용도로만 쓸 수 있습니다.
           </li>
           <li>
             상업 이용까지 생각하면 Apache-2.0 인
             <strong>Z-Image-Turbo</strong>(2순위, 글씨가 정확)나
-            <strong>FLUX.2 klein 4B</strong>(3순위, 가장 빠름)를 씁니다.
+            <strong>FLUX.2 klein 4B</strong>(3순위, 가장 빠르지만 글씨가 틀림)를
+            씁니다.
           </li>
           <li>
-            <strong>FLUX 3 Image Klein</strong>은 품질 점수(Elo 1038)가 가장
-            높지만, 이 맥의 세 장에서는 책이 4권으로 보이고(프롬프트는 3권)
-            탑뷰가 아니어서 2 · 3순위보다 낫다고 보기 어려웠습니다. 최대 메모리
-            32.7GB 가 이 맥의 32GiB(34.4GB)의 95% 이고 스왑이 11.2GB 늘어
-            4순위로 두었습니다. 프롬프트 업샘플러 없이 잰 결과라 모델 카드의
-            권장 조건과는 다릅니다.
+            <strong>FLUX 3 Image Klein</strong>은 품질만 보면 3순위 FLUX.2 klein
+            4B 보다 낫습니다. Elo(1038)가 보드에 있는 네 모델 중 가장 높고 간판
+            글씨가 모두 정확하며, 책을 4권으로 그린 것은 둘이 같습니다. 그래도
+            최대 메모리 32.7GB 가 이 맥의 32GiB(34.4GB)의 95% 이고 스왑이 11.2GB
+            늘며, 한 장이 4분 37초로 3순위(1분 23초)의 3배가 넘어 4순위로
+            두었습니다. 속도와 메모리보다 품질이 중요하면 3순위 대신 고를
+            만합니다. 프롬프트 업샘플러 없이 잰 결과라 모델 카드의 권장 조건과는
+            다릅니다.
           </li>
           <li>
             <strong>Z-Image</strong>는 인물 사실감이 여섯 중 가장 좋았지만 한
@@ -813,6 +819,10 @@
             32GB 맥에서는 스왑 때문에 같은 모델 안에서도 장당 시간이 크게
             달라서(FLUX.2 klein 4B 57.9초–1분 38초) 몇십 초 차이는 순위에 넣지
             않았습니다.
+          </li>
+          <li>
+            배치 프롬프트는 탑뷰를 요구했지만 여섯 모델 모두 컵 옆면이 보이게
+            비스듬히 그려, 모델 사이의 차이로 치지 않았습니다.
           </li>
         </ul>
         <div class="block">
@@ -852,10 +862,12 @@
             </table>
           </div>
           <p class="note">
-            품질 점수가 더 높은 오픈 모델(Ming-Image-0.2-Design 1093, H3-Image
-            1064, Qwen-Image-2.1 1045, HiDream-O1-Image 979)은 이 맥에서 실행이
-            안 되거나 확인되지 않아 뺐습니다. 이유는
-            <a href="#excluded">순위에서 뺀 모델</a> 표에 있습니다.
+            품질 점수가 높은 다른 오픈 모델(Ming-Image-0.2-Design 1093, H3-Image
+            1064, Qwen-Image-2.1 1045, Fibo 2.0 1036, Ideogram 4.0 1001–1024,
+            HiDream-O1-Image 979 등)은 이 맥에서 실행이 안 되거나 확인하지 못해
+            뺐습니다. 보드의 오픈 모델을 모두 다룬 것은 아니고 일부만
+            골랐습니다. 이유는 <a href="#excluded">순위에서 뺀 모델</a> 표에
+            있습니다.
           </p>
         </div>
       </section>
@@ -1025,12 +1037,13 @@
           </table>
         </div>
         <p class="note">
-          Lumina-Image-2.0 과 Z-Image-Turbo 의 트랜스포머는 Hub 에 float32 로
-          저장돼 있어 내려받는 파일은 표의 값보다 큽니다(각각 10.4GB, 24.6GB).
-          FLUX 3 Image Klein 의 5.6B, Krea 2 의 12B 는 각 회사 발표 값이고,
-          Ideogram 4.6-dev 의 9.3B 는 보도 기준입니다. 품질 보드에는 Krea 2
-          Large · Medium · Medium Turbo 와 Ideogram 4.6 (High) 가 있지만 공개
-          가중치의 어느 판에 해당하는지 확인하지 못했습니다.
+          Lumina-Image-2.0 의 트랜스포머와 텍스트 인코더, Z-Image-Turbo 의
+          트랜스포머는 Hub 에 float32 로 저장돼 있어 내려받는 파일은 표의 값보다
+          큽니다(트랜스포머와 텍스트 인코더를 합쳐 각각 20.9GB, 32.7GB). FLUX 3
+          Image Klein 의 5.6B, Krea 2 의 12B 는 각 회사 발표 값이고, Ideogram
+          4.6-dev 의 9.3B 는 보도 기준입니다. 품질 보드에는 Krea 2 Large ·
+          Medium · Medium Turbo 와 Ideogram 4.6 (High) 가 있지만 공개 가중치의
+          어느 판에 해당하는지 확인하지 못했습니다.
         </p>
       </section>
 
@@ -1312,9 +1325,10 @@
                 </li>
                 <li>MPS 에서 float16 은 검은 이미지가 나와 bfloat16 사용</li>
                 <li>
-                  단일 스트림 DiT(S3-DiT), 텍스트 인코더는 Qwen3.
-                  <code>num_inference_steps=9</code> 가 실제로는 트랜스포머 8회
-                  실행, guidance 0.0
+                  단일 스트림 DiT(S3-DiT), 텍스트 인코더는 Qwen3. guidance 0.0.
+                  모델 카드는 <code>num_inference_steps=9</code> 가 트랜스포머
+                  8회 실행이라고 적었지만, 이 맥의 diffusers 0.43.0 에서는 9회
+                  실행됨
                 </li>
               </ul>
             </div>
@@ -1352,8 +1366,9 @@
                 FLUX.2 klein 4B<span class="chip">3순위</span>
               </h3>
               <p class="fw-sum">
-                이 맥에서 한 장 1분 23초로 여섯 중 가장 빠르지만 품질은 한 단계
-                낮습니다. 생성과 편집을 한 모델로 합니다.
+                이 맥에서 한 장 1분 23초로 여섯 중 가장 빠르지만, 간판 글씨와 책
+                수가 틀려 품질은 4순위보다 낮습니다. 생성과 편집을 한 모델로
+                합니다.
               </p>
             </div>
             <dl class="stats">
@@ -1418,9 +1433,10 @@
                   계열 9B 판은 929 지만 bf16 34.6GB 에 비상업 라이선스
                 </li>
                 <li>
-                  이 맥의 간판 프롬프트에서 작은 글씨 "Open 7am - 3pm" 일부가
-                  깨짐
+                  이 맥의 간판 프롬프트에서 큰 글씨를 "FREESH BREAD DAILY" 로
+                  잘못 쓰고, 작은 글씨 "Open 7am - 3pm" 일부가 깨짐
                 </li>
+                <li>이 맥의 배치 프롬프트에서 책 3권을 4권으로 그림</li>
                 <li>
                   저장소에 단일 파일 가중치가 중복으로 들어 있어 필요한 폴더만
                   골라 받아야 함
@@ -1439,9 +1455,9 @@
                 FLUX 3 Image Klein<span class="chip">4순위</span>
               </h3>
               <p class="fw-sum">
-                품질 점수는 가장 높지만 이 맥의 결과는 2 · 3순위와 비슷했고,
-                최대 메모리가 이 맥의 한계에 거의 닿습니다. 2026-10 에 공개된
-                Black Forest Labs 의 5.6B 모델.
+                품질 점수가 가장 높고 이 맥의 간판 글씨도 정확했지만, 최대
+                메모리가 이 맥의 한계에 거의 닿고 3순위보다 3배 넘게 느립니다.
+                2026-10 에 공개된 Black Forest Labs 의 5.6B 모델.
               </p>
             </div>
             <dl class="stats">
@@ -1533,9 +1549,8 @@
                   스왑이 11.2GB 늘어, 생성하는 동안 다른 앱이 느려질 수 있음
                 </li>
                 <li>
-                  이 맥의 배치 프롬프트에서 위치는 맞지만 책이 4권으로
-                  보이고(프롬프트는 3권) 탑뷰가 아니라 비스듬함. 맨 위 표지에 뜻
-                  없는 글자가 들어감. 인물은 20대 중반보다 나이 들어 보임
+                  이 맥의 배치 프롬프트에서 위치는 맞지만 책 3권을 4권으로
+                  그리고, 맨 위 표지에 뜻 없는 글자를 넣음
                 </li>
                 <li>
                   <a href="#public">공개 맥 테스트</a>(4-bit MLX)에서도 16스텝
@@ -1786,8 +1801,9 @@
         <div class="block" id="excluded">
           <h3>순위에서 뺀 모델</h3>
           <p class="note">
-            ① "이 맥에서 돌아가는가"에서 걸린 모델입니다. 품질 점수가 높은
-            순으로 적었습니다.
+            이 맥에서 실행이 안 되거나 실행되는지 확인하지 못한 모델입니다.
+            전부가 아니라 일부만 골라 품질 점수가 높은 순으로 적었습니다. Fibo
+            2.0 과 Ideogram 4.0 은 2026-12-22, 나머지는 2026-12-16 조회값입니다.
           </p>
           <div
             class="scroll"
@@ -1830,6 +1846,26 @@
                   <td>
                     Turbo 와 크기가 같아 4-bit 로는 가능성이 있지만 맥에서 돌린
                     사례를 확인하지 못함. 증류 전 원본이라 스텝도 더 많음
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">Fibo 2.0 (Bria)</th>
+                  <td class="num">1036</td>
+                  <td>파일 25.1GB</td>
+                  <td>
+                    트랜스포머 16.3GB + 텍스트 인코더 8.9GB 로 크기는 가능성이
+                    있지만 이 맥에서 돌려 보지 않음. 로그인과 약관 동의가
+                    필요하고 라이선스는 bria-fibo
+                  </td>
+                </tr>
+                <tr>
+                  <th scope="row">Ideogram 4.0</th>
+                  <td class="num">1024 / 1001</td>
+                  <td>fp8 파일 27.4GB, nf4 파일 15.9GB</td>
+                  <td>
+                    점수는 Quality / 기본 설정. 공개 가중치는 fp8 과 nf4
+                    양자화판이고 맥에서 실행되는지 확인하지 못함. 로그인과 약관
+                    동의가 필요한 비상업 라이선스
                   </td>
                 </tr>
                 <tr>
@@ -2069,12 +2105,20 @@ hf download black-forest-labs/flux-3-image-klein \
 uv tool install mflux==0.24.0
 hf download OsaurusAI/Qwen-Image-2.1-Turbo-mflux-4bit
 
+# Z-Image-Turbo (트랜스포머가 float32 라 약 33GB)
+hf download Tongyi-MAI/Z-Image-Turbo \
+  model_index.json "scheduler/*" "text_encoder/*" "tokenizer/*" "transformer/*" "vae/*"
+
 # FLUX.2 klein 4B (파이프라인에 필요한 파일만, 약 16GB)
 hf download black-forest-labs/FLUX.2-klein-4B \
   model_index.json "scheduler/*" "text_encoder/*" "tokenizer/*" "transformer/*" "vae/*"
 
 # Z-Image (약 20GB)
 hf download Tongyi-MAI/Z-Image \
+  model_index.json "scheduler/*" "text_encoder/*" "tokenizer/*" "transformer/*" "vae/*"
+
+# Lumina-Image-2.0 (단일 파일 가중치는 빼고, float32 라 약 21GB)
+hf download Alpha-VLLM/Lumina-Image-2.0 \
   model_index.json "scheduler/*" "text_encoder/*" "tokenizer/*" "transformer/*" "vae/*"</code></pre>
           <p class="note">
             hf CLI 의 <code>--include</code> 는 플래그 하나에 패턴 하나만
@@ -2103,7 +2147,9 @@ hf download Tongyi-MAI/Z-Image \
             <p>
               같은 프롬프트로 만든 두 이미지를 어느 모델 것인지 가린 채 사람이
               골라 투표한 결과를 Elo 로 환산한 보드입니다. FLUX.2 [dev] 를 1000
-              으로 고정한 눈금이고, 아래는 공개 가중치가 있는 모델만 추렸습니다.
+              으로 고정한 눈금이고, 아래는 공개 가중치가 있는 모델 중 일부만
+              골랐습니다. Fibo 2.0 과 Ideogram 4.0 은 2026-12-22 에
+              조회했습니다.
             </p>
             <div
               class="scroll"
@@ -2146,10 +2192,28 @@ hf download Tongyi-MAI/Z-Image \
                     <td>4순위</td>
                   </tr>
                   <tr>
+                    <th scope="row">Fibo 2.0</th>
+                    <td class="num">1036</td>
+                    <td class="num">1025–1047</td>
+                    <td>실행 미확인으로 제외</td>
+                  </tr>
+                  <tr>
                     <th scope="row">Qwen-Image-2.1-Turbo</th>
                     <td class="num">1025</td>
                     <td class="num">1014–1036</td>
                     <td>1순위</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Ideogram 4.0 (Quality)</th>
+                    <td class="num">1024</td>
+                    <td class="num">1014–1034</td>
+                    <td>실행 미확인으로 제외</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Ideogram 4.0</th>
+                    <td class="num">1001</td>
+                    <td class="num">991–1011</td>
+                    <td>실행 미확인으로 제외</td>
                   </tr>
                   <tr>
                     <th scope="row">FLUX.2 [dev]</th>
@@ -2282,8 +2346,10 @@ hf download Tongyi-MAI/Z-Image \
               적었습니다. 이 맥의 diffusers bf16 경로(1024×1024 3분 6초, 최대
               29.4GB)와 차이가 큽니다. 이 맥에서 4-bit MLX 로 잰 모델은
               Qwen-Image-2.1-Turbo 하나이고, 한 장 2분 53초(프로세스 시작과 로딩
-              포함)로 이 글의 46–47초보다 길었습니다. 기기와 재는 방식이 달라
-              그대로 비교하기는 어렵습니다.
+              포함)로 이 글의 46–47초보다 길었습니다. 프로세스 시작과 로딩을
+              포함해 재는 방식은 같지만, 칩(M6 과 M1 Max)과 mflux 버전(0.23 과
+              0.24.0)이 다르고 그 글에서는 스왑이 늘지 않아 그대로 비교하기는
+              어렵습니다.
             </p>
           </li>
           <li class="source">
@@ -2509,9 +2575,9 @@ hf download Tongyi-MAI/Z-Image \
         <p class="note">
           저장소 생성일, 파일 크기, 라이선스, 게이트 여부는 Hugging Face Hub API
           에서, 파라미터 수는 safetensors 헤더에서, 품질 Elo 는 Artificial
-          Analysis 보드에서 2026-12-16 에 조회했습니다. Ideogram 4.6-dev 의
-          파라미터 수와 H3-Image 의 라이선스 지역 제한은 2차 출처 기준이라 쓰기
-          전에 원문 확인이 필요합니다.
+          Analysis 보드에서 2026-12-16 에 조회했습니다(Fibo 2.0 과 Ideogram 4.0
+          은 2026-12-22). Ideogram 4.6-dev 의 파라미터 수와 H3-Image 의 라이선스
+          지역 제한은 2차 출처 기준이라 쓰기 전에 원문 확인이 필요합니다.
         </p>
       </section>
       <footer>
@@ -2543,67 +2609,9 @@ hf download Tongyi-MAI/Z-Image \
             localStorage.setItem("theme", next);
           } catch {}
         });
-
-        // 지금 읽는 절을 navbar 에 표시한다. 기준선(화면 위에서 30%)을 지난 마지막 절이 지금 읽는 절이다.
-        // 페이지 끝이 가까워지면 기준선을 화면 아래쪽으로 내린다. 뒤쪽 절은 끝까지 스크롤해도
-        // 화면 위쪽에 닿지 못해, 기준선이 그대로면 영영 표시되지 않는다
-        const nav = document.querySelector(".section-nav");
-        const links = new Map(
-          [...nav.querySelectorAll("a")].map((a) => [
-            a.getAttribute("href").slice(1),
-            a,
-          ]),
-        );
-        const sections = [...links.keys()].map((id) =>
-          document.getElementById(id),
-        );
-        // 링크로 이동한 절. 짧은 절이나 뒤쪽 절은 이동해도 기준선으로는 고를 수 없으므로,
-        // 사용자가 직접 스크롤하기 전까지는 이동한 절을 그대로 표시한다
-        let pinned = null;
-        let current = null;
-        const spy = () => {
-          const rest =
-            document.documentElement.scrollHeight - scrollY - innerHeight;
-          const line = Math.max(innerHeight * 0.3, innerHeight - rest);
-          let cur = pinned;
-          if (!cur) {
-            for (const s of sections) {
-              if (s.getBoundingClientRect().top <= line) cur = s;
-            }
-          }
-          if (cur === current) return;
-          current = cur;
-          for (const a of links.values()) a.removeAttribute("aria-current");
-          if (!cur) return;
-          const a = links.get(cur.id);
-          a.setAttribute("aria-current", "true");
-          nav.scrollLeft = a.offsetLeft - nav.offsetLeft - 16;
-        };
-        document.addEventListener("click", (e) => {
-          const a = e.target.closest('a[href^="#"]');
-          if (!a) return;
-          const id = a.getAttribute("href").slice(1);
-          pinned = sections.find((s) => s.id === id) ?? null;
-          spy();
-        });
-        // 사용자가 직접 움직이면 다시 기준선으로 고른다
-        const unpin = () => {
-          pinned = null;
-        };
-        for (const type of ["wheel", "keydown", "pointerdown"]) {
-          addEventListener(type, unpin, { passive: true });
-        }
-        // 브라우저의 뒤로 · 앞으로 가기는 이동 전 스크롤 위치로 돌아간다
-        addEventListener("hashchange", () => {
-          if (location.hash.slice(1) === pinned?.id) return;
-          unpin();
-          spy();
-        });
-        addEventListener("scroll", spy, { passive: true });
-        addEventListener("resize", spy);
-        spy();
       })();
     </script>
+    <script src="../common/section-nav.js"></script>
     <script>
       // 실측 결과 results.json(diffusers/bench.py 의 schema 1)을 읽어 측정 환경,
       // 속도와 메모리 표, 같은 프롬프트의 결과 이미지(images/)를 그린다

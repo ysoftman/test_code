@@ -43,10 +43,10 @@ cp ../../diffusers/bench/results/results.json results.json
 
 ## 수치 출처
 
-- 저장소 생성일, 파일 크기, 라이선스, 게이트 여부: Hugging Face Hub API (2026-12-16 조회)
+- 저장소 생성일, 파일 크기, 라이선스, 게이트 여부: Hugging Face Hub API (2026-12-16 조회, Fibo 2.0 과 Ideogram 4.0 은 2026-12-22 조회)
 - 파라미터 수: 로그인 없이 읽을 수 있는 저장소의 safetensors 헤더를 range 요청으로 읽어 합산. 게이트 저장소는 파일 크기를 그대로 사용
 - 가중치 크기: 파라미터 수 × 2바이트 (bfloat16), 십진 GB
-- 품질 Elo: <https://artificialanalysis.ai/image/leaderboard/text-to-image> (2026-12-16 조회). 투표가 쌓이면 바뀌므로 실측 때 다시 조회한다
+- 품질 Elo: <https://artificialanalysis.ai/image/leaderboard/text-to-image> (2026-12-16 조회, Fibo 2.0 과 Ideogram 4.0 은 2026-12-22 조회). 투표가 쌓이면 바뀌므로 실측 때 다시 조회한다
 - 실측: `diffusers/bench.py` (이 맥에서 직접 측정)
 
 ## 로컬에서 보기

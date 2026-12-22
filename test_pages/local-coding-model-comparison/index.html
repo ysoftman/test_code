@@ -117,6 +117,7 @@
       /* navbar 가 두 줄로 접히는 폭에서도 제목이 가려지지 않게 실제 높이(--nav-h)를 쓴다 */
       section[id],
       .block[id],
+      #task-mem,
       th[id] {
         scroll-margin-top: calc(var(--nav-h) + 19px);
       }
@@ -696,6 +697,7 @@
       @media (max-width: 767px) {
         section[id],
         .block[id],
+        #task-mem,
         th[id] {
           scroll-margin-top: calc(var(--nav-h) + 12px);
         }
@@ -792,6 +794,45 @@
           font-size: 11.5px;
           color: var(--muted);
         }
+        /* 기준선과 견준 Gemma 4 표도 모델마다 한 묶음으로 쌓는다 */
+        #vs-table,
+        #vs-table tbody,
+        #vs-table tr,
+        #vs-table th,
+        #vs-table td.lv {
+          display: block;
+          min-width: 0;
+        }
+        #vs-table thead {
+          display: none;
+        }
+        #vs-table tr {
+          padding: 14px 12px;
+          border-bottom: 1px solid var(--line);
+        }
+        #vs-table tr:last-child {
+          border-bottom: 0;
+        }
+        #vs-table tbody th,
+        #vs-table td.lv {
+          position: static;
+          padding: 0;
+          border-bottom: 0;
+          background: none;
+          box-shadow: none;
+        }
+        #vs-table .rowname {
+          width: auto;
+        }
+        #vs-table td.lv {
+          margin-top: 10px;
+        }
+        #vs-table td.lv::before {
+          content: attr(data-label);
+          display: block;
+          font-size: 11.5px;
+          color: var(--muted);
+        }
         .terms tbody th {
           white-space: normal;
           width: auto;
@@ -850,7 +891,7 @@
       <header>
         <div class="eyebrow">
           로컬 코딩 모델 실측<span data-live>
-            · <span id="eyebrow-date"></span
+            · 집계 <span id="eyebrow-date"></span
           ></span>
         </div>
         <h1>Local Coding Model Comparison</h1>
@@ -922,7 +963,8 @@
             빠짐없이 통과한 과제 수입니다. 과제당 시간은 과제 하나의 답을 쓰는
             데 걸린 시간의 중앙값입니다. 생성 속도는 짧은 프롬프트로 잰
             <a class="term" href="#g-tps">tok/s</a>, 최대 메모리는 속도 측정
-            동안 모델이 쓴 메모리의 최댓값입니다.
+            동안 모델이 쓴 메모리의 최댓값입니다. 과제를 이어 풀 때는 이보다 더
+            쓴 모델이 있습니다(<a href="#task-mem">과제 중 메모리</a>).
           </p>
         </div>
         <div class="block base-only" data-live id="vs-base" hidden>
@@ -951,7 +993,12 @@
             하나짜리 과제를 첫 답 한 번으로 채점한 결과입니다. 여러 파일을 읽고
             고치는 에이전트 작업, 대화로 답을 고쳐 가며 쓰는 경우, 긴 문맥을
             주는 경우는 재지 않았으므로 그런 일에서의 수준은 이 표로 알 수
-            없습니다. 맡길 수 있는 일은 이 측정의 결과에서 읽은 판단입니다.
+            없습니다. 맡길 수 있는 일은 이 측정의 결과에서 읽은 판단입니다. 로컬
+            모델은 <a class="term" href="#g-think">생각 모드</a>를 끄고 쟀지만
+            기준선은 답하면서 생각 토큰을 썼습니다. 기준선이 통과하지 못한
+            과제는 C++ 공통 과제(<code>cpp-common-grid-path</code>) 하나이고,
+            macOS의 clang에 없는 헤더(<code>bits/stdc++.h</code>)를 써서 빌드에
+            실패한 경우입니다.
           </p>
         </div>
       </section>
@@ -1046,7 +1093,7 @@
           <p class="note">
             라이선스는 Ollama가 모델에 함께 넣은 라이선스 본문(<code
               >ollama show --license</code
-            >)과 Hugging Face 모델 카드의 표기를 확인해 적었습니다. 측정
+            >)과 Hugging Face 모델 카드의 표기를 확인해 적었습니다. 집계
             시점<span id="license-date"></span> 기준이므로, 모델을 쓰기 전에
             링크한 원문을 직접 확인하세요.
           </p>
@@ -1062,6 +1109,12 @@
             <li>
               <strong>Qwen4 35B-A3B</strong> (<code>qwen4:35b-a3b</code>, 37GB):
               가장 새 Qwen이지만 같은 이유로 뺐습니다.
+            </li>
+            <li>
+              <strong>Qwen3.6 35B-A3B</strong> (<a
+                href="https://ollama.com/library/qwen3.6"
+                ><code>qwen3.6:35b</code></a
+              >, 23GB): 받지 않았고 재지 않았습니다.
             </li>
             <li>
               <strong>Gemma 4 31B</strong> (<code>gemma4:31b</code>, 약 20GB):
@@ -1093,7 +1146,7 @@
         <div class="block">
           <h3>재지 않은 다른 계열 후보</h3>
           <p>
-            이 페이지는 이 머신에 이미 있던 계열(Qwen, Gemma)의 최신 버전만
+            이 페이지는 이 머신에 이미 있던 계열(Qwen, Gemma)의 모델만
             비교합니다. 아래는 같은 체급에서 자주 언급되는 다른 후보이고, 받거나
             재지 않았습니다.
           </p>
@@ -1107,10 +1160,6 @@
             <li>
               <a href="https://ollama.com/library/gpt-oss">gpt-oss 20B</a>
               (<code>gpt-oss:20b</code>, 14GB)
-            </li>
-            <li>
-              <a href="https://ollama.com/library/qwen3.6">Qwen3.6 35B-A3B</a>
-              (<code>qwen3.6:35b</code>, 23GB)
             </li>
           </ul>
           <p class="note">두 목록의 크기는 Ollama 태그 페이지의 표기입니다.</p>
@@ -1187,6 +1236,7 @@
             메모리에 잡혀 값이 파일 크기보다 작게 나올 수 있고, 그 밖의 모델은
             파일 크기보다 크게 나올 수 있습니다.<span id="mem-sources"></span>
           </p>
+          <p class="note" id="task-mem" hidden></p>
         </div>
         <div class="block" data-live>
           <h3>속도 전체 수치</h3>
@@ -1668,11 +1718,11 @@
               나온 항목은 <span id="speed-lower-list"></span> 원인은 가려내지
               못했습니다.
             </li>
-            <li id="swap-note" data-model="qwen36-27b-coding-ollama" hidden>
-              <span id="swap-name"></span>은 메모리를
-              <span id="swap-mem"></span> 써서 측정 중
-              <a class="term" href="#g-swap">스왑</a> 사용량이 4GB에서 10GB로
-              늘었습니다(과제별 기록 기준).
+            <li id="swap-note" hidden>
+              과제를 이어 푸는 동안 맥 전체의
+              <a class="term" href="#g-swap">스왑</a> 사용량이 늘어난 모델이
+              있습니다. <span id="swap-list"></span> 과제를 시작할 때마다 읽은
+              값의 처음과 최댓값입니다.
             </li>
             <li id="allfail-note" hidden>
               <span id="allfail-list"></span>는 측정한 로컬 모델
@@ -1739,17 +1789,20 @@
               씁니다.
             </li>
             <li>
-              이 머신 한 대의 값입니다. 메모리가 더 작은 맥에서는 큰 모델이
-              스왑을 일으켜 훨씬 느려지고, 칩이 다르면 속도도 달라집니다.
+              이 머신 한 대의 값입니다. 메모리가 더 작은 맥에서는 재지
+              않았습니다. 그런 맥에서는 큰 모델이 스왑을 일으켜 훨씬 느려질 수
+              있고, 칩이 다르면 속도도 달라집니다.
             </li>
             <li>
               <a class="term" href="#g-think">생각 모드</a>를 켠 상태도 6개 모델
-              × 5과제로 시범 삼아 쟀지만, 30건 가운데 24건이 답을 끝내기 전에
-              중단돼 비교에 넣지 않았습니다. 이 페이지의 모든 결과는 생각 모드를
-              끈 상태입니다.
+              × 5과제로 시범 삼아 쟀지만, 30건 가운데 26건이 답을 끝내지 못해
+              비교에 넣지 않았습니다. 24건은 당시 과제마다 둔 60~90초 제한에
+              걸려 중단됐고, 2건은 최대 생성 토큰에서 잘렸습니다. 제한 시간을
+              늘려 다시 재지는 않았습니다. 이 페이지의 로컬 모델 결과는 모두
+              생각 모드를 끈 상태입니다.
             </li>
             <li>
-              로컬 모델과 실행 도구는 빠르게 바뀝니다. 측정일 이후에 나온 버전은
+              로컬 모델과 실행 도구는 빠르게 바뀝니다. 측정한 뒤에 나온 버전은
               결과가 다를 수 있습니다.
             </li>
           </ul>
@@ -1912,13 +1965,14 @@
               <tr>
                 <th scope="row" id="g-mem">최대 메모리</th>
                 <td>
-                  측정하는 동안 모델 실행에 쓴 메모리의 최댓값입니다. 이 값에
-                  에디터, 브라우저 같은 다른 프로그램의 메모리를 더한 것이 장착
-                  메모리 안에 들어와야 합니다. 런타임마다 재는 방법이 달라
-                  mlx-lm과 Ollama의 값을 그대로 맞비교하기는 어렵습니다. GGUF
-                  모델은 가중치 파일을 디스크에서 매핑해 읽힌 부분만 메모리에
-                  잡히므로 파일 크기보다 작게 나올 수 있고, 그 밖의 모델은 파일
-                  크기보다 크게 나올 수 있습니다.
+                  속도를 재는 동안 모델 실행에 쓴 메모리의 최댓값입니다. 오래
+                  이어서 쓰면 더 늘어날 수 있습니다. 이 값에 에디터, 브라우저
+                  같은 다른 프로그램의 메모리를 더한 것이 장착 메모리 안에
+                  들어와야 합니다. 런타임마다 재는 방법이 달라 mlx-lm과 Ollama의
+                  값을 그대로 맞비교하기는 어렵습니다. GGUF 모델은 가중치 파일을
+                  디스크에서 매핑해 읽힌 부분만 메모리에 잡히므로 파일 크기보다
+                  작게 나올 수 있고, 그 밖의 모델은 파일 크기보다 크게 나올 수
+                  있습니다.
                 </td>
               </tr>
               <tr>
@@ -2146,7 +2200,7 @@ python3 -m http.server 8000</pre>
       </section>
 
       <footer>
-        <span data-live>측정일 <span id="footer-date"></span> · </span>한 대의
+        <span data-live>집계일 <span id="footer-date"></span> · </span>한 대의
         개발용 머신에서 과제마다 한 번씩 잰 값이라 다른 환경에서는 수치가 달라질
         수 있습니다. · Source:
         <a
@@ -2184,84 +2238,9 @@ python3 -m http.server 8000</pre>
             `${Math.round(bar.getBoundingClientRect().height)}px`,
           );
         }).observe(bar);
-
-        // 지금 읽는 절을 navbar 에 표시한다. 기준선(화면 위에서 30%)을 지난 마지막 절이 지금 읽는 절이다.
-        // 페이지 끝이 가까워지면 기준선을 화면 아래쪽으로 내린다. 뒤쪽 절은 끝까지 스크롤해도
-        // 화면 위쪽에 닿지 못해, 기준선이 그대로면 영영 표시되지 않는다.
-        // 숨긴 절이 있으면 보이는 절만 후보로 삼는다
-        const nav = document.querySelector(".section-nav");
-        const links = new Map(
-          [...nav.querySelectorAll("a")].map((a) => [
-            a.getAttribute("href").slice(1),
-            a,
-          ]),
-        );
-        const sections = [...links.keys()].map((id) =>
-          document.getElementById(id),
-        );
-        const shown = (s) => s.getClientRects().length > 0;
-        const byHash = () =>
-          sections.find((s) => s.id === location.hash.slice(1)) ?? null;
-        // 링크로 이동한 절. 짧은 절이나 뒤쪽 절은 이동해도 기준선으로는 고를 수 없으므로,
-        // 사용자가 직접 스크롤하기 전까지는 이동한 절을 그대로 표시한다.
-        // 주소의 #절 로 바로 들어온 경우도 같다(데이터를 그린 뒤 그 절로 다시 맞춘다)
-        let pinned = byHash();
-        let current = null;
-        const spy = () => {
-          const rest =
-            document.documentElement.scrollHeight - scrollY - innerHeight;
-          const line = Math.max(innerHeight * 0.3, innerHeight - rest);
-          let cur = pinned && shown(pinned) ? pinned : null;
-          if (!cur) {
-            for (const s of sections) {
-              if (shown(s) && s.getBoundingClientRect().top <= line) cur = s;
-            }
-          }
-          if (cur === current) return;
-          current = cur;
-          for (const a of links.values()) a.removeAttribute("aria-current");
-          if (!cur) return;
-          const a = links.get(cur.id);
-          a.setAttribute("aria-current", "true");
-          nav.scrollLeft = a.offsetLeft - nav.offsetLeft - 16;
-        };
-        document.addEventListener("click", (e) => {
-          const a = e.target.closest('a[href^="#"]');
-          if (!a) return;
-          const id = a.getAttribute("href").slice(1);
-          pinned = sections.find((s) => s.id === id) ?? null;
-          spy();
-        });
-        // 사용자가 직접 움직이면 다시 기준선으로 고른다
-        const unpin = () => {
-          pinned = null;
-        };
-        for (const type of ["wheel", "keydown", "pointerdown"]) {
-          addEventListener(type, unpin, { passive: true });
-        }
-        // 브라우저의 뒤로 · 앞으로 가기는 이동 전 스크롤 위치로 돌아간다
-        addEventListener("hashchange", () => {
-          if (location.hash.slice(1) === pinned?.id) return;
-          unpin();
-          spy();
-        });
-        // 스크롤과 크기 변화에는 한 프레임에 한 번만 계산한다
-        let queued = false;
-        const schedule = () => {
-          if (queued) return;
-          queued = true;
-          requestAnimationFrame(() => {
-            queued = false;
-            spy();
-          });
-        };
-        addEventListener("scroll", schedule, { passive: true });
-        addEventListener("resize", schedule);
-        // results.json 을 그리거나 절이 숨고 나타나 본문 높이가 바뀌면 다시 고른다
-        new ResizeObserver(schedule).observe(document.querySelector("main"));
-        spy();
       })();
     </script>
+    <script src="../common/section-nav.js"></script>
     <script>
       // 추천 순위와 결론 문단. 측정이 끝난 뒤 사람이 정한 내용이고, 문장 속 수치는 results.json 에서 읽는다.
       // RANKING 은 순위마다 한 묶음이다. keys 는 results.json 의 models[].key 이고, 여럿이면 같은 순위로 묶여
@@ -2281,6 +2260,16 @@ python3 -m http.server 8000</pre>
         "qwen25-coder-7b-mlx",
         "qwen35-9b-mlx",
       ];
+      // 과제 25개를 이어 푸는 동안의 최대 메모리(GB)와 스왑 사용량(GB, 첫 과제를 시작할 때와 최댓값).
+      // results.json 에 없는 과제별 기록(coding-model-bench/raw/<key>/<과제>/meta.json)에서 옮겨 적었다.
+      // 속도 측정 때보다 메모리를 더 쓴 모델만 있고, swap 은 뚜렷하게 늘어난 모델에만 적는다
+      const TASK_MEM = {
+        "gemma4-26b-ollama": { peak: 25.86, swap: [4.1, 7.7] },
+        "qwen36-27b-coding-ollama": { peak: 29.57, swap: [4.4, 10.1] },
+        "gemma4-12b-ollama": { peak: 25.76, swap: [2.8, 10.8] },
+        "gemma4-e4b-ollama": { peak: 12.59 },
+        "qwen35-9b-ollama": { peak: 14.43 },
+      };
       const RANKING = [
         {
           keys: [TOP],
@@ -2319,27 +2308,25 @@ python3 -m http.server 8000</pre>
           },
         },
         {
-          keys: [MID],
-          label: "메모리 16GB급이라면",
+          keys: [HEAVY],
+          label: "같은 27B급이면 2위가 나음",
           why: (v) => {
-            const more = CODER.every((key) => v.passed(MID) > v.passed(key));
-            return `최대 메모리 ${fmt1(v.mem(MID))}GB로 체크 통과율 ${fmtPct(v.check(MID))}, 통과한 과제 ${v.passed(MID)}개입니다${more ? `(통과한 과제 수는 ${v.name(CODER[0])}보다 많습니다)` : ""}. 과제 풀이 중 생성 속도가 약 ${Math.round(v.tps(MID))} tok/s로 느린 편이라 과제 하나에 ${v.sec(MID)}가 걸립니다(중앙값). Rust는 ${fmtPct(v.lang(MID, "rust"))}로 거의 풀지 못했습니다.`;
+            const slower = v.wall(HEAVY) > v.wall(ACCURATE);
+            return `${v.name(ACCURATE)}와 같은 27B급인데 체크 통과율이 낮고(${fmtPct(v.check(HEAVY))} 대 ${fmtPct(v.check(ACCURATE))}), 과제당 중앙값도 ${v.sec(HEAVY)}로 ${slower ? "더 깁니다" : "비슷합니다"}(${v.sec(ACCURATE)}). ${v.runtime(HEAVY)}에서 메모리를 ${fmt1(v.mem(HEAVY))}GB(과제를 이어 풀 때는 최대 ${fmt1(v.taskMem(HEAVY))}GB) 써서 ${v.ram()} 머신에서 여유가 거의 없습니다.`;
           },
         },
         {
-          keys: [HEAVY],
-          label: "권하지 않음",
-          why: (v) => {
-            const slower = v.wall(HEAVY) > v.wall(ACCURATE);
-            return `${v.name(ACCURATE)}와 같은 27B급인데 체크 통과율이 낮고(${fmtPct(v.check(HEAVY))} 대 ${fmtPct(v.check(ACCURATE))}), 과제당 중앙값도 ${v.sec(HEAVY)}로 ${slower ? "더 깁니다" : "비슷합니다"}(${v.sec(ACCURATE)}). ${v.runtime(HEAVY)}에서 메모리를 ${fmt1(v.mem(HEAVY))}GB 써서 ${v.ram()} 머신에서 여유가 거의 없습니다.`;
-          },
+          keys: [MID],
+          label: "파일이 작은 대신 정확도가 낮음",
+          why: (v) =>
+            `파일이 ${fmt1(v.size(MID))}GB로 ${v.name(TOP)}(${fmt1(v.size(TOP))}GB)보다 작지만 체크 통과율은 ${fmtPct(v.check(MID))}, 통과한 과제는 ${v.passed(MID)}개입니다. 최대 메모리는 속도 측정에서 ${fmt1(v.mem(MID))}GB였고 과제를 이어 풀 때는 ${fmt1(v.taskMem(MID))}GB까지 늘었습니다. 메모리가 16GB인 맥에서는 재지 않아, 거기서 쓸 만한지는 이 결과로 알 수 없습니다. 과제 풀이 중 생성 속도가 약 ${Math.round(v.tps(MID))} tok/s로 느린 편이라 과제 하나에 ${v.sec(MID)}가 걸립니다(중앙값). Rust는 ${fmtPct(v.lang(MID, "rust"))}로 거의 풀지 못했습니다.`,
         },
         {
           keys: SMALL,
           label: "이 난이도에는 권하지 않음",
           why: (v) => {
             const light = SMALL.filter((key) => v.backend(key) === "mlx");
-            return `체크 통과율이 ${v.span(SMALL.map(v.check))}%입니다. 이 가운데 ${v.name(SMALL_TOP)}가 가장 높지만 ${v.runtime(SMALL_TOP)}에서 ${fmt1(v.mem(SMALL_TOP))}GB를 써서 ${v.name(MID)}(${fmt1(v.mem(MID))}GB)와 메모리 차이가 약 ${Math.round(v.mem(MID) - v.mem(SMALL_TOP))}GB뿐이라, 그 메모리면 ${v.name(MID)}를 쓰는 편이 낫습니다. ${Math.ceil(Math.max(...light.map(v.mem)))}GB 안쪽으로 돌려야 하면 mlx-lm의 ${light.length}개 모델뿐이고 체크 통과율은 ${v.span(light.map(v.check))}%입니다.`;
+            return `체크 통과율이 ${v.span(SMALL.map(v.check))}%입니다. 이 가운데 ${v.name(SMALL_TOP)}가 가장 높지만 ${v.name(MID)}(${fmtPct(v.check(MID))})에 크게 못 미칩니다. ${Math.ceil(Math.max(...light.map(v.mem)))}GB 안쪽으로 돌려야 하면 mlx-lm의 ${light.length}개 모델뿐이고 체크 통과율은 ${v.span(light.map(v.check))}%입니다.`;
           },
         },
       ];
@@ -2357,8 +2344,7 @@ python3 -m http.server 8000</pre>
               : `통과한 과제는 ${v.passed(TOP)}개 대 ${v.passed(ACCURATE)}개이고`;
           return `${rate}, ${passed}, 과제당 시간은 ${v.share(ACCURATE, TOP)}입니다.`;
         },
-        (v) =>
-          `빠른 초안이 필요하면 ${v.name(CODER[0])}, 메모리가 16GB급이면 ${v.name(MID)}를 고르면 됩니다.`,
+        (v) => `빠른 초안이 필요하면 ${v.name(CODER[0])}를 고르면 됩니다.`,
         (v) =>
           `과제 하나에 ${fmtDur(v.wall(ACCURATE))}씩 기다려도 괜찮다면 ${v.name(ACCURATE)}도 좋습니다.`,
         (v) => {
@@ -2374,9 +2360,11 @@ python3 -m http.server 8000</pre>
                   : "메모리 여유가 없어";
           return `${v.name(HEAVY)}(${v.runtime(HEAVY)})는 ${v.name(ACCURATE)}보다 ${why} 권하지 않습니다.`;
         },
+        (v) =>
+          `메모리가 16GB인 맥에서는 재지 않아 추천을 정하지 않았습니다. ${v.name(MID)}는 속도 측정에서 ${fmt1(v.mem(MID))}GB를 썼지만 과제를 이어 풀 때는 ${fmt1(v.taskMem(MID))}GB까지 늘었습니다.`,
         () => "9B 이하 소형 모델은 이 페이지의 과제를 대부분 풀지 못했습니다.",
         (v) =>
-          `참고 기준선으로 같은 과제를 풀게 한 ${v.base.name()}는 체크 통과율 ${fmtPct(v.base.check())}, 과제당 중앙값 ${fmtDur(v.base.wall())}로 로컬 모델과 아직 차이가 큽니다.`,
+          `참고 기준선으로 같은 과제를 풀게 한 ${v.base.name()}는 체크 통과율 ${fmtPct(v.base.check())}, 통과한 과제 ${v.base.passed()}개로 로컬 모델과 아직 차이가 큽니다.`,
         (v) =>
           `언어별로는 Python과 JavaScript가 쉽고 Rust가 가장 어려웠습니다. Rust의 체크 통과율은 가장 높은 로컬 모델도 ${fmtPct(v.bestLang("rust"))}입니다.`,
       ];
@@ -2421,7 +2409,7 @@ python3 -m http.server 8000</pre>
               return `통과한 체크는 기준선의 ${v.part(v.checks(MID), v.checks(BASE))}, 통과한 과제는 ${v.part(v.passed(MID), v.passed(BASE))}입니다(${v.passed(MID)}개 대 ${v.passed(BASE)}개). 빌드에 실패한 답이 ${v.tasks(MID) - v.built(MID)}개이고${none.length ? `, ${none.map((l) => LANGS[l]).join("와 ")}는 체크를 모두 통과한 과제가 하나도 없습니다` : ""}.`;
             },
             use: (v) =>
-              `짧은 함수, 코드 뼈대, ${v.langsAbove(MID, 55)}의 간단한 알고리즘 초안처럼 답을 모두 읽고 고칠 수 있는 일. 최대 메모리가 ${fmt1(v.mem(MID))}GB로 ${v.name(TOP)}(${fmt1(v.mem(TOP))}GB)를 올리기 어려운 맥에서의 대안입니다.`,
+              `짧은 함수, 코드 뼈대, ${v.langsAbove(MID, 55)}의 간단한 알고리즘 초안처럼 답을 모두 읽고 고칠 수 있는 일. 파일은 ${fmt1(v.size(MID))}GB로 ${v.name(TOP)}(${fmt1(v.size(TOP))}GB)보다 작지만, 메모리가 더 작은 맥에서 잘 도는지는 재지 않았습니다.`,
             avoid: (v) =>
               `Go와 Rust(체크 ${fmtPct(v.lang(MID, "go"))} · ${fmtPct(v.lang(MID, "rust"))}), 파일 하나를 통째로 맡겨 그대로 쓰는 일(빌드 성공 ${v.built(MID)}/${v.tasks(MID)}개).`,
           },
@@ -2784,7 +2772,7 @@ python3 -m http.server 8000</pre>
           s.append(el("b", null, String(value)));
           meta.append(s);
         };
-        add("측정 일시", date);
+        add("집계 일시", date);
         add(
           "머신",
           [P.env.machine, isNum(P.env.ram_gb) ? `${P.env.ram_gb} GB` : null]
@@ -2892,6 +2880,9 @@ python3 -m http.server 8000</pre>
           wall: (key) => need(of(key).summary?.median_wall_s),
           tps: (key) => need(of(key).summary?.median_gen_tps),
           mem: (key) => need(of(key).speed?.peak_mem_gb),
+          // 과제를 이어 푸는 동안의 최대 메모리(TASK_MEM)와 모델 파일 크기
+          taskMem: (key) => need(TASK_MEM[of(key).key]?.peak),
+          size: (key) => need(of(key).size_gb),
           ttftLong: (key) => need(of(key).speed?.long?.ttft_s),
           sec: (key) => `${Math.round(v.wall(key))}초`,
           times: (slow, fast) => Math.round(v.wall(slow) / v.wall(fast)),
@@ -3051,7 +3042,7 @@ python3 -m http.server 8000</pre>
         const share = taskShare(P);
         caution.append(
           glue(
-            `모델마다 과제를 한 번씩만 풀었고 Ollama로 잰 항목은 다시 재면 답이 달라질 수 있습니다.${share ? ` 그래서 과제 하나 분량(체크 ${share.count}, 약 ${share.pct})보다 작은 차이는 순위로 읽지 않습니다.` : ""} 모든 결과는 생각 모드를 끈 상태로 잰 값입니다.`,
+            `모델마다 과제를 한 번씩만 풀었고 Ollama로 잰 항목은 다시 재면 답이 달라질 수 있습니다.${share ? ` 그래서 과제 하나 분량(체크 ${share.count}, 약 ${share.pct})보다 작은 차이는 순위로 읽지 않습니다.` : ""} 로컬 모델은 모두 생각 모드를 끈 상태로 쟀습니다.`,
           ),
         );
       }
@@ -3696,7 +3687,7 @@ python3 -m http.server 8000</pre>
           return e;
         };
         const table = byId("grid");
-        table.style.minWidth = `${230 + models.length * 104}px`;
+        table.style.minWidth = `${230 + models.length * 96}px`;
         const cols = el("colgroup");
         for (let i = 0; i <= models.length; i++) cols.append(el("col"));
         table.prepend(cols);
@@ -4017,7 +4008,7 @@ python3 -m http.server 8000</pre>
           box.append(item);
         };
         const machine = byId("env-machine");
-        add(machine, "측정 일시", fmtDate(P.generatedAt));
+        add(machine, "집계 일시", fmtDate(P.generatedAt));
         add(machine, "머신", P.env.machine);
         if (isNum(P.env.ram_gb)) add(machine, "메모리", `${P.env.ram_gb} GB`);
         add(machine, "OS", P.env.os);
@@ -4149,13 +4140,19 @@ python3 -m http.server 8000</pre>
           const level = sentence(row.level, v);
           if (!m || !level) continue;
           const tr = document.createElement("tr");
-          const head = el("td", "lv");
+          // 좁은 화면에서는 머리행 대신 칸마다 이름(data-label)을 적는다
+          const cell = (label, text) => {
+            const td = el("td", "lv", text);
+            td.dataset.label = label;
+            return td;
+          };
+          const head = cell("기준선과 견준 수준");
           head.append(el("strong", null, row.label), el("span", null, level));
           tr.append(
             th(modelName(m), null, "row"),
             head,
-            el("td", "lv", sentence(row.use, v) || "—"),
-            el("td", "lv", sentence(row.avoid, v) || "—"),
+            cell("맡길 수 있는 일", sentence(row.use, v) || "—"),
+            cell("맡기지 않을 일", sentence(row.avoid, v) || "—"),
           );
           body.append(tr);
         }
@@ -4260,15 +4257,29 @@ python3 -m http.server 8000</pre>
             `${lower.length}개입니다(${list}).${one ? ` 모두 ${kinds[0]} 항목입니다.` : ""}`;
         }
 
-        // 스왑이 늘어난 모델: 이름과 메모리는 데이터에서 읽는다 (스왑 수치는 results.json 에 없는 과제별 기록이다)
-        const swap = byId("swap-note");
-        const heavy = P.models.find((m) => m.key === swap.dataset.model);
-        swap.hidden = !isNum(heavy?.speed?.peak_mem_gb);
-        if (!swap.hidden) {
-          byId("swap-name").textContent =
-            `${modelLabel(heavy)}(${backendName(heavy)})`;
-          byId("swap-mem").textContent = `${fmt1(heavy.speed.peak_mem_gb)}GB`;
+        // 과제를 이어 풀 때 메모리를 더 쓴 모델과 스왑이 늘어난 모델 (TASK_MEM)
+        const grown = P.models.filter(
+          (m) => TASK_MEM[m.key] && isNum(m.speed?.peak_mem_gb),
+        );
+        const taskMem = byId("task-mem");
+        taskMem.hidden = !grown.length;
+        if (grown.length) {
+          const list = grown
+            .map(
+              (m) =>
+                `${modelLabel(m)} ${fmt1(m.speed.peak_mem_gb)} → ${fmt1(TASK_MEM[m.key].peak)}GB`,
+            )
+            .join(", ");
+          taskMem.textContent = `막대의 최대 메모리는 답을 256토큰씩 쓰는 속도 측정 때의 값입니다. 과제 ${fmtInt(P.tasks.length)}개를 이어 풀 때는 Ollama 모델 ${grown.length}개가 메모리를 더 썼습니다(${list}). 파일 크기가 다른 Gemma 4 26B와 12B가 비슷한 값까지 늘어, 쌓인 캐시가 섞였을 수 있지만 원인은 확인하지 않았습니다. 메모리가 더 작은 맥에서 얼마나 쓰는지도 재지 않았습니다.`;
         }
+        const swapped = grown.filter((m) => TASK_MEM[m.key].swap);
+        byId("swap-note").hidden = !swapped.length;
+        byId("swap-list").textContent = `${swapped
+          .map((m) => {
+            const [from, to] = TASK_MEM[m.key].swap;
+            return `${modelLabel(m)}(${backendName(m)}) ${fmt1(from)} → ${fmt1(to)}GB`;
+          })
+          .join(", ")}입니다.`;
 
         // 다시 잰 모델: 이름과 과제별 생성 속도의 범위는 데이터에서 읽는다 (다시 잰 수치는 results.json 에 없는 재측정 기록이다)
         const rerun = byId("rerun-note");
@@ -4426,10 +4437,6 @@ python3 -m http.server 8000</pre>
         ).observe(byId("scatter"));
         fit();
         addEventListener("resize", () => requestAnimationFrame(fit));
-        // 데이터를 그리면서 본문이 길어지므로, 주소에 절 위치(#quality 등)가 있으면 그 자리로 다시 맞춘다
-        const target = location.hash ? byId(location.hash.slice(1)) : null;
-        if (target?.getClientRects().length)
-          target.scrollIntoView({ behavior: "instant" });
       }
 
       function fail(message) {

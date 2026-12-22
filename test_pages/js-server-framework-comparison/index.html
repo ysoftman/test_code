@@ -583,10 +583,12 @@
       <section id="matrix">
         <h2><small>01 · 한눈에</small>Overview</h2>
         <p>
-          버전은 npm <code>latest</code> 태그의 최신 안정 버전입니다. Fastify 6,
-          Hono 5, Elysia 2는 아직 pre-release 단계라 표의 내용은 현재 안정
-          메이저를 기준으로 합니다. 좁은 화면에서는 표를 가로로 스크롤할 수
-          있고, 열 머리의 이름을 누르면 해당 프레임워크 카드로 이동합니다.
+          버전은 2026-11-20의 npm <code>latest</code> 태그 기준 최신 안정
+          버전입니다. Hono는 2026-12-08에 5.0이 정식 출시되어 지금 설치하면
+          5.x(2026-12-22 확인: 5.0.4)가 들어오지만, 이 페이지의 Hono 내용과
+          실측은 4.13.19 기준입니다. Fastify 6과 Elysia 2는 아직 pre-release
+          단계입니다. 좁은 화면에서는 표를 가로로 스크롤할 수 있고, 열 머리의
+          이름을 누르면 해당 프레임워크 카드로 이동합니다.
         </p>
         <div
           class="scroll matrix-wrap"
@@ -636,7 +638,7 @@
                 <td>
                   <div class="mv">
                     <span><span class="num">4.13.19</span></span
-                    ><small>2026-11-16</small>
+                    ><small>2026-11-16 · 실측 버전</small>
                   </div>
                 </td>
                 <td>
@@ -672,7 +674,11 @@
                 </td>
                 <td>
                   <div class="mv">
-                    <span>5.0.0-rc.1</span><small>npm <code>next</code></small>
+                    <span>5.0.4</span
+                    ><small
+                      >5.0.0은 2026-12-08 정식 출시 · npm
+                      <code>latest</code></small
+                    >
                   </div>
                 </td>
                 <td>없음 (확인 범위)</td>
@@ -1009,7 +1015,7 @@
                 <li>미들웨어 모델이 단순해 서드파티 미들웨어 호환성이 높음</li>
                 <li>
                   4.x → 5.x 마이그레이션 가이드와 보안 패치 지속 (5.2.0에서
-                  CVE-2024-51999 수정)
+                  body-parser를 2.2.1로 올려 CVE-2025-13466 대응)
                 </li>
               </ul>
             </div>
@@ -1148,7 +1154,7 @@
             </div>
             <dl class="stats">
               <div>
-                <dt>최신 안정 버전</dt>
+                <dt>버전 (실측 기준)</dt>
                 <dd>4.13.19</dd>
               </div>
               <div>
@@ -1165,7 +1171,8 @@
               </div>
             </dl>
             <p class="fw-sub">
-              릴리스 2026-11-16 · 차기 5.0.0-rc.1 (pre-release)
+              릴리스 2026-11-16 · 현재 최신은 5.0.4 (5.0.0은 2026-12-08 출시,
+              2026-12-22 확인)
             </p>
             <div class="fw-block">
               <h4>핵심 특징</h4>
@@ -1211,9 +1218,10 @@
                   2026-11-14: Hono 74,163, Fastify 78,696 req/s)
                 </li>
                 <li>
-                  5.0이 RC 단계이고 breaking change 예고: ESM only, 런타임
-                  어댑터를 <code>@hono/*</code> 패키지로 분리,
-                  <code>onError</code> 시그니처 변경 등
+                  4.x에서 5.0으로 올릴 때 breaking change가 있음: ESM
+                  only(Node.js 22.12 이상), 런타임 어댑터를
+                  <code>@hono/*</code> 패키지로 분리, <code>Error</code>가 아닌
+                  throw 값도 <code>onError</code>로 전달 등
                 </li>
                 <li>
                   검증은 validator 미들웨어에 Zod 등 외부 라이브러리를 연동하는
@@ -1538,8 +1546,9 @@
             </li>
             <li>
               서버마다 같은 8개 라우트를 등록하고, 응답 본문과 상태 코드가
-              기대값과 같은지 확인한 뒤, 시나리오마다 2초 워밍업 후 본 측정을
-              했습니다.
+              기대값과 같은지 확인한 뒤, 시나리오마다 2초 워밍업 후 본 측정을 한
+              번씩 했습니다. 반복해서 잰 값이 아니므로 몇 % 차이는 순위로 읽지
+              마세요.
             </li>
             <li>
               조합은 하나씩 차례로 실행했고 <code>NODE_ENV=production</code>으로
@@ -1548,6 +1557,7 @@
             <li>
               Fastify는 응답 스키마 없이, Koa는 <code>@koa/router</code>와 함께,
               Node.js의 Hono는 <code>@hono/node-server</code>로 측정했습니다.
+              Hono는 4.13.19로 쟀고 5.x는 재지 않았습니다.
             </li>
             <li>
               <code>node:http</code>와 <code>Bun.serve</code>는 프레임워크 없이
@@ -1578,8 +1588,8 @@
             </p>
             <p class="note">
               행은 런타임별로 묶었고, 각 묶음에서 기준선 다음에 첫 시나리오
-              처리량이 큰 순서로 놓았습니다. 행에 마우스를 올리거나 포커스하면
-              p99 지연도 함께 보입니다.
+              처리량이 큰 순서로 놓았습니다. p99 지연은 아래 “지연과 메모리”
+              표에 있습니다.
             </p>
             <figure class="chart">
               <div class="legend" role="group" aria-label="범례">
@@ -1858,9 +1868,10 @@
           </li>
         </ul>
         <p class="note">
-          Fastify 6, Hono 5, Elysia 2가 pre-release 단계이고 Hono 5와 Elysia 2는
-          breaking change를 예고했습니다. 새로 도입한다면 각 마이그레이션
-          가이드를 함께 확인하세요.
+          Hono 5는 2026-12-08에 정식 출시됐고 Fastify 6과 Elysia 2는 아직
+          pre-release 단계입니다(2026-12-22 확인). Hono 5와 Elysia 2에는
+          breaking change가 있으니 새로 도입한다면 각 마이그레이션 가이드를 함께
+          확인하세요.
         </p>
       </section>
       <section id="refs">
@@ -2077,67 +2088,9 @@
             localStorage.setItem("theme", next);
           } catch {}
         });
-
-        // 지금 읽는 절을 navbar 에 표시한다. 기준선(화면 위에서 30%)을 지난 마지막 절이 지금 읽는 절이다.
-        // 페이지 끝이 가까워지면 기준선을 화면 아래쪽으로 내린다. 뒤쪽 절은 끝까지 스크롤해도
-        // 화면 위쪽에 닿지 못해, 기준선이 그대로면 영영 표시되지 않는다
-        const nav = document.querySelector(".section-nav");
-        const links = new Map(
-          [...nav.querySelectorAll("a")].map((a) => [
-            a.getAttribute("href").slice(1),
-            a,
-          ]),
-        );
-        const sections = [...links.keys()].map((id) =>
-          document.getElementById(id),
-        );
-        // 링크로 이동한 절. 짧은 절이나 뒤쪽 절은 이동해도 기준선으로는 고를 수 없으므로,
-        // 사용자가 직접 스크롤하기 전까지는 이동한 절을 그대로 표시한다
-        let pinned = null;
-        let current = null;
-        const spy = () => {
-          const rest =
-            document.documentElement.scrollHeight - scrollY - innerHeight;
-          const line = Math.max(innerHeight * 0.3, innerHeight - rest);
-          let cur = pinned;
-          if (!cur) {
-            for (const s of sections) {
-              if (s.getBoundingClientRect().top <= line) cur = s;
-            }
-          }
-          if (cur === current) return;
-          current = cur;
-          for (const a of links.values()) a.removeAttribute("aria-current");
-          if (!cur) return;
-          const a = links.get(cur.id);
-          a.setAttribute("aria-current", "true");
-          nav.scrollLeft = a.offsetLeft - nav.offsetLeft - 16;
-        };
-        document.addEventListener("click", (e) => {
-          const a = e.target.closest('a[href^="#"]');
-          if (!a) return;
-          const id = a.getAttribute("href").slice(1);
-          pinned = sections.find((s) => s.id === id) ?? null;
-          spy();
-        });
-        // 사용자가 직접 움직이면 다시 기준선으로 고른다
-        const unpin = () => {
-          pinned = null;
-        };
-        for (const type of ["wheel", "keydown", "pointerdown"]) {
-          addEventListener(type, unpin, { passive: true });
-        }
-        // 브라우저의 뒤로 · 앞으로 가기는 이동 전 스크롤 위치로 돌아간다
-        addEventListener("hashchange", () => {
-          if (location.hash.slice(1) === pinned?.id) return;
-          unpin();
-          spy();
-        });
-        addEventListener("scroll", spy, { passive: true });
-        addEventListener("resize", spy);
-        spy();
       })();
     </script>
+    <script src="../common/section-nav.js"></script>
     <script>
       const RUNTIMES = { node: "Node.js", bun: "Bun" };
       const BASELINES = new Set(["node:http", "Bun.serve"]);
