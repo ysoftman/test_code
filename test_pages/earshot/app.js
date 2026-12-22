@@ -41,17 +41,39 @@ const load = (base) => {
             if (ext === exts.at(-1)) throw e; // webm 디코드에 실패하면 mp3 로 한 번 더
           }
         }
-      })(),
+      })().catch((e) => {
+        buffers.delete(base); // 실패를 남겨 두지 않는다: 다시 누르면 다시 받는다
+        throw e;
+      }),
     );
   return buffers.get(base);
 };
 
-// 한 번에 하나만 (테이크 · 대안 · 사운드보드). 미니 앱의 소리는 겹쳐도 된다 (exclusive: false)
+const playError = $("#play-error");
+const showError = (e) => {
+  console.warn("earshot:", e);
+  playError.textContent =
+    "소리를 불러오지 못했다. 연결을 확인하고 다시 누르면 다시 받는다.";
+  playError.hidden = false;
+};
+
+// 한 번에 하나만 (테이크 · 대안 · 사운드보드 · 필름). 미니 앱의 소리는 겹쳐도 된다 (exclusive: false)
 let solo = null;
+let lastAsk = 0; // 누를 때마다 하나씩 는다: 받는 동안 다른 소리를 눌렀으면 늦게 온 쪽은 틀지 않는다
 const play = async (base, { el, at, exclusive = true, onTick } = {}) => {
   const c = audio();
-  const buf = await load(base);
-  if (exclusive && solo) solo.stop();
+  const ask = exclusive ? ++lastAsk : 0;
+  const stale = () => exclusive && ask !== lastAsk;
+  let buf;
+  try {
+    buf = await load(base);
+  } catch (e) {
+    if (!stale()) showError(e);
+    return;
+  }
+  if (stale()) return;
+  playError.hidden = true;
+  if (exclusive) solo?.stop();
   const src = c.createBufferSource();
   src.buffer = buf;
   src.connect(out);
@@ -59,15 +81,22 @@ const play = async (base, { el, at, exclusive = true, onTick } = {}) => {
     dur = at ? at[1] / 1000 : buf.duration;
   src.start(0, offset, dur);
   const t0 = c.currentTime;
+  let raf = 0;
+  // 멈추는 즉시 표시를 지운다. ended 는 늦게 와서, 같은 버튼을 다시 눌렀을 때 새 표시까지 지울 수 있다
+  const finish = () => {
+    src.onended = null;
+    cancelAnimationFrame(raf);
+    onTick?.(0);
+    el?.classList.remove("playing");
+    if (solo === handle) solo = null;
+  };
   const handle = {
     stop() {
-      try {
-        src.stop();
-      } catch {}
+      finish();
+      src.stop();
     },
   };
   el?.classList.add("playing");
-  let raf = 0;
   if (onTick) {
     const step = () => {
       onTick(Math.min(1, (c.currentTime - t0) / dur));
@@ -75,14 +104,8 @@ const play = async (base, { el, at, exclusive = true, onTick } = {}) => {
     };
     raf = requestAnimationFrame(step);
   }
-  src.onended = () => {
-    cancelAnimationFrame(raf);
-    onTick?.(0);
-    el?.classList.remove("playing");
-    if (solo === handle) solo = null;
-  };
+  src.onended = finish;
   if (exclusive) solo = handle;
-  return handle;
 };
 
 // ---------------------------------------------------------------- 파형
@@ -402,9 +425,19 @@ class TrackFilm {
 
   async play() {
     const c = audio(); // 클릭 안에서 오디오를 켠다
-    await this.ensure();
-    const buf = await load(this.info.file);
-    this.stop();
+    const ask = ++lastAsk;
+    let buf;
+    try {
+      await this.ensure();
+      buf = await load(this.info.file);
+    } catch (e) {
+      if (ask === lastAsk) showError(e);
+      return;
+    }
+    if (ask !== lastAsk) return;
+    playError.hidden = true;
+    solo?.stop(); // 다른 필름이나 테이크가 나오고 있으면 멈춘다
+    solo = this;
     const { fps, frames } = this.info;
     const from = this.cur >= frames - 1 ? 0 : this.cur;
     const src = c.createBufferSource();
@@ -415,8 +448,7 @@ class TrackFilm {
     this.src = src;
     src.onended = () => {
       if (this.src !== src) return;
-      this.src = null;
-      this.sync();
+      this.stop();
     };
     this.sync();
     // 오디오 출력 장치가 없는 환경에서는 AudioContext 시계가 멈춰 있다. 0.4초가 지나도 그대로면 화면 시계로 넘긴다
@@ -438,6 +470,7 @@ class TrackFilm {
   stop() {
     const s = this.src;
     this.src = null;
+    if (solo === this) solo = null;
     if (s)
       try {
         s.stop();

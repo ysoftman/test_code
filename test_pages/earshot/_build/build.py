@@ -192,6 +192,16 @@ def clean_summary(text, tmp):
     return text.replace(tmp + os.sep, "")
 
 
+def also_ids(r):
+    """「also」 후보. 고른 것이 추측이면 earshot 이 요약 줄에 r["also"] 와 다른 후보를 적으므로 그 줄을 따른다"""
+    m = re.search(
+        r"^also \(the pick is a guess: .*?\): (.*)\. Name one with",
+        r["summary"],
+        re.MULTILINE,
+    )
+    return [a.split(" (")[0] for a in m[1].split(", ")] if m else r["also"]
+
+
 def requests(tmp):
     out = os.path.join(DEMO, "sounds", "req")
     os.makedirs(out, exist_ok=True)
@@ -218,7 +228,7 @@ def requests(tmp):
                 }
             )
         also = []
-        for alt in r["also"]:
+        for alt in also_ids(r):
             a = make(
                 want, sound=alt, out=os.path.join(tmp, f"{s}--{slug(alt)}.wav"), **kw
             )

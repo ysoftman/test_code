@@ -134,9 +134,20 @@
         font-size: 11.5px;
         min-width: 0;
       }
-      .take:hover,
-      .take.playing {
+      .take:hover {
         border-color: var(--link);
+      }
+      /* 재생 중: 테두리는 회색으로 두고 음영과 글자색으로 표시한다 */
+      .take.playing,
+      .pad.playing,
+      .also button.playing {
+        background: var(--code-bg);
+        border-color: var(--axis);
+      }
+      .take.playing span,
+      .pad.playing b,
+      .also button.playing {
+        color: var(--link);
       }
       .take canvas {
         width: 100%;
@@ -161,8 +172,7 @@
         padding: 2px 10px;
         cursor: pointer;
       }
-      .also button:hover,
-      .also button.playing {
+      .also button:hover {
         border-color: var(--link);
         border-style: solid;
       }
@@ -179,6 +189,24 @@
         font: 11.5px/1.55 var(--f-mono);
         white-space: pre-wrap;
         overflow-wrap: anywhere;
+      }
+
+      /* 소리를 받지 못했을 때의 안내 */
+      #play-error {
+        position: fixed;
+        left: 50%;
+        bottom: 16px;
+        z-index: 20;
+        transform: translateX(-50%);
+        width: max-content;
+        max-width: calc(100vw - 32px);
+        padding: 10px 14px;
+        border: 1px solid var(--axis);
+        border-radius: 8px;
+        background: var(--surface);
+        color: var(--con);
+        font-size: 14px;
+        box-shadow: var(--shadow);
       }
 
       /* 02 미니 앱 + 사운드보드 */
@@ -223,6 +251,11 @@
         display: inline-flex;
         align-items: center;
         gap: 10px;
+        padding: 0;
+        background: none;
+        border: 0;
+        color: inherit;
+        font: inherit;
         font-size: 14px;
         cursor: pointer;
       }
@@ -285,8 +318,8 @@
       .chat p.me {
         justify-self: end;
         background: var(--link);
-        border-color: var(--link);
-        color: #fff;
+        border-color: transparent;
+        color: var(--bg);
       }
       .drawer {
         overflow: hidden;
@@ -350,8 +383,7 @@
         color: var(--muted);
         overflow-wrap: anywhere;
       }
-      .pad:hover,
-      .pad.playing {
+      .pad:hover {
         border-color: var(--link);
       }
 
@@ -781,6 +813,7 @@ earshot make "a car crash" -o crash.wav</pre>
         >)
       </footer>
     </main>
+    <p id="play-error" role="alert" hidden></p>
     <script>
       (() => {
         const root = document.documentElement;
