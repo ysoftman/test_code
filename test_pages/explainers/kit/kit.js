@@ -466,6 +466,27 @@ export function mixColor(a, b, u) {
 	return rgbaString({ r: ch("r"), g: ch("g"), b: ch("b"), a: alpha });
 }
 
+// WCAG 상대 휘도 (0..1). 불투명한 색만 받는다
+function luminance(color) {
+	const { r, g, b } = parseColor(color);
+	const [R, G, B] = [r, g, b].map((v) => {
+		const c = v / 255;
+		return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+	});
+	return 0.2126 * R + 0.7152 * G + 0.0722 * B;
+}
+
+// 두 글자색 가운데 바탕색과 WCAG 대비가 큰 쪽. 값에 따라 밝기가 바뀌는 칸의 글자색을 고를 때 쓴다.
+// 칸마다 부르지 말고 createStage 때 밝기 단계별로 한 번 계산해 둔다
+export function inkFor(fill, a, b) {
+	const L = luminance(fill);
+	const contrast = (ink) => {
+		const l = luminance(ink);
+		return (Math.max(l, L) + 0.05) / (Math.min(l, L) + 0.05);
+	};
+	return contrast(a) >= contrast(b) ? a : b;
+}
+
 // ───────────────────────── glow 세기 ─────────────────────────
 
 function glowParams(size, k) {

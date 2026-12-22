@@ -16,6 +16,7 @@ import {
 	drawHalo,
 	ease,
 	flash,
+	inkFor,
 	lerp,
 	loadFonts,
 	mixColor,
@@ -504,7 +505,13 @@ export function createStage(mountEl) {
 		const i = Math.round(level(v, scale) * RAMP);
 		return v >= 0 ? POS[i] : NEG[i];
 	};
-	const inkOf = (v, scale) => (level(v, scale) > 0.55 ? C.bg : C.fg);
+	// 칸 안의 숫자는 칸 색과 대비가 큰 쪽 글자색으로 쓴다 (CNN 편과 같은 규칙)
+	const POS_INK = POS.map((fill) => inkFor(fill, C.fg, C.bg));
+	const NEG_INK = NEG.map((fill) => inkFor(fill, C.fg, C.bg));
+	const inkOf = (v, scale) => {
+		const i = Math.round(level(v, scale) * RAMP);
+		return v >= 0 ? POS_INK[i] : NEG_INK[i];
+	};
 	// 가중치(0..1) 칸. 작은 값도 보이게 지수를 낮춘다
 	const weightFill = (w, query) => {
 		const i = Math.round(clamp(w, 0, 1) ** 0.6 * RAMP);

@@ -447,7 +447,8 @@ body {
 }
 
 /* ---------- 좁은 화면 ---------- */
-/* 스테이지가 폭을 다 쓰고 컨트롤이 그 아래로 온다. 작게 보이면 전체 화면으로 키운다 */
+/* 스테이지가 폭을 다 쓰고 컨트롤이 그 아래로 온다. 작게 보이면 전체 화면으로 키운다
+   (세로로 든 폰은 player.js 가 전체 화면에서 가로로 돌린다) */
 @media (max-width: 720px) {
   .xp:not(:fullscreen) {
     --xp-pad: 12px;
@@ -462,6 +463,14 @@ body {
   }
   .xp:not(:fullscreen) .xp-frame {
     width: 100%;
+  }
+  /* 전체 화면에서는 스테이지가 화면 양끝까지 닿는다. 여백은 상단 줄과 컨트롤에만 둔다 */
+  .xp:fullscreen {
+    --xp-pad: 0px;
+    --xp-top-h: 44px;
+  }
+  .xp:fullscreen :is(.xp-top, .xp-controls) {
+    padding-inline: 12px;
   }
   /* 1행: 재생 · 처음 · 스크럽 · 소리, 2행: 시간 … 속도 · 반복 · 전체 화면. ::before 가 줄을 끊는다.
      소리 토글은 글자가 있어 2행에 두면 390px 폭에서 3행으로 넘친다 */
@@ -497,6 +506,49 @@ body {
     grid-auto-columns: minmax(132px, 1fr);
     overflow-x: auto;
     scrollbar-width: none;
+  }
+}
+
+/* ---------- 낮은 화면 (가로로 든 폰) ---------- */
+/* 높이가 모자라 스테이지가 작아지므로 상단 줄을 줄이고, 단계 칩은 스크롤하면 보이는 아래로 내린다.
+   스테이지가 좁아도 컨트롤 한 줄이 들어가게 컨트롤은 화면 폭을 다 쓴다.
+   폭 720px 이하는 위 규칙의 스테이지가 더 크므로 그대로 둔다 */
+@media (max-height: 500px) and (min-width: 720.02px) {
+  .xp:not(:fullscreen) {
+    --xp-pad: 12px;
+    /* 상단 줄 32 + 컨트롤 한 줄(위 여백 8 + 34 + 아래 여백 8) 을 뺀 높이가 스테이지 자리다 */
+    grid-template-rows: 32px calc(100vh - 82px) auto;
+    grid-template-rows: 32px calc(100dvh - 82px) auto;
+    height: auto;
+    padding-bottom: 12px;
+  }
+  .xp:not(:fullscreen) :is(.xp-top, .xp-controls) {
+    width: 100%;
+  }
+  .xp:not(:fullscreen) .xp-controls {
+    gap: 8px;
+    padding-top: 8px;
+  }
+}
+/* 낮은 전체 화면: 스테이지와 컨트롤 한 줄만 둔다. 단계는 슬라이더의 눈금으로 옮긴다 */
+@media (max-height: 500px) {
+  .xp:fullscreen {
+    --xp-pad: 0px;
+    grid-template-rows: minmax(0, 1fr) auto;
+    padding-bottom: 6px;
+  }
+  .xp:fullscreen :is(.xp-top, .xp-steps-nav) {
+    display: none;
+  }
+  .xp:fullscreen .xp-controls {
+    width: 100%;
+    padding: 6px 12px 0;
+  }
+  .xp:fullscreen .xp-bar {
+    flex-wrap: nowrap;
+  }
+  .xp:fullscreen .xp-bar::before {
+    display: none;
   }
 }
 @media (max-width: 720px), (hover: none) {

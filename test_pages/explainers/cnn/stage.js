@@ -15,6 +15,7 @@ import {
 	drawHalo,
 	ease,
 	flash,
+	inkFor,
 	lerp,
 	loadFonts,
 	mixColor,
@@ -406,7 +407,10 @@ export function createStage(mountEl) {
 	const fillOf = (level) => (level >= 0 ? GRAY[level] : NEGS[-level]);
 	// 값의 부호로 고르는 글자색: 음수는 blue, 0 은 흐리게
 	const signInk = (x) => (x < 0 ? NEG : x === 0 ? C.faint : C.fg);
-	const inkOn = (level) => (Math.abs(level) >= 150 ? C.bg : C.fg);
+	// 칸 안의 숫자는 칸 색과 대비가 큰 쪽 글자색으로 쓴다
+	const GRAY_INK = GRAY.map((fill) => inkFor(fill, C.fg, C.bg));
+	const NEG_INK = NEGS.map((fill) => inkFor(fill, C.fg, C.bg));
+	const inkOn = (level) => (level >= 0 ? GRAY_INK[level] : NEG_INK[-level]);
 
 	// ── 계산 ──
 	const model = buildModel();

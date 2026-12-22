@@ -1,12 +1,16 @@
 /*
  * Node Memory 편의 화면 내용과 시각표.
  *
- * 같은 k8s 노드의 메모리 사용률이 Grafana 대시보드(kubectl top 과 같은 기준)와 노드 알람에서 다르게 보이는 이유를 다룬다.
+ * 같은 k8s 노드의 메모리 사용률이 Grafana 대시보드(kubectl top pod 와 같은 기준)와 노드 알람에서 다르게 보이는 이유를 다룬다.
  *
  * 값의 출처:
  * - 대시보드 식: container_memory_working_set_bytes{container!=""} 의 노드별 합 / kube_node_status_allocatable{resource="memory"}.
  *   working set 은 cAdvisor 가 cgroup 의 메모리 사용량에서 inactive_file 을 뺀 값이다 (cAdvisor container/libcontainer).
- *   kubectl top 도 같은 working set 을 쓴다.
+ *   kubectl top pod 도 같은 컨테이너 working set 을 쓴다.
+ * - 노드 working set: kubectl top node 는 kubelet 의 node_memory_working_set_bytes 를 쓴다 (metrics-server
+ *   pkg/scraper/client/resource/decode.go). 노드 전체의 사용량에서 inactive_file 만 뺀 값이라 컨테이너 밖도 센다.
+ *   kubelet eviction 의 memory.available 은 capacity − 노드 working set 이고, active_file 은 회수할 수 없는 것으로
+ *   친다 (kubernetes.io "Node-pressure Eviction"). 그래서 MemAvailable 이 넉넉해도 eviction 이 먼저 날 수 있다.
  * - OOM 이 나는 때: cgroup v2 의 memory.max 는 사용량(memory.current)이 한도에 닿고 회수로 줄지 않을 때 OOM 을 낸다
  *   (Documentation/admin-guide/cgroup-v2.rst). active 파일 캐시도 inactive 로 내린 뒤 회수된다. working set ≤ 사용량 ≤ limit
  *   이므로 working set 은 OOM 기준이 아니라, limit 에 가까우면 위험하다는 신호다.
@@ -72,7 +76,7 @@ export const fmtPct = (p) => `${p.toFixed(1)}%`;
 // 줄은 36칸(container_memory_working_set_bytes 줄) 안에서 끊었다. meminfo 값은 worker A 의 예시다
 
 export const CODE = [
-	"# 대시보드 (kubectl top 기준)",
+	"# 대시보드 (kubectl top pod 기준)",
 	"sum by (node) (",
 	"  container_memory_working_set_bytes",
 	'    {container!=""})',
@@ -250,7 +254,7 @@ export const RECAP_CARDS = [
 		kind: "alarm",
 		title: "노드 알람 · 노드 사용률 스크립트",
 		items: [
-			["볼 때", "노드가 메모리에 쫓기나"],
+			["볼 때", "커널 기준 노드 여유"],
 			["식", "1 − MemAvailable / MemTotal"],
 			["세는 것", "anon + 컨테이너 밖"],
 			["파일 캐시", "쓸 수 있는 메모리로 본다"],
@@ -258,7 +262,7 @@ export const RECAP_CARDS = [
 	},
 	{
 		kind: "dash",
-		title: "대시보드 · kubectl top",
+		title: "대시보드 · kubectl top pod",
 		items: [
 			["볼 때", "pod 사용량 · limit 근접"],
 			["식", "working set / allocatable"],
@@ -268,6 +272,13 @@ export const RECAP_CARDS = [
 	},
 ];
 export const RECAP_NOTES = [
+	{
+		name: "노드 working set 은 또 다르다",
+		lines: [
+			"노드 전체 사용량 − inactive file · kubectl top node 와 kubelet eviction 이 쓴다",
+			"active 캐시를 사용량으로 세므로 MemAvailable 이 넉넉해도 eviction 이 먼저 날 수 있다",
+		],
+	},
 	{
 		name: "RSS 라는 이름",
 		lines: [
@@ -286,7 +297,7 @@ export const RECAP_NOTES = [
 
 // ───────── 시각표 ─────────
 
-export const DURATION = 107.5;
+export const DURATION = 114.5;
 
 export const STEPS = [
 	{
@@ -335,7 +346,7 @@ export const STEPS = [
 		title: "무엇을 볼까",
 		start: 92,
 		end: DURATION,
-		poster: 107,
+		poster: 114,
 	},
 ];
 export const S = Object.fromEntries(STEPS.map((s) => [s.id, s.start]));
@@ -393,7 +404,7 @@ export const TL = {
 	caseNote: 76.8,
 	// 06
 	recapIn: 92.3,
-	recapHot: [92.6, 97.3, 102.2],
+	recapHot: [92.6, 97.3, 104.3, 109.2], // 노드 알람 · 노드 working set · 대시보드 · RSS 와 CPU
 };
 
 // 자막. 다음 자막이 시작할 때까지 보인다.
@@ -493,16 +504,21 @@ export const CAPTIONS = [
 	[
 		92,
 		97,
-		"노드가 메모리에 쫓기는지는 노드 알람과 같은 <em>MemAvailable</em> 식으로 본다.",
+		"커널 기준으로 노드에 여유가 있는지는 노드 알람과 같은 <em>MemAvailable</em> 식으로 본다.",
 	],
 	[
 		97,
-		102,
+		104,
+		'kubelet 은 노드 working set 으로 eviction 을 정한다. active 캐시도 세서 여유를 <em class="yellow">더 적게</em> 본다.',
+	],
+	[
+		104,
+		109,
 		'회수해도 줄지 않는 사용량이 limit 에 닿으면 <em class="red">OOM</em> 이 난다. working set 이 limit 에 가까우면 위험 신호다.',
 	],
 	[
 		// end 를 duration 뒤로 두어 끝 화면(t = duration)에도 마지막 자막이 남게 한다
-		102,
+		109,
 		DURATION + 1,
 		'ps 의 RSS(Resident Set Size) 는 mmap 한 파일까지 센다. 같은 RSS 라도 지표마다 범위가 <em class="yellow">다르다</em>.',
 	],

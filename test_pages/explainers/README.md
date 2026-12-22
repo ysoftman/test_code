@@ -87,7 +87,7 @@ uv pip install --python ~/venvs/earshot/bin/python \
 - PyPI 의 `earshot` 은 다른 프로젝트라 GitHub 커밋으로 설치한다. 기본 설치(numpy · scipy · numba · soundfile · soxr)만 쓴다.
 - ffmpeg(libopus · libmp3lame)가 PATH 에 있어야 한다.
 - 같은 earshot 커밋이면 같은 인자가 같은 샘플을 만든다. 인코딩도 bitexact 라 다시 만들어도 파일 바이트가 같다. earshot 이 표와 다른 디자인을 고르면 `build.py` 가 멈춘다.
-- `--picks-only` 는 earshot 없이 `_sfx/cand/` 의 후보를 복사만 한다.
+- `--picks-only` 는 소리를 다시 만들지 않고 `_sfx/cand/` 의 후보를 복사만 한다. `build.py` 가 시작할 때 earshot 을 불러오므로 이때도 위 설치는 필요하다.
 
 ### 라이선스
 

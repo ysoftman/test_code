@@ -202,8 +202,9 @@ export function createStage(mountEl) {
 		[TL.diffOn, [LINE.wsMinus, LINE.availCache]],
 		[S.nodes, null],
 		[TL.recapHot[0], LINE.alarm],
-		[TL.recapHot[1], LINE.dash],
-		[TL.recapHot[2], null],
+		[TL.recapHot[1], LINE.wsDef], // 노드 working set 도 사용량에서 inactive file 만 뺀다
+		[TL.recapHot[2], LINE.dash],
+		[TL.recapHot[3], null],
 	];
 	const codeLineAt = CODE_MARKS.filter(([, l]) => l != null).map(([at]) => at);
 	function highlightAt(t) {

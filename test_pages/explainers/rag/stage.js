@@ -555,7 +555,7 @@ export function createStage(mountEl) {
 	const settled = (at) => at + MO.enter + MO.move;
 	const POSTER = {
 		chunk: settled(TL.splitLog), // 8 chunk 카드가 다 갈라지고 Split 로그와 chunks 8 이 뜬 뒤
-		embed: TL.embedStart + 1.3, // 첫 점이 평면에 자리 잡고 다음 카드가 벡터로 바뀌는 중
+		embed: TL.embedStart + 1.2, // 첫 점이 평면에 자리 잡고 다음 카드가 벡터로 바뀐 직후 (점으로 날아가기 전)
 		search: settled(TL.topk), // top-k 3개가 강조되고 "#4, #3, #5 가 뽑혔다" 자막이 뜬 뒤
 		prompt: ctxLand[1] + 0.1, // chunk 두 개가 context 자리에 들어간 직후
 		// 답이 다 나오고 근거 번호 각주가 들어온 뒤 (답이 main 높이를 채우는 화면)

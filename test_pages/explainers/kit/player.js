@@ -323,6 +323,18 @@ function makeJump(clock, enter) {
 	};
 }
 
+// 세로로 든 폰은 전체 화면이어도 폭이 그대로라 스테이지가 거의 커지지 않는다. 화면을 가로로 돌려 키운다.
+// 방향을 잠글 수 없는 브라우저(데스크톱, iOS)에서는 아무 일도 하지 않고, 잠금은 전체 화면을 끝내면 풀린다
+async function lockLandscape() {
+	if (!matchMedia("(max-width: 720px) and (orientation: portrait)").matches)
+		return;
+	try {
+		await screen.orientation.lock("landscape");
+	} catch {
+		// 돌리지 못해도 전체 화면은 그대로 쓴다
+	}
+}
+
 function createControls({ clock, stage, dom, rootEl, jump }) {
 	const { duration, steps } = stage;
 	const { fps } = STAGE;
@@ -380,7 +392,7 @@ function createControls({ clock, stage, dom, rootEl, jump }) {
 		fullscreen.addEventListener("click", () => {
 			// 브라우저가 전체 화면을 거부해도 재생에는 영향이 없다
 			if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-			else rootEl.requestFullscreen().catch(() => {});
+			else rootEl.requestFullscreen().then(lockLandscape, () => {});
 		});
 		document.addEventListener("fullscreenchange", () => {
 			const on = document.fullscreenElement === rootEl;

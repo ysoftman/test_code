@@ -149,7 +149,7 @@
 }
 
 /* ---------- 06 ---------- */
-/* 정리 카드: 윗선에 제목, 안에 "이름 / 값" 네 쌍을 위아래로 고르게 편다 */
+/* 정리 카드: 윗선에 제목, 안에 "이름 값" 네 줄을 위아래로 고르게 편다 */
 .nmem .nmem-recap {
 	display: flex;
 	flex-direction: column;
@@ -159,6 +159,11 @@
 	font-size: var(--xk-size-body);
 	line-height: var(--nmem-line1);
 	white-space: nowrap;
+}
+.nmem .nmem-item {
+	display: grid;
+	grid-template-columns: 116px 1fr;
+	align-items: baseline;
 }
 
 /* ---------- 글자색 ---------- */

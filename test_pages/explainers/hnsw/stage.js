@@ -465,6 +465,8 @@ export function createStage(mountEl) {
 	const SHRINK_END = SHRINK_AT + 0.9; // 끊긴 link 가 사라지기 시작하는 시각
 	// 새 점이 층에 놓이는 시각 = 그 층에서 첫 link 를 잇는 시각
 	const JOIN = [TL.link0, TL.link1];
+	// 04 에서 마지막 점을 빼고 그 층에 다시 넣을 때까지. 화면의 점 수에서 하나를 뺀다
+	const missing = (lc, t) => lc <= NEW_LEVEL && t >= TL.remove && t < JOIN[lc];
 
 	// 위층은 03 에서 본 길이라 빠르게 내려오고, 두 탐색이 갈리는 layer 0 은 천천히 펼친다
 	const tlLow = timeSearch(example.low.events, TL.exLow, {
@@ -1844,7 +1846,13 @@ export function createStage(mountEl) {
 					tilt,
 				);
 				label(`layer ${lc}`, 0, yTop, lc === active ? C.indigo : C.dim);
-				label(`점 ${COUNTS[lc]}개`, GW, yBottom, C.dim, "right");
+				label(
+					`점 ${COUNTS[lc] - (missing(lc, t) ? 1 : 0)}개`,
+					GW,
+					yBottom,
+					C.dim,
+					"right",
+				);
 			}
 			ctx.globalAlpha = 1;
 		}
@@ -2236,7 +2244,7 @@ export function createStage(mountEl) {
 			}
 		}
 		return [
-			{ label: "vectors", value: String(N) },
+			{ label: "vectors", value: String(N - (missing(0, t) ? 1 : 0)) },
 			{
 				label: "layers",
 				value: t >= TL.rise ? String(LAYERS) : "-",

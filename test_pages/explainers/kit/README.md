@@ -6,7 +6,7 @@ explainers 에 새 편을 만드는 사람을 위한 규칙이다. 배포에서�
 
 - `<편>/index.html`: `quicksort/index.html` 을 복사해 제목과 description 만 바꾼다. `../kit/theme.css` · `../kit/player.css` · `./stage.css` 를 링크하고 `mountPlayer(document.getElementById("player"), import("./stage.js"), { title })` 를 부른다.
 - `<편>/stage.js`: `createStage(mountEl)` 을 export 한다. 길어지면 `data.js` 같은 하위 모듈로 나눈다.
-- `<편>/stage.css`: selector 를 전부 편 class 아래로 스코프한다. `createStage` 가 `mountEl.classList.add(...)` 로 붙인다 (`.cnn` · `.bp` · `.bpe` · `.tf` · `.rag` · `.inv` · `.hnsw` · `.qs` · `.bloom` · `.bpt` · `.lsm` · `.ch` · `.kraft` · `.krep` · `.tls` · `.gogc` · `.ebpf` · `.ctr` · `.k8s`).
+- `<편>/stage.css`: selector 를 전부 편 class 아래로 스코프한다. `createStage` 가 `mountEl.classList.add(...)` 로 붙인다 (`.cnn` · `.bp` · `.bpe` · `.tf` · `.rag` · `.inv` · `.hnsw` · `.qs` · `.bloom` · `.bpt` · `.lsm` · `.ch` · `.kraft` · `.krep` · `.tls` · `.gogc` · `.ebpf` · `.ctr` · `.k8s` · `.nmem`).
 - 다 만들면 `explainers/index.html` 목록(주제 흐름 순서)에 한 줄 더한다. 루트 `test_pages/index.html` 카드는 "… 등" 문구라 고치지 않아도 된다.
 
 ## createStage 계약
@@ -52,6 +52,7 @@ explainers 에 새 편을 만드는 사람을 위한 규칙이다. 배포에서�
 - `withGlow(ctx, color, size, k, draw)`: canvas 에서 `draw()` 안에서 그린 것만 빛나게 한다.
 - `drawHalo(ctx, color, size, k, shape, { layers, grow })`: canvas 도형(rect · circle · line) 바깥으로만 번지는 빛. 작은 점 · 얇은 선은 layers 대신 grow(px)로 빛 원천을 키운다. 편마다 glow 도구를 따로 만들지 않는다.
 - `parseColor` · `alphaColor(color, alpha)` · `mixColor(a, b, u)`: CSS 색(#hex, rgb(), color-mix 등)을 읽고, 불투명도를 곱하고, 섞는다. 편마다 색 도구를 따로 두지 않는다.
+- `inkFor(fill, a, b)`: 두 글자색 가운데 칸 색 `fill` 과 WCAG 대비가 큰 쪽을 고른다. 값에 따라 밝기가 바뀌는 숫자 칸에 쓰고, 밝기 단계별로 미리 계산해 둔다 (cnn · transformer).
 - `boxStyle(kind, emph, { hot, base, fill })` · `putBox(el, kind, emph, opts)` · `drawBox(ctx, rect, kind, emph, opts)`: 요소 상자의 테두리 색 · 배경색 (아래 "박스"). `putBox` 는 DOM 요소에 쓰고, `drawBox` 는 canvas 에 같은 모양을 그린다. 편마다 상자 색 계산을 따로 만들지 않는다.
 - `readingStretch(captions, duration)` → `[{ from, to, add }]`: 자막 읽기 시간 규칙(아래 "자막")에 모자란 자막 구간과 모자란 초. captions 는 `setCaption` 에 넘기는 `[{ start, end, html }]` 그대로다. duration 을 주면 마지막 자막의 노출이 duration 에서 끝난다고 본다 (end 가 duration 뒤인 편이 있다). 글자 수는 `captionChars(html)` (태그 · 공백 제외, 엔티티는 한 글자)로 센다.
 - `stretchTime(stage, stretches)`: createStage 가 돌려줄 값을 감싸 `[from, to]` 구간을 `to − from + add` 초 동안 고르게 천천히 재생한다. 편 안의 seek · 자막 · 시각 상수는 원래 시각 그대로 쓰고, 플레이어가 보는 `duration` · `steps`(start · end · poster) · `cues` 만 늘인 시각으로 옮긴다. 구간이 겹치면 오류를 낸다. 화면 틀 상태 줄의 진행률(%)은 편 안의 원래 시각 기준이라 늘인 구간에서 플레이어 진행 막대와 조금 다를 수 있다.
