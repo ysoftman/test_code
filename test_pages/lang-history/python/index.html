@@ -53,8 +53,8 @@
           서드파티 툴이 어느 언어보다 많이 난립했고, 2024 년 이후 Rust 로
           재작성된 <strong>uv · ruff</strong> 로 수렴했습니다. 마지막까지 갈라져
           있던 타입 체커 · 에디터 자리도 2026-12 1.0 안정판을 낸
-          <strong>ty</strong> (현재 1.4) 가 pyright 의 뒤를 잇는 차세대로
-          나섰어요. 네 언어 중 가장 극적인 사례예요.
+          <strong>ty</strong> 가 pyright 의 뒤를 잇는 차세대로 나섰어요. 네 언어
+          중 가장 극적인 사례예요.
         </p>
         <p class="note">
           버전별 굵직한 변화(문법 · 표준 라이브러리 · 툴체인 · 런타임)와,
@@ -80,7 +80,7 @@
             <b>4</b>
             <span
               >2026 · uv · ruff · ty · pytest (넷 중 셋이 Astral 의 Rust 툴 —
-              타입 체커도 ty 1.4 로)</span
+              타입 체커도 ty 로)</span
             >
           </div>
           <div class="stat">
@@ -232,7 +232,7 @@
                 <span class="tag tool">tool</span
                 ><span
                   >새 대화형 REPL (PyPy 유래 · 멀티라인 편집 · 색상 트레이스백)
-                  · 에러 메시지에 변수 이름 제안</span
+                  · 에러 메시지에 키워드 인자 이름 제안</span
                 >
               </li>
               <li>
@@ -738,6 +738,8 @@
                 class="bar common"
                 style="--lane: 2; grid-column: 13 / 17"
                 popovertarget="py-pip"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche end"
@@ -757,6 +759,8 @@
                 class="bar niche"
                 style="--lane: 3; grid-column: 10 / 17"
                 popovertarget="py-pipenv-poetry"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar common"
@@ -769,6 +773,8 @@
                 class="bar niche"
                 style="--lane: 4; grid-column: 13 / 17"
                 popovertarget="py-pip"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche"
@@ -781,16 +787,22 @@
                 class="bar common"
                 style="--lane: 5; grid-column: 4 / 9"
                 popovertarget="py-venv-pip"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar dominant"
                 style="--lane: 5; grid-column: 9 / 14"
                 popovertarget="py-venv-pip"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar common"
                 style="--lane: 5; grid-column: 14 / 17"
                 popovertarget="py-venv-pip"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche"
@@ -803,11 +815,15 @@
                 class="bar common"
                 style="--lane: 6; grid-column: 6 / 12"
                 popovertarget="py-pip"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche"
                 style="--lane: 6; grid-column: 12 / 17"
                 popovertarget="py-pip"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <span class="bar common" style="--lane: 7; grid-column: 1 / 17"
                 ><span class="name">conda (데이터 과학)</span></span
@@ -823,11 +839,15 @@
                 class="bar common"
                 style="--lane: 8; grid-column: 9 / 14"
                 popovertarget="py-pipenv-poetry"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche"
                 style="--lane: 8; grid-column: 14 / 17"
                 popovertarget="py-pipenv-poetry"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche"
@@ -854,6 +874,8 @@
                 class="bar dominant"
                 style="--lane: 11; grid-column: 14 / 17"
                 popovertarget="py-uv"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
             </div>
           </div>
@@ -882,6 +904,8 @@
                 class="bar niche"
                 style="--lane: 2; grid-column: 13 / 17"
                 popovertarget="py-flake8"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar common"
@@ -894,16 +918,22 @@
                 class="bar dominant"
                 style="--lane: 3; grid-column: 3 / 12"
                 popovertarget="py-flake8"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar common"
                 style="--lane: 3; grid-column: 12 / 14"
                 popovertarget="py-flake8"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche"
                 style="--lane: 3; grid-column: 14 / 17"
                 popovertarget="py-flake8"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche"
@@ -916,11 +946,15 @@
                 class="bar common"
                 style="--lane: 4; grid-column: 5 / 13"
                 popovertarget="py-flake8"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche"
                 style="--lane: 4; grid-column: 13 / 17"
                 popovertarget="py-flake8"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche"
@@ -947,6 +981,8 @@
                 class="bar dominant"
                 style="--lane: 7; grid-column: 12 / 17"
                 popovertarget="py-ruff"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
             </div>
           </div>
@@ -975,6 +1011,8 @@
                 class="bar niche"
                 style="--lane: 2; grid-column: 7 / 17"
                 popovertarget="py-black"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar common"
@@ -987,6 +1025,8 @@
                 class="bar niche"
                 style="--lane: 3; grid-column: 7 / 17"
                 popovertarget="py-black"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar common"
@@ -999,11 +1039,15 @@
                 class="bar dominant"
                 style="--lane: 4; grid-column: 8 / 13"
                 popovertarget="py-black"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar common"
                 style="--lane: 4; grid-column: 13 / 17"
                 popovertarget="py-black"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar common"
@@ -1016,15 +1060,15 @@
                 class="bar dominant"
                 style="--lane: 5; grid-column: 13 / 17"
                 popovertarget="py-ruff-format"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
             </div>
           </div>
         </div>
 
         <div class="chart">
-          <h3>
-            타입 체커 — mypy 독주 → pyright → ty (Rust · 1.4) 로 세대 교체
-          </h3>
+          <h3>타입 체커 — mypy 독주 → pyright → ty (Rust) 로 세대 교체</h3>
           <div class="lanes-wrap">
             <div class="lanes" style="grid-template-rows: 0 repeat(5, 32px)">
               <span class="yr" style="grid-column: 1">2012</span
@@ -1046,11 +1090,15 @@
                 class="bar dominant"
                 style="--lane: 2; grid-column: 5 / 14"
                 popovertarget="py-mypy"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar common"
                 style="--lane: 2; grid-column: 14 / 17"
                 popovertarget="py-mypy"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche end"
@@ -1084,18 +1132,22 @@
                 class="bar common"
                 style="--lane: 5; grid-column: 10 / 17"
                 popovertarget="py-typecheckers"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche"
                 style="--lane: 6; grid-column: 14 / 15"
                 popovertarget="py-typecheckers"
               >
-                <span class="name">ty 1.4 (Astral · Rust)</span>
+                <span class="name">ty (Astral · Rust)</span>
               </button>
               <button
                 class="bar common"
                 style="--lane: 6; grid-column: 15 / 17"
                 popovertarget="py-typecheckers"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
             </div>
           </div>
@@ -1141,6 +1193,8 @@
                 class="bar dominant"
                 style="--lane: 4; grid-column: 5 / 17"
                 popovertarget="py-pytest"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
             </div>
           </div>
@@ -1169,11 +1223,15 @@
                 class="bar common"
                 style="--lane: 2; grid-column: 8 / 10"
                 popovertarget="py-pyproject"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar dominant"
                 style="--lane: 2; grid-column: 10 / 17"
                 popovertarget="py-pyproject"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar dominant"
@@ -1186,6 +1244,8 @@
                 class="bar common"
                 style="--lane: 3; grid-column: 8 / 17"
                 popovertarget="py-setuptools"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar common"
@@ -1198,6 +1258,8 @@
                 class="bar niche end"
                 style="--lane: 4; grid-column: 10 / 12"
                 popovertarget="py-312-distutils"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche"
@@ -1210,6 +1272,8 @@
                 class="bar common"
                 style="--lane: 4; grid-column: 15 / 17"
                 popovertarget="py-pyproject"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche"
@@ -1236,6 +1300,8 @@
                 class="bar common"
                 style="--lane: 7; grid-column: 12 / 17"
                 popovertarget="py-pyproject"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
             </div>
           </div>
@@ -1264,11 +1330,15 @@
                 class="bar dominant"
                 style="--lane: 2; grid-column: 5 / 14"
                 popovertarget="py-pyenv"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar common"
                 style="--lane: 2; grid-column: 14 / 17"
                 popovertarget="py-pyenv"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <span class="bar common" style="--lane: 3; grid-column: 1 / 17"
                 ><span class="name">conda</span></span
@@ -1291,6 +1361,8 @@
                 class="bar dominant"
                 style="--lane: 5; grid-column: 15 / 17"
                 popovertarget="py-uv-python"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
             </div>
           </div>
@@ -1319,6 +1391,8 @@
                 class="bar common"
                 style="--lane: 2; grid-column: 9 / 17"
                 popovertarget="py-editor"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <span class="bar niche" style="--lane: 3; grid-column: 1 / 17"
                 ><span class="name">rope (리팩토링, 2006→)</span></span
@@ -1348,6 +1422,8 @@
                 class="bar dominant"
                 style="--lane: 5; grid-column: 10 / 17"
                 popovertarget="py-editor"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche"
@@ -1360,6 +1436,8 @@
                 class="bar common"
                 style="--lane: 6; grid-column: 15 / 17"
                 popovertarget="py-editor"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
             </div>
           </div>
@@ -1837,7 +1915,7 @@
             <h3>
               ty · pyright · pyrefly
               <small
-                >2019 → 2026-12 · ty 1.0 → 1.4 로 Rust 세대가 pyright 를 잇는
+                >2019 → 2026-12 · ty 1.0 으로 Rust 세대가 pyright 를 잇는
                 중</small
               >
             </h3>
@@ -2151,7 +2229,7 @@
           <header>
             <h3>
               jedi → pyls · pylsp → Pylance / pyright → ty
-              <small>2012 → 2026-12 · LSP 로 수렴, ty 1.4 가 차세대</small>
+              <small>2012 → 2026-12 · LSP 로 수렴, ty 가 차세대</small>
             </h3>
             <button class="sheet-close" popovertarget="py-editor">
               닫기 Esc
@@ -2268,10 +2346,10 @@
                 </li>
                 <li>
                   결정적 계기는 언어가 아니라 생태계: 3.6 f-string (2016) · 3.5
-                  async/await 로 "3 에서만 되는 것" 이 생기고, pip · Django 2.0
-                  (2017) · NumPy (2019) 가 2.7 지원을 끊자 1 년 만에 이동 완료.
-                  이후 PEP 602 연 1 회 릴리스 · 점진적 deprecation 정책이 "두
-                  번째 3.0 은 없다" 는 약속이 됨
+                  async/await 로 "3 에서만 되는 것" 이 생기고, Django 2.0 (2017)
+                  · NumPy (2019) 가 2.7 지원을 끊자 1 년 만에 이동 완료. 이후
+                  PEP 602 연 1 회 릴리스 · 점진적 deprecation 정책이 "두 번째
+                  3.0 은 없다" 는 약속이 됨
                 </li>
               </ul>
             </dd>
@@ -2293,7 +2371,7 @@
                 href="https://peps.python.org/pep-0466/"
                 target="_blank"
                 rel="noopener"
-                >PEP 466 (EOL 연장)</a
+                >PEP 466 (보안 백포트)</a
               >
               ·
               <a

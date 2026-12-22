@@ -20,7 +20,7 @@
 - **Tooling**: 카테고리별 툴 교체 차트. CSS grid 막대로, 굵기는 사용량 근사치이고 `dominant` / `common` / `niche` 로 지배적 · 병존 · 소수를, `end` 로 종료를 나타낸다.
 - **상세 시트**: 타임라인 항목이나 막대를 클릭하면 열리는 배경 · 이유 설명. JS 없이 [Popover API](https://developer.mozilla.org/en-US/docs/Web/API/Popover_API)(`popovertarget`)로 띄운다.
 
-항목을 추가할 때는 해당 페이지의 `<li class="release">` 또는 `<button class="bar">` 에 `popovertarget` 을 달고, 같은 id 의 `<aside popover>` 시트를 페이지 하단에 추가하면 된다.
+항목을 추가할 때는 해당 페이지의 `<li class="release">` 또는 `<button class="bar">` 에 `popovertarget` 을 달고, 같은 id 의 `<aside popover>` 시트를 페이지 하단에 추가하면 된다. 같은 도구의 막대가 굵기를 바꿔 이어질 때 이름 없는 구간에는 `tabindex="-1" aria-hidden="true"` 를 붙여, 키보드와 스크린리더가 이름 있는 막대에만 멈추게 한다.
 
 출처는 각 페이지 하단 footer 에 있다. 막대 굵기는 설문 · 다운로드 통계 · GitHub 스타 · 커뮤니티 언급을 바탕으로 한 근사치이며 정확한 점유율이 아니다.
 

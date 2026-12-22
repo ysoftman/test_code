@@ -107,7 +107,8 @@
                       stage 4 확정분 — <code>Temporal</code> ·
                       <code>using</code> (explicit resource management) ·
                       <code>Iterator.zip</code> · iterator chunking / includes /
-                      join · <code>Atomics.pause</code>
+                      join · <code>Atomics.pause</code> · import text · dynamic
+                      code brand checks
                     </button>
                   </li>
                 </ul>
@@ -227,8 +228,8 @@
                     <span class="tag lang">lang</span
                     ><button class="link" popovertarget="js-es2022">
                       top-level <code>await</code> · 클래스 필드 ·
-                      <code>#private</code> · <code>static {}</code> — 7 년
-                      stage 3 끝에 확정
+                      <code>#private</code> · <code>static {}</code> —
+                      <code>class</code> 이후 7 년 만에 에디션 포함
                     </button>
                   </li>
                   <li>
@@ -1158,6 +1159,8 @@
                 class="bar niche end"
                 style="--lane: 3; grid-column: 5 / 7"
                 popovertarget="js-bower"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche"
@@ -1177,11 +1180,15 @@
                 class="bar common"
                 style="--lane: 4; grid-column: 6 / 10"
                 popovertarget="js-yarn"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche"
                 style="--lane: 4; grid-column: 10 / 17"
                 popovertarget="js-yarn"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche"
@@ -1194,6 +1201,8 @@
                 class="bar common"
                 style="--lane: 5; grid-column: 11 / 17"
                 popovertarget="js-pkg"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche"
@@ -1206,6 +1215,8 @@
                 class="bar common"
                 style="--lane: 6; grid-column: 13 / 17"
                 popovertarget="js-pkg"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
             </div>
           </div>
@@ -1234,6 +1245,8 @@
                 class="bar niche"
                 style="--lane: 2; grid-column: 4 / 6"
                 popovertarget="js-grunt-gulp"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche"
@@ -1246,6 +1259,8 @@
                 class="bar common"
                 style="--lane: 2; grid-column: 10 / 17"
                 popovertarget="js-esbuild"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar common"
@@ -1258,6 +1273,8 @@
                 class="bar niche"
                 style="--lane: 3; grid-column: 6 / 9"
                 popovertarget="js-grunt-gulp"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche"
@@ -1277,6 +1294,8 @@
                 class="bar niche"
                 style="--lane: 4; grid-column: 8 / 10"
                 popovertarget="js-grunt-gulp"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche"
@@ -1296,11 +1315,15 @@
                 class="bar dominant"
                 style="--lane: 5; grid-column: 5 / 11"
                 popovertarget="js-webpack-vite"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar common"
                 style="--lane: 5; grid-column: 11 / 17"
                 popovertarget="js-webpack-vite"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar common"
@@ -1313,6 +1336,8 @@
                 class="bar niche"
                 style="--lane: 6; grid-column: 15 / 17"
                 popovertarget="js-rollup"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche"
@@ -1325,11 +1350,15 @@
                 class="bar common"
                 style="--lane: 7; grid-column: 7 / 9"
                 popovertarget="js-parcel"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche"
                 style="--lane: 7; grid-column: 9 / 17"
                 popovertarget="js-parcel"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche"
@@ -1342,11 +1371,15 @@
                 class="bar common"
                 style="--lane: 8; grid-column: 10 / 11"
                 popovertarget="js-webpack-vite"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar dominant"
                 style="--lane: 8; grid-column: 11 / 17"
                 popovertarget="js-webpack-vite"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche"
@@ -1359,6 +1392,8 @@
                 class="bar common"
                 style="--lane: 9; grid-column: 15 / 17"
                 popovertarget="js-rolldown"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
             </div>
           </div>
@@ -1387,6 +1422,8 @@
                 class="bar niche"
                 style="--lane: 2; grid-column: 4 / 6"
                 popovertarget="js-coffee-flow"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche"
@@ -1399,6 +1436,8 @@
                 class="bar common"
                 style="--lane: 2; grid-column: 10 / 17"
                 popovertarget="js-babel-swc"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche"
@@ -1411,11 +1450,15 @@
                 class="bar dominant"
                 style="--lane: 3; grid-column: 4 / 10"
                 popovertarget="js-babel-swc"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar common"
                 style="--lane: 3; grid-column: 10 / 17"
                 popovertarget="js-babel-swc"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche"
@@ -1428,11 +1471,15 @@
                 class="bar common"
                 style="--lane: 4; grid-column: 4 / 6"
                 popovertarget="js-tsgo"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar dominant"
                 style="--lane: 4; grid-column: 6 / 15"
                 popovertarget="js-tsgo"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar dominant"
@@ -1452,11 +1499,15 @@
                 class="bar common"
                 style="--lane: 5; grid-column: 4 / 8"
                 popovertarget="js-coffee-flow"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche"
                 style="--lane: 5; grid-column: 8 / 11"
                 popovertarget="js-coffee-flow"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche"
@@ -1469,6 +1520,8 @@
                 class="bar common"
                 style="--lane: 5; grid-column: 14 / 17"
                 popovertarget="js-babel-swc"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar common"
@@ -1481,6 +1534,8 @@
                 class="bar niche"
                 style="--lane: 6; grid-column: 15 / 17"
                 popovertarget="js-esbuild"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche"
@@ -1523,11 +1578,15 @@
                 class="bar common"
                 style="--lane: 2; grid-column: 6 / 9"
                 popovertarget="js-tslint"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche end"
                 style="--lane: 2; grid-column: 9 / 10"
                 popovertarget="js-tslint"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche"
@@ -1540,6 +1599,8 @@
                 class="bar common"
                 style="--lane: 2; grid-column: 14 / 17"
                 popovertarget="js-eslint-biome"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar common"
@@ -1552,6 +1613,8 @@
                 class="bar niche"
                 style="--lane: 3; grid-column: 5 / 10"
                 popovertarget="js-jslint-jshint"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche"
@@ -1564,6 +1627,8 @@
                 class="bar common"
                 style="--lane: 3; grid-column: 14 / 17"
                 popovertarget="js-eslint-biome"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche"
@@ -1576,11 +1641,15 @@
                 class="bar common"
                 style="--lane: 4; grid-column: 4 / 5"
                 popovertarget="js-eslint"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar dominant"
                 style="--lane: 4; grid-column: 5 / 17"
                 popovertarget="js-eslint"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche"
@@ -1594,7 +1663,7 @@
                 style="--lane: 5; grid-column: 15 / 17"
                 popovertarget="js-eslint-biome"
               >
-                <span class="name">bun lint (canary)</span>
+                <span class="name">bun lint</span>
               </button>
             </div>
           </div>
@@ -1630,6 +1699,8 @@
                 class="bar dominant"
                 style="--lane: 2; grid-column: 7 / 17"
                 popovertarget="js-prettier-biome"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar common"
@@ -1642,13 +1713,15 @@
                 class="bar niche"
                 style="--lane: 3; grid-column: 8 / 13"
                 popovertarget="js-jscs"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche"
                 style="--lane: 3; grid-column: 15 / 17"
                 popovertarget="js-prettier-biome"
               >
-                <span class="name">bun fmt (canary)</span>
+                <span class="name">bun fmt</span>
               </button>
               <button
                 class="bar niche end"
@@ -1668,6 +1741,8 @@
                 class="bar common"
                 style="--lane: 4; grid-column: 14 / 17"
                 popovertarget="js-prettier-biome"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche"
@@ -1703,11 +1778,15 @@
                 class="bar common"
                 style="--lane: 2; grid-column: 5 / 10"
                 popovertarget="js-mocha"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche"
                 style="--lane: 2; grid-column: 10 / 17"
                 popovertarget="js-mocha"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar common"
@@ -1720,6 +1799,8 @@
                 class="bar niche"
                 style="--lane: 3; grid-column: 7 / 11"
                 popovertarget="js-mocha"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche"
@@ -1732,6 +1813,8 @@
                 class="bar common"
                 style="--lane: 3; grid-column: 14 / 17"
                 popovertarget="js-jest-vitest"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar common"
@@ -1744,6 +1827,8 @@
                 class="bar niche end"
                 style="--lane: 4; grid-column: 8 / 13"
                 popovertarget="js-mocha"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche"
@@ -1756,16 +1841,22 @@
                 class="bar common"
                 style="--lane: 5; grid-column: 5 / 6"
                 popovertarget="js-jest-vitest"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar dominant"
                 style="--lane: 5; grid-column: 6 / 12"
                 popovertarget="js-jest-vitest"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar common"
                 style="--lane: 5; grid-column: 12 / 17"
                 popovertarget="js-jest-vitest"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche"
@@ -1778,11 +1869,15 @@
                 class="bar common"
                 style="--lane: 6; grid-column: 12 / 13"
                 popovertarget="js-jest-vitest"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar dominant"
                 style="--lane: 6; grid-column: 13 / 17"
                 popovertarget="js-jest-vitest"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche"
@@ -1795,6 +1890,8 @@
                 class="bar common"
                 style="--lane: 7; grid-column: 12 / 17"
                 popovertarget="js-node-20-22"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
             </div>
           </div>
@@ -1844,6 +1941,8 @@
                 class="bar common"
                 style="--lane: 4; grid-column: 13 / 17"
                 popovertarget="js-bun"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
             </div>
           </div>
@@ -2085,7 +2184,8 @@
             <dd>
               <ul>
                 <li>
-                  클래스 필드는 2015 <code>class</code> 이후 7 년간 stage 3 —
+                  클래스 필드는 2015 <code>class</code> 이후 7 년 만에 에디션
+                  포함 (stage 3 만 2017-07 → 2021-04, 약 4 년) —
                   <code>#</code> 문법 논쟁. Babel · TypeScript 가 먼저 구현해
                   React 컴포넌트에서 사실상 표준으로 쓰이자 그대로 확정
                 </li>
@@ -2151,7 +2251,9 @@
               JSON.parse source text. ES2027 로 확정된 것 —
               <code>Temporal</code> · <code>using</code> ·
               <code>Iterator.zip</code> · iterator chunking / includes / join ·
-              <code>Atomics.pause</code>.
+              <code>Atomics.pause</code> · import text (<code
+                >with { type: 'text' }</code
+              >) · dynamic code brand checks.
             </dd>
             <dt>Why now</dt>
             <dd>
@@ -2183,8 +2285,8 @@
             </dd>
             <dt>Numbers</dt>
             <dd>
-              TC39 finished-proposals 기준 ES2025 10 개 · ES2026 7 개 · ES2027
-              (2026-10 현재) 7 개 제안이 stage 4
+              TC39 finished-proposals 기준 ES2025 10 개 · ES2026 7 개 · ES2027 9
+              개 (2026-12 까지 확정분) 제안이 stage 4
             </dd>
             <dt>Links</dt>
             <dd>
@@ -2678,8 +2780,8 @@
               Rolldown — Rollup 플러그인 API 호환 + esbuild 급 속도의 Rust
               번들러. Vite 8 이 esbuild (dev) + Rollup (prod) 이중 구조를
               Rolldown 하나로 교체, Oxc 가 파서 · 변환 · 압축. Rspack
-              (ByteDance, webpack 호환) · Turbopack (Vercel, Next.js 전용) 도
-              같은 해에 stable.
+              (ByteDance, webpack 호환) · Turbopack (Vercel, Next.js 전용) 은
+              각각 2024 · 2025 년에 먼저 stable.
             </dd>
             <dt>Why now</dt>
             <dd>
@@ -2833,8 +2935,8 @@
             <dt>What</dt>
             <dd>
               CoffeeScript — 간결 문법 (Ruby / Python 풍) 을 JS 로 컴파일. Flow
-              — Facebook 의 점진적 타입 검사기 (주석 제거 방식, React 와 함께
-              출시).
+              — Facebook 의 점진적 타입 검사기 (주석 제거 방식, React 공개 1 년
+              반 뒤인 2014-11 출시).
             </dd>
             <dt>Why it faded</dt>
             <dd>
@@ -2941,9 +3043,11 @@
             <dt>Numbers</dt>
             <dd>
               TS 7 발표 — VS Code 빌드 125.7 s → 10.6 s (11.9×), 메모리 6–26%
-              감소. 프리뷰 패키지 주간 850 만 다운로드. bun check 는 VS Code src
-              10,947 파일을 1.75 s (tsc 7 기본 12.58 s). Vue · Svelte · Astro 는
-              안정 API 부재로 에디터 지원은 6.0 유지 (7.1 에서 새 API 예정)
+              감소. 프리뷰 패키지 주간 850 만 다운로드. bun check 는 VS Code
+              10,947 파일을 1.75 s (tsc 7 기본 설정 12.58 s · Linux x64 64
+              스레드, 3–6.4× 는 16 코어 Mac 기준). Vue · Svelte · Astro 는 7.0
+              에 안정 API 가 없어 에디터 지원을 6.0 으로 유지 (새 API 는 7.1,
+              2026-12 에 추가)
             </dd>
             <dt>Links</dt>
             <dd>
@@ -3012,8 +3116,9 @@
                 </li>
                 <li>
                   standard (2015) 는 "설정 없는 ESLint 프리셋" — 도구가 아니라
-                  설정의 수렴. ESLint 10 은 Node ≥ 20.19 · 멀티스레드
-                  (<code>--concurrency</code>) 로 Rust 린터에 대응
+                  설정의 수렴. ESLint 9.34 (2025-08) 는 멀티스레드
+                  (<code>--concurrency</code>) 로 Rust 린터에 대응, ESLint 10 은
+                  Node ≥ 20.19 요구
                 </li>
               </ul>
             </dd>
@@ -3144,14 +3249,14 @@
               Rust 린터. Biome 은 린터 + 포맷터 단일 바이너리 (Rome 2020 →
               2023-08 포크, Rome 은 2023-09 archived). oxlint 는 Oxc 기반 린터 —
               ESLint 규칙 + typescript-eslint 규칙을 같은 이름으로. bun lint
-              (canary) 는 ESLint 설정을 그대로 읽음.
+              (Bun 1.5, 2026-12) 는 ESLint 설정을 그대로 읽음.
             </dd>
             <dt>Why now</dt>
             <dd>
               <ul>
                 <li>
                   ESLint 는 10 년간 단일 스레드 JS. 모노레포 수만 파일 린트에 수
-                  분, CI 의 가장 느린 단계. ESLint 10 (2026-02) 이
+                  분, CI 의 가장 느린 단계. ESLint 9.34 (2025-08) 가
                   <code>--concurrency</code> 로 대응했지만 이 저장소 측정에서도
                   2× 이내
                 </li>
@@ -3259,8 +3364,8 @@
                 <li>
                   Prettier 는 JS 로 짜여 대형 레포 pre-commit 에서 수 초–수십
                   초. Biome (2023) · oxfmt (2025-12 alpha → 2026-02 beta,
-                  Prettier JS/TS 테스트 100% 통과, 0.73 이 최신) · bun fmt (2026
-                  canary, 태그 릴리스 없음) 가 Prettier 호환을 내세워 교체
+                  Prettier JS/TS 테스트 100% 통과) · bun fmt (Bun 1.4.4,
+                  2026-10) 가 Prettier 호환을 내세워 교체
                 </li>
               </ul>
             </dd>
@@ -3570,7 +3675,7 @@
           <header>
             <h3>
               bun
-              <small>1.0 2023-09 → 1.4 2026-08 (Rust) · 1.4.3 2026-10</small>
+              <small>1.0 2023-09 → 1.4 2026-08 (Rust) → 1.5 2026-12</small>
             </h3>
             <button class="sheet-close" popovertarget="js-bun">닫기 Esc</button>
           </header>
@@ -3578,8 +3683,8 @@
             <dt>What</dt>
             <dd>
               JavaScriptCore 기반 런타임 + 번들러 + 테스트 러너 + 패키지 매니저
-              + 셸을 단일 바이너리에. Node API 호환이 목표. 1.4.3 부터
-              <code>bun check</code> 로 타입 검사까지.
+              + 셸을 단일 바이너리에. Node API 호환이 목표. 1.4.3 – 1.5 에서
+              타입 검사 · 포맷 · 린트까지 내장.
             </dd>
             <dt>Why now</dt>
             <dd>
@@ -3592,16 +3697,17 @@
                 <li>
                   1.2 (2025-01) 텍스트 lockfile · Node 호환 대폭 개선, 1.3
                   (2025-10) 풀스택 dev 서버 · SQL / Redis 내장, 2025-12
-                  Anthropic 인수 (Claude Code 의 런타임). 2026-07 Zig → Rust
-                  전면 재작성 — Zig 의 수동 메모리 관리에서 나오는
-                  use-after-free · 누수를 컴파일러가 잡게. Claude 워크플로 약 50
-                  개 · 11 일, 1.4.0 부터 Rust
+                  Anthropic 인수 (Claude Code 의 런타임). 2026-05 Zig → Rust
+                  전면 재작성 (발표는 2026-07) — Zig 의 수동 메모리 관리에서
+                  나오는 use-after-free · 누수를 컴파일러가 잡게. Claude
+                  워크플로 약 50 개 · 11 일, 1.4.0 부터 Rust
                 </li>
                 <li>
                   1.4.3 (2026-10) <code>bun check</code> — typescript-go 포트로
-                  타입 검사 내장. <code>bun lint</code> · <code>bun fmt</code>
-                  는 canary 에만 (이 저장소 벤치마크가 canary 로 측정) — 포맷 ·
-                  린트 · 타입 검사 · 테스트 · 번들이 런타임 하나로 모이는 끝
+                  타입 검사 내장, 1.4.4 (2026-10) <code>bun fmt</code>, 1.5
+                  (2026-12) <code>bun lint</code> (이 저장소 벤치마크는 정식
+                  출시 전 canary 로 측정) — 포맷 · 린트 · 타입 검사 · 테스트 ·
+                  번들이 런타임 하나로 모이는 끝
                 </li>
               </ul>
             </dd>

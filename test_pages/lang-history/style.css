@@ -147,19 +147,15 @@ details.minor code,
 }
 .tag.lang {
   color: var(--tag-lang);
-  border-color: color-mix(in srgb, var(--tag-lang) 45%, transparent);
 }
 .tag.std {
   color: var(--tag-std);
-  border-color: color-mix(in srgb, var(--tag-std) 45%, transparent);
 }
 .tag.tool {
   color: var(--tag-tool);
-  border-color: color-mix(in srgb, var(--tag-tool) 45%, transparent);
 }
 .tag.rt {
   color: var(--tag-rt);
-  border-color: color-mix(in srgb, var(--tag-rt) 45%, transparent);
 }
 .badge {
   flex: none;
@@ -297,6 +293,13 @@ details.minor .ver {
   font-size: 11.5px;
   color: var(--ink);
 }
+/* 얇은 막대의 라벨도 굵은 막대 위 높이에 맞춰, 이어지는 굵은 구간에 가리지 않게 한다 */
+.bar.common .name {
+  margin-bottom: 5.5px;
+}
+.bar.niche .name {
+  margin-bottom: 7.5px;
+}
 .bar.dominant .name {
   font-weight: 600;
   color: var(--link);
@@ -415,7 +418,6 @@ details.minor .ver {
 }
 .sheet .chip.win {
   color: var(--link);
-  border-color: var(--link);
 }
 
 /* Chips that open another sheet */
@@ -447,29 +449,25 @@ button.chip:hover {
   font-size: 11px;
   padding: 1px 6px;
   border-radius: 999px;
+  border: 1px solid var(--line);
   white-space: nowrap;
 }
 .how.builtin {
   color: var(--tag-tool);
-  border: 1px solid color-mix(in srgb, var(--tag-tool) 45%, transparent);
 }
 .how.fast {
   color: var(--tag-rt);
-  border: 1px solid color-mix(in srgb, var(--tag-rt) 45%, transparent);
 }
 
 /* Local cleanup table: reason chips */
 .how.dep {
   color: var(--con);
-  border: 1px solid color-mix(in srgb, var(--con) 45%, transparent);
 }
 .how.arch {
   color: var(--muted);
-  border: 1px solid var(--line);
 }
 .how.rep {
   color: var(--link);
-  border: 1px solid color-mix(in srgb, var(--link) 45%, transparent);
 }
 
 /* Long-lived version badge + EOL marker (Python 2.7, Node LTS, ...) */
@@ -529,7 +527,7 @@ button.chip:hover {
   background: color-mix(in srgb, var(--link) 45%, var(--surface));
 }
 .editions .ed.e2021 {
-  background: color-mix(in srgb, var(--link) 70%, var(--surface));
+  background: color-mix(in srgb, var(--link) 88%, var(--surface));
   color: var(--surface);
 }
 .editions .ed.e2024 {
@@ -552,6 +550,10 @@ button.chip:hover {
   font-weight: 400;
   opacity: 0.8;
   margin-left: 6px;
+}
+.editions .ed.e2021 small,
+.editions .ed.e2024 small {
+  opacity: 1;
 }
 
 @media (min-width: 900px) {

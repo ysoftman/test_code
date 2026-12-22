@@ -149,6 +149,48 @@
         <ul class="timeline">
           <li class="release major">
             <div class="head">
+              <span class="ver">1.100</span><span class="date">2026-11</span>
+              <span class="badge">major</span>
+              <span class="badge breaking">breaking</span>
+            </div>
+            <ul>
+              <li>
+                <span class="tag lang">lang</span
+                ><span
+                  >never type <code>!</code> 안정화 —
+                  <code>Result&lt;T, !&gt;</code> 처럼 어디에나 쓸 수 있고
+                  <code>Infallible</code> 은 <code>!</code> 의 별칭이 됨. never
+                  type fallback 도 모든 edition 에서 <code>()</code> →
+                  <code>!</code></span
+                >
+              </li>
+              <li>
+                <span class="tag std">stdlib</span
+                ><span
+                  >커스텀 allocator 안정화 (<code>Allocator</code> 트레이트,
+                  <code>Vec::new_in</code> · <code>Box::new_in</code>) ·
+                  <code>mem::DropGuard</code> · <code>Vec::from_fn</code></span
+                >
+              </li>
+              <li>
+                <span class="tag tool">tool</span
+                ><span
+                  >cargo 최소 공개 기간 설정 — 갓 올라온 버전을 해석기가 건너뜀
+                  (공급망 공격 완화) ·
+                  <code>cargo::unused_dependencies</code> lint</span
+                >
+              </li>
+              <li>
+                <span class="tag tool">tool</span
+                ><span
+                  >1.100.1 (11-27): 일부 타입이 <code>Iterator</code> 구현으로
+                  추론되지 않던 회귀 수정</span
+                >
+              </li>
+            </ul>
+          </li>
+          <li class="release major">
+            <div class="head">
               <span class="ver">1.99</span><span class="date">2026-10</span>
               <span class="badge">major</span>
             </div>
@@ -253,7 +295,7 @@
               <li>
                 <span class="tag std">stdlib</span
                 ><button class="link" popovertarget="rs-cfg-select">
-                  <code>cfg_select!</code> — 누적 다운로드 1 위권 cfg-if crate
+                  <code>cfg_select!</code> — 누적 다운로드 20 위권 cfg-if crate
                   흡수
                 </button>
                 <span class="badge absorb">흡수</span>
@@ -313,8 +355,9 @@
               <li>
                 <span class="tag tool">tool</span
                 ><button class="link" popovertarget="rs-lld">
-                  <code>x86_64-unknown-linux-gnu</code> 기본 링커가 LLD — 링크
-                  단계 최대 2 배 빠름, mold 쓰던 이유 하나 줄어듦
+                  <code>x86_64-unknown-linux-gnu</code> 기본 링커가 LLD —
+                  ripgrep 증분 빌드에서 링크 시간 7 분의 1, 전체 40% 단축. mold
+                  쓰던 이유 하나 줄어듦
                 </button>
               </li>
               <li>
@@ -469,10 +512,7 @@
               </li>
               <li>
                 <span class="tag std">stdlib</span
-                ><span
-                  ><code>#[diagnostic::do_not_recommend]</code> ·
-                  <code>FromIterator for Box&lt;str&gt;</code></span
-                >
+                ><span><code>#[diagnostic::do_not_recommend]</code></span>
               </li>
             </ul>
           </li>
@@ -551,8 +591,8 @@
               <li>
                 <span class="tag std">stdlib</span
                 ><span
-                  >새 정렬 구현 (driftsort · ipnsort) — <code>Ord</code> 위반 시
-                  UB 대신 panic</span
+                  >새 정렬 구현 (driftsort · ipnsort) — <code>Ord</code> 구현이
+                  잘못되면 뒤섞인 결과를 돌려주는 대신 panic 할 수 있음</span
                 >
               </li>
             </ul>
@@ -579,6 +619,10 @@
                   <code>#[cfg]</code> 이름 검증 (check-cfg) 기본 — 오타 cfg 가
                   조용히 꺼지던 함정 제거</span
                 >
+              </li>
+              <li>
+                <span class="tag std">stdlib</span
+                ><span><code>FromIterator for Box&lt;str&gt;</code></span>
               </li>
             </ul>
           </li>
@@ -617,7 +661,8 @@
               <li>
                 <span class="ver">1.77</span>2024-03 · C 문자열 리터럴
                 <code>c"hello"</code> · <code>offset_of!</code> · async fn 재귀
-                허용 · release 프로필 <code>strip = true</code> 기본
+                허용 · debuginfo 를 끈 프로필 (release 등) 은
+                <code>strip = "debuginfo"</code> 기본
               </li>
               <li>
                 <span class="ver">1.76</span>2024-02 · ABI 호환성 문서화 ·
@@ -652,8 +697,9 @@
               <li>
                 <span class="tag rt">runtime</span
                 ><span
-                  >rustc 가 <code>-Ccodegen-units=1</code> + LTO + PGO + BOLT 로
-                  자체 빌드 — 컴파일러 자체 최대 15% 빠름</span
+                  >rustc 배포판에 BOLT (평균 2%) 와
+                  <code>-Ccodegen-units=1</code> (평균 1.5%) 적용 — 컴파일러
+                  자체가 빨라짐</span
                 >
               </li>
             </ul>
@@ -663,8 +709,7 @@
             <ul>
               <li>
                 <span class="ver">1.74</span>2023-11 · <code>Cargo.toml</code>
-                <code>[lints]</code> 테이블 (clippy 설정이 crate 에 저장) ·
-                <code>--config</code> 로 cargo 설정 주입
+                <code>[lints]</code> 테이블 (clippy 설정이 crate 에 저장)
               </li>
               <li>
                 <span class="ver">1.73</span>2023-10 · panic 메시지 포맷 변경
@@ -714,6 +759,7 @@
                 <span class="tag std">stdlib</span
                 ><span
                   ><code>Option::is_some_and</code> ·
+                  <code>Path::as_mut_os_str</code> ·
                   <code>-Cdebuginfo=line-tables-only</code></span
                 >
               </li>
@@ -729,8 +775,7 @@
               </li>
               <li>
                 <span class="ver">1.68</span>2023-03 · sparse 프로토콜 안정화
-                (opt-in) · <code>pin!</code> 매크로 ·
-                <code>Path::as_mut_os_str</code>
+                (opt-in) · <code>pin!</code> 매크로
               </li>
               <li>
                 <span class="ver">1.67</span>2023-01 · async fn 의
@@ -817,7 +862,8 @@
               <li>
                 <span class="ver">1.63</span>2022-08 · scoped threads
                 (<code>thread::scope</code>, crossbeam 흡수) ·
-                <code>Mutex::new</code> const 화
+                <code>Mutex::new</code> const 화 ·
+                <code>cargo --config</code> 로 설정 주입
               </li>
               <li>
                 <span class="ver">1.62</span>2022-06 ·
@@ -920,7 +966,8 @@
               <li>
                 <span class="ver">1.53</span>2021-06 · 배열
                 <code>IntoIterator</code> (값 순회) · or-pattern
-                <code>Some(1 | 2)</code> · 비 ASCII 식별자
+                <code>Some(1 | 2)</code> · 비 ASCII 식별자 ·
+                <code>Option::insert</code>
               </li>
               <li>
                 <span class="ver">1.52</span>2021-05 ·
@@ -976,8 +1023,8 @@
             <ul>
               <li>
                 <span class="ver">1.50</span>2021-02 · const 값으로 배열 반복
-                <code>[C; N]</code> · <code>Option::insert</code> · union 의
-                <code>ManuallyDrop</code> 필드 안전 대입
+                <code>[C; N]</code> · union 의 <code>ManuallyDrop</code> 필드
+                안전 대입
               </li>
               <li>
                 <span class="ver">1.49</span>2020-12 ·
@@ -1016,7 +1063,7 @@
               <li>
                 <span class="ver">1.43</span>2020-04 · 연관 상수
                 <code>u32::MAX</code> (구형 <code>std::u32::MAX</code> 대체
-                시작) · <code>#[cfg(doc)]</code>
+                시작)
               </li>
               <li>
                 <span class="ver">1.42</span>2020-03 · <code>matches!</code>
@@ -1027,7 +1074,9 @@
               <li>
                 <span class="ver">1.41</span>2020-01 · 완화된 orphan rule (<code
                   >impl From&lt;Local&gt; for Vec&lt;T&gt;</code
-                >) · <code>Cargo.lock</code> 포맷 v2 · 32-bit Apple 타깃 강등
+                >) · <code>Cargo.lock</code> 포맷 v2 · Cargo 프로필 오버라이드
+                (<code>[profile.dev.package]</code>) ·
+                <code>#[cfg(doc)]</code> · 32-bit Apple 타깃 강등
               </li>
               <li>
                 <span class="ver">1.40</span>2019-12 ·
@@ -1073,14 +1122,15 @@
               <li>
                 <span class="ver">1.38</span>2019-09 · 파이프라인 컴파일 (의존성
                 메타데이터 먼저, 10–20% 빠름) ·
-                <code>#[deprecated]</code> 매크로 ·
-                <code>mem::size_of</code> const
+                <code>#[deprecated]</code> 매크로
               </li>
               <li>
                 <span class="ver">1.37</span>2019-08 ·
                 <code>cargo vendor</code> 내장 (cargo-vendor 흡수) ·
-                <code>#[repr(align)]</code> enum · 프로필 오버라이드 ·
-                <code>cargo doc --open</code>
+                <code>#[repr(align)]</code> enum · PGO (<code
+                  >-C profile-generate</code
+                >
+                · <code>profile-use</code>)
               </li>
               <li>
                 <span class="ver">1.36</span>2019-07 ·
@@ -1105,9 +1155,9 @@
             <summary>1.33 · 1.32 · minor</summary>
             <ul>
               <li>
-                <span class="ver">1.33</span>2019-02 · <code>Pin</code>
-                안정화 (self-referential future 의 열쇠) · const fn 확장 ·
-                <code>unimplemented!("msg")</code>
+                <span class="ver">1.33</span>2019-02 · <code>Pin</code> 안정화
+                (self-referential future 의 열쇠) · const fn 확장 ·
+                <code>Vec::resize_with</code>
               </li>
               <li>
                 <span class="ver">1.32</span>2019-01 · 기본 allocator 를
@@ -1143,7 +1193,7 @@
                 <span class="tag lang">lang</span
                 ><span
                   >최소 <code>const fn</code> · <code>'_</code> 생략 수명 ·
-                  <code>impl Trait</code> 에서 수명 생략</span
+                  <code>impl</code> 헤더 수명 생략</span
                 >
               </li>
               <li>
@@ -1167,8 +1217,7 @@
               <li>
                 <span class="ver">1.29</span>2018-09 ·
                 <code>cargo fix</code> (rustfix 흡수) ·
-                <code>cargo clippy</code> preview 컴포넌트 ·
-                <code>Vec::resize_with</code>
+                <code>cargo clippy</code> preview 컴포넌트
               </li>
               <li>
                 <span class="ver">1.28</span>2018-08 ·
@@ -1216,7 +1265,8 @@
                 <span class="tag std">stdlib</span
                 ><span
                   ><code>fs::read_to_string</code> · <code>fs::read</code> ·
-                  <code>fs::write</code> — 한 줄 파일 IO</span
+                  <code>fs::write</code> — 한 줄 파일 IO ·
+                  <code>Box::leak</code></span
                 >
               </li>
             </ul>
@@ -1227,33 +1277,37 @@
               <li>
                 <span class="ver">1.25</span>2018-03 · 중첩 import
                 <code>use std::{fs::{self, File}, io}</code> · LLVM 6 ·
-                <code>#[repr(align)]</code>
+                <code>#[repr(align)]</code> · rustdoc 기본 렌더러가
+                pulldown-cmark (CommonMark) 로
               </li>
               <li>
                 <span class="ver">1.24</span>2018-02 · 증분 컴파일 기본 활성 ·
                 <code>rustup component add rustfmt-preview</code> — rustfmt 가
-                처음으로 공식 배포 채널에 · 기본 코드젠 유닛 16 (병렬 컴파일)
+                처음으로 공식 배포 채널에 · 기본 코드젠 유닛 16 (병렬 컴파일) ·
+                <code>mem::size_of</code> const
               </li>
               <li>
-                <span class="ver">1.23</span>2018-01 · rustdoc 이 pulldown-cmark
-                (CommonMark) 로 · <code>#[must_use]</code> 소비 경고 개선
+                <span class="ver">1.23</span>2018-01 · rustdoc 이 CommonMark
+                전환을 앞두고 렌더링이 달라질 문서를 경고 ·
+                <code>AsciiExt</code> 메서드를 기본 타입으로 이동
               </li>
               <li>
                 <span class="ver">1.22</span>2017-11 · <code>Option</code> 에서
-                <code>?</code> · <code>Box&lt;Error&gt;</code> 변환 ·
-                <code>Box::leak</code>
+                <code>?</code> · <code>Box&lt;Error&gt;</code> 변환
               </li>
               <li>
                 <span class="ver">1.21</span>2017-10 · 리터럴 참조의 static 승격
                 <code>let x: &amp;'static u32 = &amp;5</code> ·
-                <code>mem::needs_drop</code> · <code>cargo install --list</code>
+                <code>mem::needs_drop</code> · <code>cargo install</code> 에
+                crate 여러 개 지정
               </li>
               <li>
                 <span class="ver">1.20</span>2017-08 · 연관 상수 (<code
                   >const ID: u32</code
                 >
                 in trait) · <code>mem::ManuallyDrop</code> ·
-                <code>str::from_utf8_mut</code>
+                <code>str::from_utf8_mut</code> ·
+                <code>unimplemented!("msg")</code>
               </li>
             </ul>
           </details>
@@ -1271,15 +1325,14 @@
                 절약
               </li>
               <li>
-                <span class="ver">1.17</span>2017-04 · <code>impl</code> 헤더
-                수명 생략 · <code>'static</code> 상수 기본 · Cargo
-                <code>[build] target-dir</code>
+                <span class="ver">1.17</span>2017-04 · <code>'static</code> 상수
+                기본 · 필드 축약 초기화 <code>Point { x, y }</code>
               </li>
               <li>
                 <span class="ver">1.16</span>2017-03 ·
                 <code>cargo check</code> — 코드 생성 없이 타입 검사만, IDE 와
                 watch 루프의 기반 (RLS 도 이 위에서) · 임시로 쓰이던 cargo-check
-                플러그인 흡수
+                플러그인 흡수 · <code>Vec::dedup_by</code>
               </li>
             </ul>
           </details>
@@ -1301,8 +1354,8 @@
               <li>
                 <span class="tag std">stdlib</span
                 ><span
-                  ><code>slice::sort</code> 가 새 merge sort 로 교체 (더 빠름) ·
-                  <code>Vec::dedup_by</code></span
+                  ><code>slice::sort</code> 가 새 merge sort 로 교체 (더
+                  빠름)</span
                 >
               </li>
             </ul>
@@ -1336,9 +1389,7 @@
               <li>
                 <span class="tag std">stdlib</span
                 ><span
-                  ><code>assert_ne!</code> · <code>Result</code> 미사용 경고
-                  강화 — <code>?</code> 와 함께 "에러를 조용히 버리지 못하게"
-                  하는 쌍</span
+                  ><code>assert_ne!</code> · <code>debug_assert_ne!</code></span
                 >
               </li>
             </ul>
@@ -1353,18 +1404,20 @@
               </li>
               <li>
                 <span class="ver">1.11</span>2016-08 · MIR 전환을 위한 내부 정리
-                위주 · <code>cargo</code> 가 네트워크 재시도
+                위주 · <code>HashMap</code> 기본 해셔가 더 빠른 SipHash 1-3 으로
+                · <code>Ipv4Addr</code> 비교 10 배 빠름
               </li>
               <li>
                 <span class="ver">1.10</span>2016-07 · <code>cdylib</code>
                 crate 타입 (C 호출용 동적 라이브러리) ·
-                <code>panic = "abort"</code> 프로필 옵션
+                <code>panic = "abort"</code> 프로필 옵션 · <code>cargo</code> 가
+                네트워크 요청 재시도
               </li>
               <li>
                 <span class="ver">1.9</span>2016-05 ·
                 <code>panic::catch_unwind</code> ·
-                <code>#[deprecated]</code> 속성 · 특화된
-                <code>Vec::extend</code>
+                <code>#[deprecated]</code> 속성 · <code>str</code> 의
+                <code>to_string</code> 이 <code>to_owned</code> 만큼 빨라짐
               </li>
               <li>
                 <span class="ver">1.8</span>2016-04 · 복합 대입 연산자 오버로딩
@@ -1377,24 +1430,23 @@
             <summary>1.7 · 1.6 · 1.5 · 1.4 · 1.3 · 1.2 · 1.1 · minor</summary>
             <ul>
               <li>
-                <span class="ver">1.7</span>2016-03 · <code>HashMap</code>
-                해셔 커스텀 (<code>BuildHasher</code>) ·
-                <code>Ipv4Addr</code> 비교
+                <span class="ver">1.7</span>2016-03 · <code>HashMap</code> 해셔
+                커스텀 (<code>BuildHasher</code>) ·
+                <code>Ipv4Addr::is_loopback</code> 계열
               </li>
               <li>
                 <span class="ver">1.6</span>2016-01 ·
                 <code>libcore</code> 안정화 → <code>#![no_std]</code> 가 stable
-                에서 (임베디드 · OS 개발의 출발) · <code>cargo install</code> 로
-                바이너리 crate
+                에서 (임베디드 · OS 개발의 출발) · <code>Vec::drain</code> 계열
               </li>
               <li>
                 <span class="ver">1.5</span>2015-12 ·
-                <code>cargo install</code> 도입 · Windows MSVC 타깃 Tier 1 ·
-                <code>Vec::drain</code> 계열
+                <code>cargo install</code> 도입 · <code>Iterator::eq</code> ·
+                <code>cmp</code> 등 비교 메서드 · 와일드카드 의존성 발행 경고
               </li>
               <li>
                 <span class="ver">1.4</span>2015-10 · Windows MSVC 64-bit 타깃
-                지원 · 이름 규칙 lint (<code>camel_case</code>)
+                지원 · <code>thread::sleep</code>
               </li>
               <li>
                 <span class="ver">1.3</span>2015-09 · Rustonomicon 초판 ·
@@ -1403,11 +1455,12 @@
               <li>
                 <span class="ver">1.2</span>2015-08 · 병렬 코드 생성 (<code
                   >-C codegen-units</code
-                >) · MSVC 툴체인 지원 시작 · 컴파일 시간 32% 단축
+                >) · MSVC 툴체인 실험적 지원 · 컴파일러 부트스트랩 30% 개선
               </li>
               <li>
-                <span class="ver">1.1</span>2015-06 · 컴파일 시간 32% 단축 ·
-                <code>std::fs</code> 확장 · 새 <code>rustc</code> 에러 설명
+                <span class="ver">1.1</span>2015-06 · 컴파일러 부트스트랩 시간
+                32% 단축 · <code>std::fs</code> 확장 · 새
+                <code>rustc</code> 에러 설명
                 <code>--explain</code>
               </li>
             </ul>
@@ -1492,6 +1545,8 @@
                 class="bar common end"
                 style="--lane: 2; grid-column: 4 / 6"
                 popovertarget="rs-multirust"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar common"
@@ -1504,6 +1559,8 @@
                 class="bar dominant"
                 style="--lane: 3; grid-column: 6 / 17"
                 popovertarget="rs-rustup"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <span class="bar niche" style="--lane: 4; grid-column: 4 / 17"
                 ><span class="name"
@@ -1537,16 +1594,16 @@
                 class="bar niche"
                 style="--lane: 2; grid-column: 3 / 4"
                 popovertarget="rs-cargo"
-              >
-                <span class="name"
-                  >cargo (2014 · 1.0 과 함께 · 처음부터 하나)</span
-                >
-              </button>
-              <button
+                tabindex="-1"
+                aria-hidden="true"
+              ></button
+              ><button
                 class="bar dominant"
                 style="--lane: 2; grid-column: 4 / 17"
                 popovertarget="rs-cargo"
-              ></button>
+              >
+                <span class="name">cargo (2014 · 처음부터 하나)</span>
+              </button>
               <button
                 class="bar niche"
                 style="--lane: 3; grid-column: 4 / 6"
@@ -1558,6 +1615,8 @@
                 class="bar common end"
                 style="--lane: 3; grid-column: 6 / 11"
                 popovertarget="rs-cargoedit"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar common"
@@ -1598,11 +1657,15 @@
                 class="bar common"
                 style="--lane: 2; grid-column: 4 / 9"
                 popovertarget="rs-rls"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche end"
                 style="--lane: 2; grid-column: 9 / 11"
                 popovertarget="rs-rls"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche"
@@ -1615,11 +1678,15 @@
                 class="bar common"
                 style="--lane: 3; grid-column: 7 / 10"
                 popovertarget="rs-rls"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche end"
                 style="--lane: 3; grid-column: 10 / 12"
                 popovertarget="rs-rls"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche"
@@ -1632,11 +1699,15 @@
                 class="bar common"
                 style="--lane: 4; grid-column: 9 / 11"
                 popovertarget="rs-rust-analyzer"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar dominant"
                 style="--lane: 4; grid-column: 11 / 17"
                 popovertarget="rs-rust-analyzer"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <span class="bar niche" style="--lane: 5; grid-column: 6 / 8"
                 ><span class="name"
@@ -1683,6 +1754,8 @@
                 class="bar dominant"
                 style="--lane: 2; grid-column: 8 / 17"
                 popovertarget="rs-rustfmt-clippy"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche"
@@ -1704,6 +1777,8 @@
                 class="bar dominant"
                 style="--lane: 3; grid-column: 8 / 17"
                 popovertarget="rs-rustfmt-clippy"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche end"
@@ -1716,6 +1791,8 @@
                 class="bar common"
                 style="--lane: 4; grid-column: 7 / 17"
                 popovertarget="rs-rustfmt-clippy"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
             </div>
           </div>
@@ -1744,6 +1821,8 @@
                 class="bar common end"
                 style="--lane: 2; grid-column: 6 / 9"
                 popovertarget="rs-futures"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar common"
@@ -1763,11 +1842,15 @@
                 class="bar common"
                 style="--lane: 3; grid-column: 6 / 9"
                 popovertarget="rs-tokio"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar dominant"
                 style="--lane: 3; grid-column: 9 / 17"
                 popovertarget="rs-tokio"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar common"
@@ -1780,11 +1863,15 @@
                 class="bar niche"
                 style="--lane: 4; grid-column: 10 / 14"
                 popovertarget="rs-async-std"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche end"
                 style="--lane: 4; grid-column: 14 / 15"
                 popovertarget="rs-async-std"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche"
@@ -1820,6 +1907,8 @@
                 class="bar niche end"
                 style="--lane: 2; grid-column: 7 / 9"
                 popovertarget="rs-failure"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche"
@@ -1839,11 +1928,15 @@
                 class="bar common"
                 style="--lane: 3; grid-column: 7 / 9"
                 popovertarget="rs-failure"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche end"
                 style="--lane: 3; grid-column: 9 / 10"
                 popovertarget="rs-failure"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar niche"
@@ -1856,11 +1949,15 @@
                 class="bar common"
                 style="--lane: 4; grid-column: 9 / 10"
                 popovertarget="rs-anyhow"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <button
                 class="bar dominant"
                 style="--lane: 4; grid-column: 10 / 17"
                 popovertarget="rs-anyhow"
+                tabindex="-1"
+                aria-hidden="true"
               ></button>
               <span class="bar niche" style="--lane: 5; grid-column: 8 / 17"
                 ><span class="name">snafu</span></span
@@ -1979,7 +2076,7 @@
                     </button>
                   </td>
                   <td><span class="how builtin">1.95 · 2026-04</span></td>
-                  <td>15.9 억 다운로드 — crates.io 전체 1 위권</td>
+                  <td>15.9 억 다운로드 — crates.io 전체 20 위권</td>
                 </tr>
                 <tr>
                   <td><code>assert_matches</code></td>
@@ -3148,7 +3245,7 @@
                   바꿀 수 있었음
                 </li>
                 <li>
-                  edition 2015 는 지금도 유효하고 1.99 에서도 컴파일됨.
+                  edition 2015 는 지금도 유효하고 1.100 에서도 컴파일됨.
                   <code>cargo fix --edition</code> 이 다음 edition 으로의 이주를
                   자동화
                 </li>
@@ -3187,10 +3284,10 @@
             <dd>
               NLL (non-lexical lifetimes) — 빌림이 "마지막 사용" 에서 끝남. 모듈
               경로 단순화 (<code>extern crate</code> 불필요,
-              <code>crate::</code> · uniform paths).
-              <code>dyn Trait</code> 필수화. <code>async</code> ·
-              <code>await</code> · <code>try</code> 키워드 예약.
-              <code>?</code> 가 main 에서. 원시 식별자 <code>r#</code>.
+              <code>crate::</code> · uniform paths). <code>dyn</code> 이 정식
+              키워드로 (빠뜨려도 경고만). <code>async</code> ·
+              <code>await</code> · <code>try</code> 키워드 예약. 원시 식별자
+              <code>r#</code>.
             </dd>
             <dt>Why now</dt>
             <dd>
@@ -3218,8 +3315,7 @@
             <dd>
               <span class="chip">lexical borrow checker</span
               ><span class="chip">extern crate 선언</span
-              ><span class="chip">::crate_name 절대 경로</span
-              ><span class="chip">bare trait object</span>
+              ><span class="chip">::crate_name 절대 경로</span>
             </dd>
             <dt>Numbers</dt>
             <dd>
@@ -3266,7 +3362,8 @@
             <dd>
               disjoint closure capture (클로저가 <code>a.b</code> 필드만 잡음).
               배열 <code>IntoIterator</code> 가 값 순회. <code>panic!</code> 이
-              항상 포맷 문자열 (<code>panic!("{}", x)</code> 강제). prelude 에
+              항상 포맷 문자열 (<code>panic!("{}", x)</code> 강제).
+              <code>dyn</code> 없는 trait object 는 오류. prelude 에
               <code>TryFrom</code> · <code>TryInto</code> ·
               <code>FromIterator</code>. <code>macro_rules!</code> or-pattern.
               cargo feature resolver 2 기본. 예약 접두사 (<code>k#</code> ·
@@ -3298,7 +3395,8 @@
             <dd>
               <span class="chip">array.iter().copied() 우회</span
               ><span class="chip">let x = &amp;self.x; move || 관용구</span
-              ><span class="chip">resolver = "2" 수동 설정</span>
+              ><span class="chip">resolver = "2" 수동 설정</span
+              ><span class="chip">bare trait object</span>
             </dd>
             <dt>Links</dt>
             <dd>
@@ -3335,10 +3433,11 @@
               조정). <code>unsafe extern</code> 블록 ·
               <code>#[unsafe(no_mangle)]</code> 필수. <code>gen</code> 키워드
               예약. <code>if let</code> · tail expression 임시값 수명 단축.
-              <code>static mut</code> 참조 금지. never type fallback 변경.
-              prelude 에 <code>Future</code> · <code>IntoFuture</code>. rustfmt
-              style_edition · cargo resolver 3 (MSRV). 이후 1.88 let chains 가
-              2024 전용으로 추가.
+              <code>static mut</code> 참조 금지. never type fallback 이
+              <code>()</code> → <code>!</code> (1.100 부터는 모든 edition 에
+              적용). prelude 에 <code>Future</code> · <code>IntoFuture</code>.
+              rustfmt style_edition · cargo resolver 3 (MSRV). 이후 1.88 let
+              chains 가 2024 전용으로 추가.
             </dd>
             <dt>Why now</dt>
             <dd>
@@ -3434,8 +3533,8 @@
             </dd>
             <dt>Numbers</dt>
             <dd>
-              1.0 (2015-05) → 1.99 (2026-10): 11 년 5 개월 동안 100 개 마이너
-              릴리스, 평균 6.0 주
+              1.0 (2015-05) → 1.100 (2026-11): 11 년 6 개월 동안 1.0 이후 마이너
+              릴리스 100 개, 평균 6.0 주
             </dd>
             <dt>Links</dt>
             <dd>
@@ -4037,8 +4136,8 @@
               <ul>
                 <li>
                   cfg-if (2015, Alex Crichton) 는 libc · std 자체가 쓰는 기반
-                  crate 라 누적 15.9 억 다운로드 — crates.io 전체 1 위권. 하지만
-                  "if / else if" 모양의 매크로 문법이 <code>cfg</code>
+                  crate 라 누적 15.9 억 다운로드 — crates.io 전체 20 위권.
+                  하지만 "if / else if" 모양의 매크로 문법이 <code>cfg</code>
                   속성과 달라 매번 찾아봐야 했음
                 </li>
                 <li>
@@ -4092,9 +4191,10 @@
           <dl>
             <dt>What</dt>
             <dd>
-              rustup 이 배포하는 <code>rust-lld</code> 를 기본 링커로. 설정 없이
-              링크 단계가 GNU ld 대비 최대 2 배 빠름. 문제가 있으면
-              <code>-Clinker-features=-lld</code> 로 복귀.
+              rustup 이 배포하는 <code>rust-lld</code> 를 기본 링커로. Rust
+              블로그의 ripgrep 예시에서 증분 빌드는 링크 시간이 7 분의 1 로 줄어
+              전체가 40% 짧아지고, 처음부터 하는 디버그 빌드는 20% 짧아짐.
+              문제가 있으면 <code>-Clinker-features=-lld</code> 로 복귀.
             </dd>
             <dt>Why now</dt>
             <dd>
@@ -4158,7 +4258,7 @@
           rel="noopener"
           >Rust release 블로그</a
         >
-        · Edition Guide · 각 RFC. 최신 안정 버전 1.99.1 (2026-10-15) 기준. 막대
+        · Edition Guide · 각 RFC. 최신 안정 버전 1.100.1 (2026-11-27) 기준. 막대
         굵기(사용량) 는 crates.io 누적 · 최근 90 일 다운로드 (2026-10-19 조회) ·
         GitHub 스타 · Rust Annual Survey 를 바탕으로 한 근사치이며 정확한
         점유율이 아닙니다. "archived" 표기는 GitHub API 로 확인한 것만 적었고,
