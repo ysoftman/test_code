@@ -23,6 +23,9 @@
   padding: 8px 16px;
   border-radius: 999px;
   font-weight: 600;
+  background-color: transparent;
+  color: #d7dae0;
+  border-color: #3a3f4b;
 }
 
 .tab.active {

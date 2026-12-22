@@ -3,7 +3,6 @@
     <v-switch
       label="dark / light"
       v-model="enableDark"
-      @change="toggleTheme"
     />
 
     <v-btn>Default</v-btn>
@@ -25,23 +24,17 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from "vue";
+import { computed } from "vue";
 import { useTheme } from "vuetify";
 
 const theme = useTheme();
-const enableDark = ref(false);
-
-const toggleTheme = () => {
-    theme.change(enableDark.value ? "dark" : "light");
-    localStorage.setItem("dark_theme", enableDark.value.toString());
-};
-
-onMounted(() => {
-    const saved = localStorage.getItem("dark_theme");
-    if (saved === "true") {
-        enableDark.value = true;
-        theme.change("dark");
-    }
+// 상단 바에서 바꿔도 스위치가 따라오도록 현재 테마를 그대로 읽는다
+const enableDark = computed({
+    get: () => theme.global.current.value.dark,
+    set: (dark) => {
+        theme.change(dark ? "dark" : "light");
+        localStorage.setItem("dark_theme", dark.toString());
+    },
 });
 </script>
 

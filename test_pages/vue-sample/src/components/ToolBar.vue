@@ -1,20 +1,43 @@
 <template>
   <v-app-bar color="light-blue" height="80">
-    <!-- 네비게이션 아이콘 -->
-    <v-app-bar-nav-icon @click="linkItem('Main')" />
+    <!-- 네비게이션 아이콘: 넓은 화면에서는 Main 으로 이동 -->
+    <v-app-bar-nav-icon
+      class="hidden-sm-and-down"
+      aria-label="Main 으로 이동"
+      @click="linkItem('Main')"
+    />
+
+    <!-- 좁은 화면에서는 드롭다운 버튼 대신 같은 메뉴 목록을 연다 -->
+    <v-menu location="bottom">
+      <template #activator="{ props }">
+        <v-app-bar-nav-icon
+          class="hidden-md-and-up"
+          aria-label="메뉴 열기"
+          v-bind="props"
+        />
+      </template>
+
+      <v-list>
+        <v-list-item
+          v-for="item in examples"
+          :key="item"
+          :title="item"
+          @click="linkItem(item)"
+        />
+      </v-list>
+    </v-menu>
 
     <v-app-bar-title>
       vue test toolbar
     </v-app-bar-title>
 
-    <v-spacer />
-
-    <div class="d-flex align-center hidden-sm-and-down">
+    <div class="d-flex align-center">
       <!-- 🌙 다크모드 토글 -->
       <v-tooltip location="bottom">
         <template #activator="{ props }">
           <v-btn
             icon
+            aria-label="다크 테마 전환"
             v-bind="props"
             @click="toggleDark"
           >
@@ -28,6 +51,7 @@
       <v-menu location="bottom">
         <template #activator="{ props }">
           <v-btn
+            class="hidden-sm-and-down"
             variant="text"
             v-bind="props"
           >
@@ -40,12 +64,9 @@
           <v-list-item
             v-for="item in examples"
             :key="item"
+            :title="item"
             @click="linkItem(item)"
-          >
-            <v-list-item-title>
-              {{ item }}
-            </v-list-item-title>
-          </v-list-item>
+          />
         </v-list>
       </v-menu>
     </div>
@@ -61,6 +82,7 @@ const router = useRouter();
 const theme = useTheme();
 
 const examples = ref([
+    "Main",
     "HelloWorld",
     "Alert",
     "BindMessage",

@@ -17,7 +17,7 @@ function ItemForm({ mode, initialName = "", initialCost = "", onSubmit, onCancel
     event.preventDefault();
     const trimmedName = name.trim();
     const parsedCost = Number(cost);
-    if (!trimmedName || Number.isNaN(parsedCost) || parsedCost < 0) {
+    if (!trimmedName || cost === "" || Number.isNaN(parsedCost) || parsedCost < 0) {
       window.alert("name 과 0 이상의 cost 가 필요합니다.");
       return;
     }

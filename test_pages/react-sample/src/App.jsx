@@ -24,6 +24,7 @@ function App() {
               key={tab.id}
               type="button"
               className={activeTab === tab.id ? "tab active" : "tab"}
+              aria-current={activeTab === tab.id ? "page" : undefined}
               onClick={() => setActiveTab(tab.id)}
             >
               {tab.label}

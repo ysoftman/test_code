@@ -9,11 +9,13 @@ function showAlert() {
     dismissCountDown.value = dismissSecs;
 }
 
-watch(dismissCountDown, (val) => {
+watch(dismissCountDown, (val, _, onCleanup) => {
     if (val > 0) {
-        setTimeout(() => {
+        const timer = setTimeout(() => {
             dismissCountDown.value--;
         }, 1000);
+        // 다시 시작하거나 닫으면 이전 타이머를 취소한다
+        onCleanup(() => clearTimeout(timer));
     }
 });
 </script>
@@ -54,7 +56,6 @@ watch(dismissCountDown, (val) => {
       </p>
 
       <v-progress-linear
-        color="warning"
         :max="dismissSecs"
         :model-value="dismissCountDown"
         height="4"

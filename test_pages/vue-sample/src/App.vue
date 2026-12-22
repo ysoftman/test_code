@@ -10,17 +10,20 @@ import ToolBar from "@/components/ToolBar.vue";
       <!-- 컴포넌트 이름은 PascalCase 그대로 사용 -->
       <ToolBar height="80" />
 
-      <v-row align="center" justify="center">
-        <v-img
-          :src="logo"
-          aspect-ratio="1"
-          max-width="300"
-          max-height="300"
-          contain
-        />
-      </v-row>
+      <!-- v-main 이 상단 바 높이만큼 여백을 준다 -->
+      <v-main>
+        <v-row align="center" justify="center">
+          <v-img
+            :src="logo"
+            aspect-ratio="1"
+            max-width="300"
+            max-height="300"
+            contain
+          />
+        </v-row>
 
-      <router-view />
+        <router-view />
+      </v-main>
     </v-card>
   </v-app>
 </template>

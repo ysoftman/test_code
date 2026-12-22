@@ -8,9 +8,9 @@
     >
       <template v-slot:item="{ item }">
         <tr>
-          <td class="text-xs-right">{{ item.id }}</td>
-          <td class="text-xs-right">{{ item.name }}</td>
-          <td class="text-xs-right">{{ item.fruit }}</td>
+          <td>{{ item.id }}</td>
+          <td>{{ item.name }}</td>
+          <td>{{ item.fruit }}</td>
         </tr>
       </template>
     </v-data-table>
@@ -32,21 +32,21 @@ const desserts = ref([
 
 const headers = ref([
     {
-        text: "ID",
+        title: "ID",
         align: "left",
         value: "id",
         sortable: true,
         class: "subheading font-weight-bold red lighten-1 white--text",
     },
     {
-        text: "이름",
+        title: "이름",
         align: "left",
         value: "name",
         sortable: true,
         class: "subheading font-weight-bold green lighten-1 white--text",
     },
     {
-        text: "과일",
+        title: "과일",
         align: "left",
         value: "fruit",
         sortable: true,
@@ -75,10 +75,3 @@ onMounted(() => {
     createItems();
 });
 </script>
-
-<style scoped>
-.text-xs-right {
-  text-align: right;
-}
-</style>
-

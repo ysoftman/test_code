@@ -27,7 +27,7 @@ eslinit --init
 #npm install
 bun install
 
-# serve with hot reload at localhost:8080
+# serve with hot reload at localhost:5173
 # 'ERR_OSSL_EVP_UNSUPPORTED' 발생시
 export NODE_OPTIONS=--openssl-legacy-provider
 bun run dev
@@ -35,10 +35,6 @@ bun run dev
 # build for production with minification
 # npm run build
 bun run build
-
-# build for production and view the bundle analyzer report
-# npm run build --report
-bun run build --report
 
 # 일괄 포맷팅
 # biome.json 설정 참고
