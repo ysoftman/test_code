@@ -691,6 +691,8 @@
         return lines.map((l) => l.slice(indent)).join("\n");
       };
 
+      const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
       for (const demo of demos) {
         const card = document.createElement("section");
         card.className = "demo";
@@ -699,15 +701,29 @@
         card.querySelector("h2").textContent = demo.title;
         card.querySelector("pre").textContent = source(demo.run);
         const stage = card.querySelector(".stage");
+        const button = card.querySelector("button");
         let current;
+        // 무한 반복의 duration 은 1e12(waapi 는 Infinity)이다
+        const endless = () => current?.duration >= 1e12;
         const play = () => {
           current?.revert();
           stage.innerHTML = demo.html;
           current = demo.run((s) => stage.querySelectorAll(s), stage);
+          button.textContent = endless() ? "정지" : "다시 재생";
         };
-        card.querySelector("button").onclick = play;
+        button.onclick = () => {
+          if (!endless()) return play();
+          if (current.paused) current.resume();
+          else current.pause();
+          button.textContent = current.paused ? "재생" : "정지";
+        };
         document.querySelector("#demos").append(card);
-        play();
+        if (reduce) {
+          stage.innerHTML = demo.html;
+          button.textContent = "재생";
+        } else {
+          play();
+        }
       }
     </script>
   </body>

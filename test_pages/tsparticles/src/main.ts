@@ -3,14 +3,15 @@ import { type Container, type ISourceOptions, tsParticles } from "@tsparticles/e
 import type { EmitterContainer } from "@tsparticles/plugin-emitters";
 import "./style.css";
 
-// 프리셋: 키 = 버튼 이름, 값 = tsParticles 옵션 객체
+// 프리셋: 키 = 버튼 이름, 값 = tsParticles v4 옵션 객체
+// v4 는 입자 색을 particles.paint 에서 읽는다 (particles.color · stroke 는 무시되고 흰색이 된다)
 const presets: Record<string, ISourceOptions> = {
   Links: {
     background: { color: "#0f1115" },
     fpsLimit: 60,
     particles: {
       number: { value: 80, density: { enable: true } },
-      color: { value: "#6ea8fe" },
+      paint: { fill: { enable: true, color: { value: "#6ea8fe" } } },
       links: { enable: true, color: "#6ea8fe", distance: 150, opacity: 0.4, width: 1 },
       move: { enable: true, speed: 1.5, outModes: { default: "bounce" } },
       size: { value: { min: 1, max: 3 } },
@@ -31,7 +32,7 @@ const presets: Record<string, ISourceOptions> = {
     background: { color: "#05060a" },
     particles: {
       number: { value: 160, density: { enable: true } },
-      color: { value: ["#ffffff", "#ffe9a8", "#a8c8ff"] },
+      paint: { fill: { enable: true, color: { value: ["#ffffff", "#ffe9a8", "#a8c8ff"] } } },
       shape: { type: "star" },
       move: { enable: true, speed: 0.3 },
       size: { value: { min: 0.5, max: 2.5 } },
@@ -39,7 +40,8 @@ const presets: Record<string, ISourceOptions> = {
         value: { min: 0.2, max: 1 },
         animation: { enable: true, speed: 1, sync: false },
       },
-      twinkle: { particles: { enable: true, frequency: 0.05, opacity: 1 } },
+      // fillColor 나 strokeColor 가 있어야 반짝인다
+      twinkle: { particles: { enable: true, frequency: 0.05, opacity: 1, fillColor: "#ffffff" } },
     },
     interactivity: {
       events: { onHover: { enable: true, mode: "bubble" } },
@@ -50,7 +52,7 @@ const presets: Record<string, ISourceOptions> = {
     background: { color: "#0a0e1a" },
     particles: {
       number: { value: 200, density: { enable: true } },
-      color: { value: "#ffffff" },
+      paint: { fill: { enable: true, color: { value: "#ffffff" } } },
       shape: { type: "circle" },
       move: {
         enable: true,
@@ -67,7 +69,10 @@ const presets: Record<string, ISourceOptions> = {
     background: { color: "#021018" },
     particles: {
       number: { value: 0 },
-      color: { value: ["#6ea8fe", "#5ad1c9", "#b18cff"] },
+      paint: {
+        fill: { enable: true, color: { value: ["#6ea8fe", "#5ad1c9", "#b18cff"] } },
+        stroke: { width: 1, color: { value: "#ffffff" }, opacity: 0.33 },
+      },
       shape: { type: "circle" },
       move: {
         enable: true,
@@ -77,7 +82,6 @@ const presets: Record<string, ISourceOptions> = {
       },
       size: { value: { min: 4, max: 16 } },
       opacity: { value: { min: 0.2, max: 0.6 } },
-      stroke: { width: 1, color: "#ffffff55" },
     },
     emitters: {
       direction: "top",
@@ -91,7 +95,6 @@ const presets: Record<string, ISourceOptions> = {
     fpsLimit: 60,
     particles: {
       number: { value: 0 },
-      // roll/tilt 가 켜진 파티클은 color 대신 paint.fill.color 를 칠한다 (color 만 주면 흰색)
       paint: {
         fill: {
           enable: true,
@@ -163,11 +166,13 @@ async function apply(name: string) {
   for (const b of btnWrap.children) {
     b.classList.toggle("active", (b as HTMLElement).dataset.name === name);
   }
-  codepre.textContent = JSON.stringify(presets[name], null, 2);
+  // v4 는 hdr 이 기본으로 켜져 있어 색이 지정한 값보다 밝게 나온다
+  const options: ISourceOptions = { hdr: false, ...presets[name] };
+  codepre.textContent = JSON.stringify(options, null, 2);
   // fullScreen 끄고 #tsparticles 컨테이너에 렌더 (UI 가 위에 오도록)
   container = await tsParticles.load({
     id: "tsparticles",
-    options: { fullScreen: { enable: false }, ...presets[name] },
+    options: { fullScreen: { enable: false }, ...options },
   });
 }
 
