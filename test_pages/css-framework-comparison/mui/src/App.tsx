@@ -102,9 +102,13 @@ export default function App() {
     return () => window.removeEventListener("message", onMsg);
   }, []);
 
+  // 메시지 리스너(StressTest 포함)를 모두 등록한 뒤 부모에 알린다. 부모는 이때 테마·폰트를 보낸다.
+  useEffect(() => {
+    window.parent.postMessage({ type: "ready" }, "*");
+  }, []);
+
   // 렌더 테스트 아이템: 동적 색을 sx 로 줘 Emotion 런타임 스타일 생성 비용을 노출
-  const renderStressItem = (i: number, tick: number) => {
-    const hue = (i * 37 + tick * 90) % 360;
+  const renderStressItem = (i: number, hue: number) => {
     return (
       <Card
         sx={{
@@ -117,10 +121,7 @@ export default function App() {
           boxShadow: "none",
         }}
       >
-        <Typography
-          variant="caption"
-          sx={{ display: "block", color: `hsl(${hue} 70% 40%)` }}
-        >
+        <Typography variant="caption" sx={{ display: "block" }}>
           Item {i}
         </Typography>
         <Button
@@ -185,7 +186,12 @@ export default function App() {
           {/* Buttons */}
           <section>
             <Typography sx={sectionTitleSx}>Buttons</Typography>
-            <Stack direction="row" spacing={1.5} flexWrap="wrap" useFlexGap>
+            <Stack
+              direction="row"
+              spacing={1.5}
+              useFlexGap
+              sx={{ flexWrap: "wrap" }}
+            >
               <Button variant="contained">Contained</Button>
               <Button variant="outlined">Outlined</Button>
               <Button variant="text">Text</Button>

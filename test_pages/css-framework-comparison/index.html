@@ -155,16 +155,18 @@
       }
       /* 용어 설명 모달 */
       .modal-overlay {
-        position: fixed;
-        inset: 0;
+        width: 100%;
+        height: 100%;
+        max-width: none;
+        max-height: none;
+        border: 0;
+        color: inherit;
         background: rgba(0, 0, 0, 0.6);
-        display: none;
         align-items: center;
         justify-content: center;
         padding: 24px;
-        z-index: 100;
       }
-      .modal-overlay.open {
+      .modal-overlay[open] {
         display: flex;
       }
       .modal {
@@ -296,6 +298,7 @@
             <input
               type="range"
               id="zoom"
+              aria-label="크기"
               min="0.4"
               max="1.2"
               step="0.05"
@@ -373,7 +376,7 @@
             </button>
           </div>
 
-          <span class="ctl" id="buildInfo">local dev</span>
+          <span class="ctl" id="buildInfo" hidden></span>
           <button class="btn" id="themeBtn">
             <svg
               id="themeIcon"
@@ -511,11 +514,16 @@
       </div>
     </main>
 
-    <div class="modal-overlay" id="glossary">
+    <dialog class="modal-overlay" id="glossary" aria-labelledby="glossaryTitle">
       <div class="modal">
         <div class="modal-head">
-          <h2>스타일링 용어 설명</h2>
-          <button class="modal-close" id="glossaryClose" aria-label="닫기">
+          <h2 id="glossaryTitle">스타일링 용어 설명</h2>
+          <button
+            class="modal-close"
+            id="glossaryClose"
+            aria-label="닫기"
+            autofocus
+          >
             ✕
           </button>
         </div>
@@ -634,13 +642,18 @@
           </table>
         </div>
       </div>
-    </div>
+    </dialog>
 
-    <div class="modal-overlay" id="perf">
+    <dialog class="modal-overlay" id="perf" aria-labelledby="perfTitle">
       <div class="modal">
         <div class="modal-head">
-          <h2>성능 측정</h2>
-          <button class="modal-close" id="perfClose" aria-label="닫기">
+          <h2 id="perfTitle">성능 측정</h2>
+          <button
+            class="modal-close"
+            id="perfClose"
+            aria-label="닫기"
+            autofocus
+          >
             ✕
           </button>
         </div>
@@ -656,9 +669,12 @@
           시간(update)을 잽니다. <code>flushSync</code> 로 React 렌더+커밋을
           동기 실행해 그 앞뒤 시간차를 측정 — CSS-in-JS 가 커밋 때 스타일을
           생성·주입하는 비용이 그대로 잡힙니다(브라우저 페인트는 제외해 프레임
-          경계로 값이 뭉치지 않음). runtime
-          CSS-in-JS(MUI·Chakra·styled-components)는 컴포넌트마다 스타일을 만들어
-          비용이 커지고, zero-runtime 계열은 가볍습니다. iframe 이 lazy 로드라
+          경계로 값이 뭉치지 않음). 색은 컴포넌트와 렌더마다 다른 값을 씁니다.
+          runtime CSS-in-JS(MUI·Chakra·styled-components)는 이 색을 스타일 API
+          로 받아 매번 새 CSS 규칙을 만들고, zero-runtime 계열은 inline style 로
+          받아 규칙을 만들지 않습니다. 새로고침 후 첫 실행은 준비 비용이 섞여
+          다음 실행보다 느릴 수 있으니 몇 번 실행해 비교하세요. iframe 이 lazy
+          로드라
           <b>스크롤해 모든 프레임을 띄운 뒤</b>
           실행하세요. 환경에 따라 달라져 절대값보다 상대 비교용입니다.
         </p>
@@ -668,8 +684,8 @@
           커밋(DOM 생성 + CSS-in-JS 스타일 규칙 주입)까지만 동기로 재고,
           브라우저 페인트(화면에 픽셀 찍기)는 측정에서 제외합니다. "가려짐"이
           줄여줄 수 있는 비용은 오직 페인트인데, 그 페인트가 애초에 측정값에
-          없으니 가려지든 아니든 값은 같습니다. 또 다른 요소에 z-index 로 덮인
-          것은 <code>display:none</code> 과 달라서, 가려진 iframe 도 JS·layout·
+          없으니 가려지든 아니든 값은 같습니다. 또 다른 요소에 덮인 것은
+          <code>display:none</code> 과 달라서, 가려진 iframe 도 JS·layout·
           스타일 주입을 그대로 다 수행합니다(7/7 프레임 응답이 그 증거). 7 개
           프레임이 동일 조건으로 덮이므로 상대 비교에도 영향이 없습니다.
         </p>
@@ -830,7 +846,7 @@
           스타일이 JS 런타임에 주입돼 별도 CSS 파일이 없습니다.
         </p>
       </div>
-    </div>
+    </dialog>
 
     <!-- 배포/프리뷰 시 생성됨 (window.__BUILD_INFO__ 주입). 없으면 무시 -->
     <script src="./build-info.js" onerror="void 0"></script>
@@ -839,17 +855,19 @@
 
       // --- 배포 날짜 / 빌드 버전 표시 ---
       const bi = window.__BUILD_INFO__;
-      document.getElementById("buildInfo").textContent = bi
-        ? `build ${bi.version} · ${bi.date}`
-        : "local dev";
+      if (bi) {
+        const buildInfo = document.getElementById("buildInfo");
+        buildInfo.textContent = `build ${bi.version} · ${bi.date}`;
+        buildInfo.hidden = false;
+      }
 
       // --- 용어 설명 모달 ---
       const glossary = document.getElementById("glossary");
       document
         .getElementById("glossaryBtn")
-        .addEventListener("click", () => glossary.classList.add("open"));
+        .addEventListener("click", () => glossary.showModal());
       function closeGlossary() {
-        glossary.classList.remove("open");
+        glossary.close();
       }
       document
         .getElementById("glossaryClose")
@@ -865,9 +883,15 @@
         .getElementById("perfBtn")
         .addEventListener("click", () => runStress());
       function closePerf() {
-        perf.classList.remove("open");
-        closeStress(); // 모달을 닫으면 각 프레임의 생성 컴포넌트도 일괄 닫기
+        perf.close();
       }
+      // 모달을 닫으면(Esc 포함) 각 프레임의 생성 컴포넌트도 일괄 닫기.
+      // 다시 실행하려고 잠시 닫은 경우는 제외한다
+      let rerunning = false;
+      perf.addEventListener("close", () => {
+        if (rerunning) rerunning = false;
+        else closeStress();
+      });
       document.getElementById("perfClose").addEventListener("click", closePerf);
       perf.addEventListener("click", (e) => {
         if (e.target === perf) closePerf();
@@ -951,7 +975,7 @@
           awaitTimer = null;
         }
         awaitingRun = 0;
-        perf.classList.add("open");
+        if (!perf.open) perf.showModal();
       }
       function checkRenderDone() {
         if (!awaitingRun) return;
@@ -970,7 +994,10 @@
           parseInt(document.getElementById("renderCount").value, 10) || 100;
         for (const k in renderData) delete renderData[k];
         // 렌더링 동안 생성 컴포넌트가 보이도록 팝업은 닫아 둔다
-        perf.classList.remove("open");
+        if (perf.open) {
+          rerunning = true;
+          perf.close();
+        }
         let requested = 0;
         frames().forEach((f) => {
           if (f.contentWindow) {
@@ -1009,6 +1036,12 @@
       window.addEventListener("message", (e) => {
         if (!fromOwnFrame(e)) return;
         const d = e.data;
+        if (d?.type === "ready") {
+          const frame = frames().find((f) => f.contentWindow === e.source);
+          sendTheme(frame);
+          sendFont(frame);
+          return;
+        }
         if (!d || d.type !== "perf" || typeof d.name !== "string") return;
         if (Number.isFinite(d.fcp)) {
           fcpData[d.name] = d.fcp;
@@ -1024,10 +1057,7 @@
       });
 
       document.addEventListener("keydown", (e) => {
-        if (e.key === "Escape") {
-          closeGlossary();
-          closePerf();
-        }
+        if (e.key === "Escape") closeStress(); // 모달은 dialog 가 직접 닫는다
       });
 
       // --- 크기 조절 ---
@@ -1124,13 +1154,10 @@
         broadcastFont();
       });
 
-      // 각 iframe 이 로드되면 현재 테마·폰트·글자크기를 전달 (lazy 로드 대응)
-      frames().forEach((f) =>
-        f.addEventListener("load", () => {
-          sendTheme(f);
-          sendFont(f);
-        }),
-      );
+      // 각 앱은 리스너를 등록한 뒤 ready 를 보내고, 위 message 리스너가 그때 테마·폰트를 보낸다.
+      // 이 스크립트보다 먼저 준비된 프레임의 ready 는 놓치므로 여기서 한 번 더 보낸다
+      broadcast();
+      broadcastFont();
     </script>
   </body>
 </html>

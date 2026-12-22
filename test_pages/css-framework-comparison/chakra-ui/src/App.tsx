@@ -80,9 +80,13 @@ export default function App() {
     return () => window.removeEventListener("message", onMsg);
   }, [setColorMode]);
 
-  // 렌더 테스트 아이템: Chakra 라이브러리 컴포넌트, 동적 색은 inline style
-  const renderStressItem = (i: number, tick: number) => {
-    const hue = (i * 37 + tick * 90) % 360;
+  // 메시지 리스너(StressTest 포함)를 모두 등록한 뒤 부모에 알린다. 부모는 이때 테마·폰트를 보낸다.
+  useEffect(() => {
+    window.parent.postMessage({ type: "ready" }, "*");
+  }, []);
+
+  // 렌더 테스트 아이템: Chakra 라이브러리 컴포넌트, 동적 색도 스타일 prop 으로 줘 Emotion 런타임 스타일 생성 비용을 노출
+  const renderStressItem = (i: number, hue: number) => {
     return (
       <Box
         bg="bg.panel"
@@ -92,7 +96,8 @@ export default function App() {
         rounded="md"
         p="2"
         fontSize="xs"
-        style={{ borderTop: `3px solid hsl(${hue} 70% 50%)` }}
+        borderTopWidth="3px"
+        borderTopColor={`hsl(${hue} 70% 50%)`}
       >
         <Text fontSize="xs">Item {i}</Text>
         <Button
@@ -106,7 +111,7 @@ export default function App() {
           fontWeight="600"
           lineHeight="1"
           rounded="4px"
-          style={{ background: `hsl(${hue} 65% 45%)` }}
+          bg={`hsl(${hue} 65% 45%)`}
         >
           Go
         </Button>

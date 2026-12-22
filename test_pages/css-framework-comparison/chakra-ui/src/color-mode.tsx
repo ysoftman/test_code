@@ -9,6 +9,8 @@ export function ColorModeProvider(props: ComponentProps<typeof ThemeProvider>) {
       defaultTheme="light"
       enableSystem={false}
       disableTransitionOnChange
+      // 기본값 "theme" 은 test_pages 전체가 쓰는 저장 키라 데모 전용 키를 쓴다
+      storageKey="chakra-demo-theme"
       {...props}
     />
   );

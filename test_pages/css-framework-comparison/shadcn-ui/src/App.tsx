@@ -75,9 +75,13 @@ export default function App() {
     return () => window.removeEventListener("message", onMsg);
   }, []);
 
+  // 메시지 리스너(StressTest 포함)를 모두 등록한 뒤 부모에 알린다. 부모는 이때 테마·폰트를 보낸다.
+  useEffect(() => {
+    window.parent.postMessage({ type: "ready" }, "*");
+  }, []);
+
   // 렌더 테스트 아이템: shadcn Button(CVA) + 유틸리티 클래스, 동적 색은 inline style
-  const renderStressItem = (i: number, tick: number) => {
-    const hue = (i * 37 + tick * 90) % 360;
+  const renderStressItem = (i: number, hue: number) => {
     return (
       <div
         className="rounded-md border bg-card p-2 text-xs text-card-foreground"
