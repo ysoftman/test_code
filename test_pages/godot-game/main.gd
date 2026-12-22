@@ -54,9 +54,13 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	var restart := (
+	var restart: bool = (
 		event.is_action_pressed("ui_accept")
-		or (event is InputEventMouseButton and event.is_pressed())
+		or (
+			event is InputEventMouseButton
+			and event.button_index == MOUSE_BUTTON_LEFT
+			and event.is_pressed()
+		)
 	)
 	if over and restart:
 		rocks.clear()

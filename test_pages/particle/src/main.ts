@@ -17,6 +17,7 @@ import type { Entity, GameContext, RockEntity } from "./types";
 const INITIAL_LIVES = 3;
 const HUD_Z_INDEX = 1000;
 const WAVE_DELAY_MS = 1600; // HUD 배너 표시 시간과 동일
+const RESTART_TOUCH_DELAY_MS = 1000; // 게임 오버 직후 연타로 점수 화면을 넘기지 않게 한다
 
 async function bootstrap(): Promise<void> {
   const app = await createRenderer();
@@ -29,10 +30,13 @@ async function bootstrap(): Promise<void> {
   createTouchControls(input);
 
   // 브라우저 자동재생 정책: 첫 사용자 제스처에서 오디오 컨텍스트를 깨운다.
-  const unlock = (): void => unlockAudio();
-  for (const ev of ["keydown", "pointerdown", "touchstart"] as const) {
-    window.addEventListener(ev, unlock, { once: true });
-  }
+  // 터치는 손을 뗄 때(pointerup/touchend) 제스처로 인정되므로, 실제로 켜진 뒤에 리스너를 뗀다.
+  const unlockEvents = ["keydown", "pointerdown", "pointerup", "touchstart", "touchend"] as const;
+  const unlock = async (): Promise<void> => {
+    if (!(await unlockAudio())) return;
+    for (const ev of unlockEvents) window.removeEventListener(ev, unlock);
+  };
+  for (const ev of unlockEvents) window.addEventListener(ev, unlock);
   const game = new Game(app, input);
 
   const hud = new Hud(app.screen.width, app.screen.height, INITIAL_LIVES);
@@ -44,6 +48,7 @@ async function bootstrap(): Promise<void> {
   let lives = INITIAL_LIVES;
   let wave = 1;
   let isGameOver = false;
+  let gameOverAt = 0;
 
   const ship = new Ship(app.screen.width / 2, app.screen.height / 2);
   Body.setAngle(ship.body, -Math.PI / 2); // 위쪽을 향한 채 시작
@@ -67,6 +72,8 @@ async function bootstrap(): Promise<void> {
       ctx.spawn(fragment);
     }
     playHit();
+    // 게임 오버 뒤 날아가던 총알은 점수와 웨이브에 반영하지 않는다.
+    if (isGameOver) return;
     hud.rockDestroyed(rock.sizeLevel);
 
     // 살아있는 바위가 하나도 없으면 웨이브 클리어 (분열 조각도 바위로 집계).
@@ -88,6 +95,7 @@ async function bootstrap(): Promise<void> {
     }
     if (lives <= 0) {
       isGameOver = true;
+      gameOverAt = performance.now();
       ctx.kill(ship);
       for (const dust of createDustBurst(x, y, 30, COLORS.ship)) {
         ctx.spawn(dust);
@@ -116,8 +124,17 @@ async function bootstrap(): Promise<void> {
     }
   });
   // 터치 기기에서는 게임 오버 후 화면 어디든 탭하면 재시작 (HUD 의 "TAP TO RESTART" 와 일치).
-  window.addEventListener("touchend", () => {
-    if (isGameOver) window.location.reload();
+  // 조작하던 손가락을 떼는 것은 탭이 아니므로, 게임 오버 뒤에 새로 시작한 터치만 받는다.
+  let restartTouchId: number | null = null;
+  window.addEventListener("touchstart", (e) => {
+    if (isGameOver && performance.now() - gameOverAt >= RESTART_TOUCH_DELAY_MS) {
+      restartTouchId = e.changedTouches[0].identifier;
+    }
+  });
+  window.addEventListener("touchend", (e) => {
+    if (Array.from(e.changedTouches).some((t) => t.identifier === restartTouchId)) {
+      window.location.reload();
+    }
   });
 
   spawnWave(game);

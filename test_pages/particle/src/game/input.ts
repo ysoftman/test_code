@@ -55,5 +55,18 @@ export function createInput(): InputState {
     apply(e.code, false);
   });
 
+  // 포커스를 잃으면 keyup 이 오지 않으므로 눌린 키를 모두 뗀 것으로 처리한다.
+  const releaseAll = (): void => {
+    state.thrust = false;
+    state.reverse = false;
+    state.turnLeft = false;
+    state.turnRight = false;
+    state.fire = false;
+  };
+  window.addEventListener("blur", releaseAll);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) releaseAll();
+  });
+
   return state;
 }

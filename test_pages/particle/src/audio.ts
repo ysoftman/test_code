@@ -20,12 +20,13 @@ function getCtx(): AudioContext | null {
 /**
  * 첫 사용자 제스처(키다운/포인터/터치) 핸들러에서 호출한다.
  * suspended 상태의 컨텍스트를 resume 해 이후 효과음 재생을 가능하게 한다.
+ * @returns 컨텍스트가 running 이 되었는지 여부.
  */
-export function unlockAudio(): void {
+export async function unlockAudio(): Promise<boolean> {
   const c = getCtx();
-  if (c && c.state === "suspended") {
-    void c.resume();
-  }
+  if (!c) return false;
+  if (c.state === "suspended") await c.resume();
+  return c.state === "running";
 }
 
 /** 발사음 — 짧게 떨어지는 사각파 "퓨". */
