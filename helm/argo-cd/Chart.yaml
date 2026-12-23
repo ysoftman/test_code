@@ -2,9 +2,9 @@ apiVersion: v2
 name: ysoftman-argo-cd
 version: 0.1.0
 # upstream argo-cd chart 의 appVersion 과 맞춘다 (정보용)
-appVersion: v3.6.3
+appVersion: v3.6.7
 description: upstream argo-cd chart 를 dependency 로 두고 values-ysoftman.yaml 만 더한다. README-ysoftman.md 참고
 dependencies:
   - name: argo-cd
-    version: 10.19.1
+    version: 10.20.13
     repository: https://argoproj.github.io/argo-helm
