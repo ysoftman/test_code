@@ -16,32 +16,70 @@ argo-cd:
             - "*"
       admin.enabled: true
 
-    # navy 테마 적용 (https://github.com/ysoftman/argocd-themes fix/dark-theme-support 브랜치의 themes/navy.css)
+    # navy 테마 적용 (https://github.com/ysoftman/argocd-themes improve/theme-readability 브랜치의 themes/navy.css)
     # chart 가 이 CSS 를 argocd-custom-styles ConfigMap 으로 만들고 ui.cssurl 설정까지 자동 처리한다.
     styles: |
+      /* 링크·제목·탭에 쓰는 강조색. 한 가지 색으로는 라이트·다크 테마 양쪽에서 대비 4.5:1 을 넘길 수 없어 테마별로 둔다. */
+      :root {
+          --theme-accent: #0f62bd
+      }
+
+      .theme-dark {
+          --theme-accent: #79b4f5
+      }
+
       .sidebar {
-          background: #05203c !important
+          background: #12305a !important
       }
 
       .nav-bar {
-          background: #05203c !important
+          background: #12305a !important
+      }
+
+      /* argocd 기본 사이드바 글자색(#818d94)은 짙은 배경에서 읽기 어려워 밝게 한다.
+         활성 항목과 구분되도록 흰색보다 한 톤 낮은 색을 쓴다. */
+      .sidebar__nav-item,
+      .sidebar__collapse-button,
+      .sidebar__logo-container,
+      .sidebar--collapsed .sidebar__filter-button i {
+          color: #b5c7df !important
+      }
+
+      .sidebar__nav-item i {
+          color: #b5c7df !important
+      }
+
+      /* 사이드바 필터의 글자(기본 #818d94, #8fa4b1)도 메뉴와 같은 색으로 맞춘다. */
+      .sidebar .filter,
+      .sidebar .filter__header,
+      .sidebar .filters-group__title {
+          color: #b5c7df !important
+      }
+
+      /* 활성 항목은 흰 글자 + 주황 아이콘(argocd 기본)을 유지한다. */
+      .sidebar__nav-item--active {
+          color: #fff !important
+      }
+
+      .sidebar__nav-item--active i {
+          color: #fe733f !important
       }
 
       .page__content-wrapper:not(.theme-dark *) {
-          background: #f2eee8 !important
+          background: #e4e9f0 !important
       }
 
       .sliding-panel__header:not(.theme-dark *) {
-          background: #f2eee8 !important
+          background: #e4e9f0 !important
       }
 
       .sliding-panel__body:not(.theme-dark *) {
-          background: #f2eee8 !important
+          background: #e4e9f0 !important
       }
 
       .argo-button--base {
           color: #FFFFFF !important;
-          background: #0f6bcb !important
+          background: #1b74d4 !important
       }
 
       .argo-button--base:hover {
@@ -53,40 +91,40 @@ argo-cd:
       }
 
       .argo-button--base-o {
-          color: #0f6bcb !important;
-          box-shadow: inset 0 0 0 1px #0f6bcb !important
+          color: var(--theme-accent) !important;
+          box-shadow: inset 0 0 0 1px var(--theme-accent) !important
       }
 
       .argo-button--base-o:hover {
           color: #fff !important;
-          background-color: #0f6bcb !important
+          background-color: #1b74d4 !important
       }
 
       .argo-button--base-o:focus {
           color: #fff !important;
-          background-color: #0f6bcb !important
+          background-color: #1b74d4 !important
       }
 
       .top-bar__title {
-          color: #0f6bcb !important
+          color: var(--theme-accent) !important
       }
 
       /* argocd 3.6 부터 앱 타일/목록 행/sidebar 항목이 <a> 로 바뀌어(#28005, #28527) 이 규칙이 앱 글자색까지 덮으므로 제외한다.
          :where() 로 감싸 specificity 를 a 와 같게 유지한다(.argo-button--base 같은 !important 규칙보다 높아지지 않게). */
       a:where(:not(.applications-tiles__wrapper, .applications-list__table-row__overlay-link, .applications-list__table-row-name, .cell-link, .sidebar__nav-item)) {
-          color: #0f6bcb !important
+          color: var(--theme-accent) !important
       }
 
       .settings-overview__redirect-panel__title {
-          color: #0f6bcb !important
+          color: var(--theme-accent) !important
       }
 
       .selected {
-          color: #0f6bcb !important
+          color: var(--theme-accent) !important
       }
 
       .tabs__indicator {
-          background: #0f6bcb !important
+          background: var(--theme-accent) !important
       }
 
     params:
